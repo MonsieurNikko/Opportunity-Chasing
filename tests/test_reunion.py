@@ -4,6 +4,7 @@ Exécutés par pytest sur port éphémère et dossiers temporaires.
 Ne lance aucune vraie IA et n'utilise jamais le port 8765."""
 
 import json
+import sys
 import threading
 import urllib.error
 import urllib.request
@@ -230,6 +231,20 @@ def test_oracle_sans_avis_clair_le_dit(monkeypatch, tmp_path):
     f["script"] = lambda nom, *a: {"ok": True, "modeles": {"a": {"probabilite_hausse_pct": 50, "peut_voter": True}}} if nom == "prevision" else script(nom, *a)
     reunion.Reunion(tmp_path, **f).tenir("question", None)
     assert any(e["type"] == "absent" and e.get("code") == "modeles_partages" for e in evenements(tmp_path))
+
+
+def test_achat_sans_phrase_garde_une_raison(tmp_path):
+    f = faux(carnet=[])
+    demander = f["demander"]
+    f["demander"] = lambda role, p, d, etape: demander(role, p, d, etape) if etape == "avis" else '{"vote": "oui", "phrase": "", "defaut_grave": false}'
+    d = reunion.Reunion(tmp_path, **f).tenir("question", None)
+    assert d["verdict"] == "acheter" and d["raison"]
+
+
+def test_message_d_erreur_de_claude_garde():
+    code = "import sys; print('{\"is_error\": true, \"result\": \"limite atteinte\"}'); sys.exit(1)"
+    with pytest.raises(RuntimeError, match="limite atteinte"):
+        processus.executer([sys.executable, "-c", code], delai=30)
 
 
 def test_demo_suit_les_vraies_regles():

@@ -240,7 +240,9 @@ Réponds aux arguments des autres : garde ton avis s'ils ne t'ont pas convaincu.
 
         params, raison = {}, ""
         if verdict == "acheter":
-            raison = votes["veille"]["phrase"]
+            raison = next((votes[r]["phrase"] for r in ("veille", "quant", "controle") if votes[r]["phrase"]), "")
+            if not raison:
+                code = "vote_pour"
         elif not code:
             manquants = [r for r in VOTANTS if not votes[r]]
             contre = (votes[r] for r in ("controle", "veille", "quant", "prevision")

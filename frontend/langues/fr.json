@@ -31,6 +31,7 @@
     "prix_introuvable": "Prix introuvable : impossible de juger.",
     "prix_perime": "Prix trop ancien pour décider.",
     "stop_franchi": "Le prix est passé sous le seuil de sortie calculé au départ.",
+    "vote_pour": "Les trois équipes ont voté oui.",
     "vote_contre": "Une équipe a voté non.",
     "vote_manquant": "Il manque un vote : {equipes}.",
     "carnet_en_panne": "Conseil non noté dans le carnet : {erreur}",

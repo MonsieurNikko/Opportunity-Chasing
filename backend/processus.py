@@ -44,7 +44,11 @@ def executer(cmd: list[str], entree: str = "", *, delai: int, outil: bool = Fals
     if p.returncode:
         if outil and p.returncode == 1 and sortie.strip():
             verifier_outil(sortie)
-        raise RuntimeError((erreurs.strip().splitlines() or [f"code {p.returncode}"])[-1][:200])
+        try:  # Claude écrit la cause de sa panne dans sa réponse
+            raison = str(extraire_json(sortie, "result")["result"])[:200]
+        except RuntimeError:
+            raison = ""
+        raise RuntimeError(raison or (erreurs.strip().splitlines() or [f"code {p.returncode}"])[-1][:200])
     return sortie
 
 
