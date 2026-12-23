@@ -529,7 +529,7 @@ $('choix').addEventListener('submit', async e => {
   $('enregistrer').disabled = true; $('erreur-reglages').hidden = true;
   try {
     const corps = Object.fromEntries(Object.entries(selections).map(([r, s]) => [r, { ia: s.ia.value, relais: s.relais.value }]));
-    await demander(lecture, '/reglages', { corps });
+    if (!await demander(lecture, '/reglages', { corps })) return;
     $('reglages').close();
     $('regle').textContent = t('reglages_ok'); $('regle').hidden = false;
   } catch (x) {
@@ -542,7 +542,7 @@ const accueil = () => salle?.mur({ haut: t('salle_prete'), gros: t('a_toi'), bas
 function revenirAccueil() {
   const l = remplacer('accueil');
   sessionStorage.removeItem('reunion');
-  $('suivi').hidden = true; $('demande').hidden = false; document.body.dataset.etat = 'attente';
+  $('suivi').hidden = $('regle').hidden = true; $('demande').hidden = false; document.body.dataset.etat = 'attente';
   $('annonce').textContent = '';
   ranger(); $('etiquettes').classList.remove('la');
   accueil(); $('titre').focus();
