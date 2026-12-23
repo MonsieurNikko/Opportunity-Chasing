@@ -118,7 +118,7 @@ Cette règle n'est pas dans les réglages. Elle se trouve dans `backend/regles.p
 | Tri des questions | 53 questions d'essai, 0 erreur avec Claude Sonnet ; pas encore mesuré avec Qwen |
 | Réunion complète avec vote | Codée et testée hors ligne, aucune vraie réunion lancée |
 | Actions au volume inhabituel, news, essais cliniques, contrats publics | Fonctionnent ; certaines sources refusent parfois de répondre |
-| Présence du titre dans la liste publique de Trade Republic | Fonctionne sur 16 titres essayés sur 17 ; les cryptos n'y figurent pas, et une absence ne prouve pas tout |
+| Présence du titre dans la liste publique de Trade Republic | Fonctionne sur 17 titres essayés sur 18 ; les cryptos n'y figurent pas, et une absence ne prouve pas tout |
 | Choix de l'IA de chaque équipe dans la page | Fait |
 | Carnet, qui compare les conseils à un tri automatique | Testé, encore vide |
 | Prévision des prix | Testée, pas assez bonne pour voter |
