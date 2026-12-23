@@ -374,6 +374,15 @@ def test_pas_de_conclusion_sous_trente_cas():
     assert carnet.comparer([note() for _ in range(29)])["reunions"]["7"]["conclusion"] is None
     b = carnet.comparer([note() for _ in range(30)])["reunions"]["7"]
     assert (b["nb"], b["conclusion"]) == (30, "reunions")
+    # Même écart moyen, mais dû à quelques coups de chance : on ne tranche pas.
+    chance = [{**note(), "contre_tri": {"7": (61.0 if i == 0 else 1.0, 1.0)}} for i in range(30)]
+    assert carnet.comparer(chance)["reunions"]["7"] == {**b, "conclusion": "indecis"}
+
+
+def test_le_bilan_donne_la_suite_de_l_evenement(tmp_path, monkeypatch):
+    ev = {"texte": "Résultats", "date": "2026-01-07", "appris_le": "2026-01-05T15:00:00+00:00"}
+    ecrire_carnet(tmp_path, monkeypatch, [conseil(evenement=ev), conseil(evenement={**ev, "date": None}), conseil()])
+    assert ["suite_evenement" in n for n in carnet.score()["conseils"]] == [True, False, False]
 
 
 @pytest.mark.parametrize("ecart, bon", [(5, True), (5.01, False)])

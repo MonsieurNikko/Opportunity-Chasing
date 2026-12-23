@@ -78,7 +78,7 @@ Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acte
 | `evenement` | `{texte, type, date, source, appris_le}` ou `null`. Radar donne `type` dans une liste fixe et `date` seulement si le jour exact est publié ; sinon `null` |
 | `essais` | Tickers des essais cliniques vus pendant la recherche, ou `null` |
 
-`score` calcule sans rien écrire : `bilan.reunions` et `bilan.equipes` (contre le premier du tri, règle en tête de `carnet.py`, aucune conclusion sous 30 cas) et `suite_evenement` (rendement à 5 et 21 séances après la date de l'événement, ou après le jour où on l'a appris s'il était déjà passé).
+`score` calcule sans rien écrire : `bilan.reunions` et `bilan.equipes` (contre le premier du tri, règle en tête de `carnet.py`, aucune conclusion sous 30 cas, puis « indecis » si l'écart peut venir du hasard), le détail par conseil dans `contre_tri` (rendement net du titre retenu et du premier du tri), et `suite_evenement` (rendement à 5 et 21 séances après la date de l'événement, ou après le jour où on l'a appris s'il était déjà passé).
 
 ## Comment étendre le projet
 

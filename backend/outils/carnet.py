@@ -5,7 +5,9 @@ Bilan des réunions contre le tri automatique seul, qui achète toujours son pre
   (2 € aller-retour sur le montant du conseil, sinon sur 150 €) ;
 - « acheter » rapporte le titre retenu net de frais, « attendre » et « eviter » rapportent 0 ;
 - par équipe, « oui » vaut acheter, « non » vaut 0, « absent » ne compte pas ;
-- sous SEUIL cas, aucune conclusion. Les lignes sans candidats (anciennes, ou titre demandé par son nom) sont exclues.
+- sous SEUIL cas, aucune conclusion ; au-delà, « indecis » tant que l'écart moyen ne dépasse pas deux erreurs types ;
+- un cas sans cours pour l'un des deux titres ne compte pas, donc une faillite du premier du tri manque au bilan ;
+- les lignes sans candidats (anciennes, ou titre demandé par son nom) sont exclues.
 Règle d'un conseil : « attendre » est bon si le titre n'a pas battu l'ETF Monde de plus de 5 points.
 
 Appelé en sous-processus par backend.reunion après un verdict, par backend.outils.moniteur ou en ligne de commande.
@@ -14,6 +16,7 @@ import argparse
 import json
 import sys
 from datetime import date, datetime, timedelta, timezone
+from statistics import stdev
 
 import pandas as pd
 import yfinance as yf
@@ -254,10 +257,11 @@ def comparer(notes):
             nb = len(cas)
             moyen = [sum(x) / nb for x in zip(*cas)] if cas else [None, None]
             ecart = moyen[0] - moyen[1] if cas else None
+            bruit = 2 * stdev(a - b for a, b in cas) / nb ** .5 if nb >= SEUIL else 0
             par_horizon[j] = {
                 "nb": nb, "reunion_moyen_pct": arrondi(moyen[0]), "tri_moyen_pct": arrondi(moyen[1]),
                 "ecart_moyen_pct": arrondi(ecart),
-                "conclusion": None if nb < SEUIL else "reunions" if ecart > 0 else "tri" if ecart < 0 else "egalite"}
+                "conclusion": None if nb < SEUIL else "indecis" if abs(ecart) <= bruit else "reunions" if ecart > 0 else "tri"}
         return par_horizon
 
     def vote(equipe):
