@@ -37,8 +37,8 @@ ia = "qwen"
 relais = "antigravity/gemini-4-neon-medium"
 delai = 420
 
-# Veto : traque les erreurs. Garde une autre IA que Radar et Alpha : elle verra d'autres défauts.
+# Veto : traque les erreurs. Garde un autre modèle que Radar et Alpha : il verra d'autres défauts.
 [equipes.controle]
-ia = "copilot"
+ia = "antigravity/gemini-4-carbon-medium"
 relais = ""
 delai = 420

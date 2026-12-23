@@ -49,7 +49,7 @@ Une réunion ne traite qu'un seul candidat, avec un seul tour de débat. Alpha e
 |---|---|---|
 | Radar (recherche) | Claude avec recherche web | Cherche les événements datés, les sources et les risques |
 | Alpha (quant) | Qwen 4 local via Strata, relais Antigravity sur un modèle Gemini | Étudie la tendance, le volume, la volatilité, la liquidité et les frais |
-| Veto (contrôle) | Copilot | Cherche les failles et les chiffres sans source |
+| Veto (contrôle) | Antigravity, grand modèle Gemini | Cherche les failles et les chiffres sans source |
 | Vault (mise) | Script de mise (`backend.outils.marche mise`) | Calcule la mise et le stop, sans voter |
 | Oracle (prévision) | Modèles (`backend/outils/prevision.py`) | Calcule une probabilité de hausse, vote seulement s'ils sont validés |
 | Boss (décideur) | Règles Python (`backend/regles.py`) | Applique la règle du verdict et écrit le carnet |
