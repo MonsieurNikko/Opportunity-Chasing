@@ -1,0 +1,19 @@
+"""Emplacements des dossiers et fichiers du projet calculés depuis la racine du dépôt.
+
+Importé par le serveur, la réunion, le journal, les sous-processus et les outils (hors prevision.py, autonome).
+Ne crée aucun dossier et ne lit aucun fichier."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+RACINE = Path(__file__).resolve().parents[1]
+DATA = RACINE / "data"
+FRONTEND = RACINE / "frontend"
+REUNIONS = DATA / "reunions"
+EVALUATION = DATA / "evaluation_modeles.json"
+CARNET = DATA / "carnet.jsonl"
+CACHE = DATA / "cache"
+CATALOGUE = DATA / "worldmonitor" / "shared" / "news-catalog.server.generated.ts"
+MONITEUR = DATA / "moniteur.html"
+PREVISION = RACINE / "backend" / "outils" / "prevision.py"

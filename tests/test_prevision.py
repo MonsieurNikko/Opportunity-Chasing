@@ -1,11 +1,14 @@
-"""Calculs purs de prevision.py, hors ligne et sans torch."""
+"""Tests hors ligne des calculs purs de backend.outils.prevision, sans charger torch.
+
+Exécutés par pytest dans l'environnement principal du projet.
+Ne télécharge aucun modèle et n'appelle pas Yahoo Finance."""
 
 import sys
 
 import numpy as np
 import pandas as pd
 
-import prevision as p
+from backend.outils import prevision as p
 
 
 def _histo(n=700, debut="2023-06-01", graine=0, freq="B"):

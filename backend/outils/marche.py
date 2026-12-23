@@ -1,4 +1,7 @@
-"""Données de marché, scan, dimensionnement de mise et backtest."""
+"""Données de marché Yahoo Finance : indicateurs d'un titre, scan de volumes anormaux, calcul de mise et backtest.
+
+Appelé en sous-processus par backend.reunion (`python -m backend.outils.marche`), par carnet et moniteur, ou en CLI.
+Ne prend aucune décision d'investissement et n'écrit aucun fichier sur le disque."""
 
 from __future__ import annotations
 

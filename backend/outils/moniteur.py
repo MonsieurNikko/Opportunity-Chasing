@@ -1,4 +1,7 @@
-"""Écrit data/moniteur.html : page statique, sans script ni ressource externe."""
+"""Génère data/moniteur.html : tableau de bord statique agrégeant scan, essais, contrats, recherche, news et carnet.
+
+Appelé en ligne de commande (`uv run -m backend.outils.moniteur`), ponctuellement ou en boucle.
+N'exécute aucun JavaScript côté client et n'interroge aucune IA."""
 import argparse
 import json
 import os
@@ -6,13 +9,10 @@ import sys
 import time
 from datetime import datetime
 from html import escape
-from pathlib import Path
 from urllib.parse import urlsplit
 
-import carnet
-import veille
-
-PAGE = Path(__file__).parent / "data" / "moniteur.html"
+from backend.chemins import MONITEUR as PAGE
+from backend.outils import carnet, marche, veille
 
 STYLE = """:root{color-scheme:light dark}body{font:16px/1.45 system-ui,sans-serif;max-width:46rem;margin:auto;
 padding:1rem;overflow-wrap:anywhere}li{margin:.5rem 0}small{opacity:.7}.avis{border:2px solid;padding:.6rem;
@@ -108,8 +108,6 @@ def rendu(scan, essais, news, score, contrats, recherche, erreurs, maj, recharge
 
 
 def scanner():
-    import marche
-
     return marche.scan(10)
 
 

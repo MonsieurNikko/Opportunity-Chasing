@@ -1,13 +1,17 @@
+"""Tests hors ligne des règles de vote, de l'orchestration de réunion, des relais d'IA et du serveur local.
+
+Exécutés par pytest sur port éphémère et dossiers temporaires.
+Ne lance aucune vraie IA et n'utilise jamais le port 8765."""
+
 import json
-from pathlib import Path
 import threading
 import urllib.error
 import urllib.request
 
 import pytest
 
-import reunion
-import serveur
+from backend import ia, journal, regles, reunion, serveur
+from backend.chemins import FRONTEND
 
 OUI, NON = {"vote": "oui", "defaut_grave": False}, {"vote": "non", "defaut_grave": False}
 GRAVE = {"vote": "non", "defaut_grave": True}
@@ -24,30 +28,30 @@ GRAVE = {"vote": "non", "defaut_grave": True}
     ({"quant": NON, "veille": NON, "controle": GRAVE}, "attendre"),
 ])
 def test_verdict(votes, attendu):
-    assert reunion.conclure(votes) == attendu
+    assert regles.conclure(votes) == attendu
 
 
 def test_prix_perime_bloque_l_achat():
-    assert reunion.conclure({"quant": OUI, "veille": OUI, "controle": OUI}, perime=True) == "attendre"
+    assert regles.conclure({"quant": OUI, "veille": OUI, "controle": OUI}, perime=True) == "attendre"
 
 
 def test_prevision_vote_seulement_si_autorisee():
     m = lambda p, v: {"probabilite_hausse_pct": p, "peut_voter": v}
-    assert reunion.vote_prevision({"modeles": {"a": m(80, False)}}) is None
-    assert reunion.vote_prevision({"modeles": {"a": m(50, True)}}) is None
-    assert reunion.vote_prevision({"modeles": {"a": m(60, True), "b": m(40, True)}}) is None
-    assert reunion.vote_prevision({"modeles": {"a": m(60, True), "b": m(20, False)}})["vote"] == "oui"
+    assert regles.vote_prevision({"modeles": {"a": m(80, False)}}) is None
+    assert regles.vote_prevision({"modeles": {"a": m(50, True)}}) is None
+    assert regles.vote_prevision({"modeles": {"a": m(60, True), "b": m(40, True)}}) is None
+    assert regles.vote_prevision({"modeles": {"a": m(60, True), "b": m(20, False)}})["vote"] == "oui"
 
 
 @pytest.mark.parametrize("texte", ["", "je refuse", '{"vote": "peut-être", "defaut_grave": false}', '{"vote": "oui"}', '{"vote": "oui", "defaut_grave": "false"}'])
 def test_vote_illisible_refuse(texte):
     with pytest.raises(RuntimeError):
-        reunion.lire_vote(texte)
+        regles.lire_vote(texte)
 
 
 def faux(vote_controle="oui", controle_muet=False, carnet=None):
     def script(nom, *args):
-        if nom == "carnet.py":
+        if nom == "carnet":
             carnet.append(args)
             return {"ok": True}
         return {"snapshot": {"ok": True, "nom": "Test SA", "prix": 10, "devise": "EUR", "perime": False},
@@ -77,7 +81,7 @@ def test_reunion_complete(tmp_path):
     assert (d["verdict"], d["mise_eur"], d["perte_max_eur"], d["liens"]) == ("acheter", 90.0, 92.0, [])
     evs = evenements(tmp_path)
     assert [e["n"] for e in evs] == list(range(1, len(evs) + 1))
-    assert {e["acteur"] for e in evs if e["type"] == "vote"} == set(reunion.VOTANTS)
+    assert {e["acteur"] for e in evs if e["type"] == "vote"} == set(regles.VOTANTS)
     assert any(e["type"] == "absent" and e["acteur"] == "prevision" for e in evs)
     assert carnet[0][:3] == ("log", "TEST", "acheter") and "--montant=90.0" in carnet[0]
 
@@ -89,13 +93,15 @@ def test_controle_en_panne_bloque_l_achat(tmp_path):
 
 
 def test_demo_suit_les_vraies_regles():
-    evs = [json.loads(x) for x in (Path(__file__).parent / "interface" / "demo.jsonl").read_text(encoding="utf-8").splitlines()]
+    evs = [json.loads(x) for x in (FRONTEND / "demo.jsonl").read_text(encoding="utf-8").splitlines()]
     v = next(e for e in evs if e["type"] == "verdict")
-    assert evs[0]["demo"] is True and v["verdict"] == reunion.conclure(v["votes"])
+    assert evs[0]["demo"] is True and v["verdict"] == regles.conclure(v["votes"])
 
 
 def test_serveur_refuse_les_autres_sites(monkeypatch, tmp_path):
     monkeypatch.setattr(reunion, "REUNIONS", tmp_path)
+    monkeypatch.setattr(serveur, "REUNIONS", tmp_path)
+    monkeypatch.setattr(journal, "REUNIONS", tmp_path)
     monkeypatch.setattr(serveur.Page.salle, "lancer", lambda q, m: "20260101-000000")
     s = serveur.Serveur(("127.0.0.1", 0), serveur.Page)
     threading.Thread(target=s.serve_forever, daemon=True).start()
@@ -120,17 +126,17 @@ def test_serveur_refuse_les_autres_sites(monkeypatch, tmp_path):
 
 
 def test_qwen_eteint_ou_illisible_passe_le_relais(monkeypatch, tmp_path):
-    monkeypatch.setattr(reunion, "claude", lambda p: "claude")
-    monkeypatch.setattr(reunion, "delegue", lambda agent, consigne: agent)
+    monkeypatch.setattr(ia.claude, "repondre", lambda prompt, **_: "claude")
+    monkeypatch.setattr(ia.agent_run, "repondre", lambda prompt, *, agent="", **_: agent)
     bon = '{"vote": "non", "phrase": "p", "defaut_grave": false}'
     for reponse, attendu in ((bon, bon), ("bla", "antigravity"), (None, "antigravity")):
-        def faux_local(_):
+        def faux_local(prompt, **_):
             if reponse is None:
                 raise OSError("éteint")
             return reponse
-        monkeypatch.setattr(reunion, "local", faux_local)
-        assert reunion.demander("quant", "p", tmp_path, "vote") == attendu
-        assert reunion.petite_tache("p") == "claude"
+        monkeypatch.setattr(ia.qwen, "repondre", faux_local)
+        assert ia.demander("quant", "p", tmp_path, "vote") == attendu
+        assert ia.petite_tache("p") == "claude"
 
 
 def test_question_refusee(monkeypatch, tmp_path):

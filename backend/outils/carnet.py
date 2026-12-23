@@ -1,23 +1,25 @@
-"""Carnet des conseils (ajout seul) et notation après coup. Sortie : un objet JSON sur stdout."""
+"""Carnet des conseils en ajout seul (data/carnet.jsonl) et notation après coup à 7, 30 et 90 jours contre l'ETF Monde.
+
+Appelé en sous-processus par backend.reunion après un verdict, par backend.outils.moniteur ou en ligne de commande.
+Ne modifie jamais un conseil passé et ne choisit aucun verdict."""
 import argparse
 import json
 import sys
 from datetime import date, datetime, timedelta, timezone
-from pathlib import Path
 
 import pandas as pd
 import yfinance as yf
 
-CARNET = Path(__file__).parent / "data" / "carnet.jsonl"
+from backend.chemins import CARNET
+from backend.outils import marche
+
 MONDE = "IWDA.AS"
 HORIZONS = (7, 30, 90)
 VERDICTS = ("acheter", "attendre", "eviter")
-FRAIS_AR_EUR = 2.0  # aller-retour, comme `marche.py mise` (--frais 1 par ordre)
+FRAIS_AR_EUR = 2.0  # aller-retour, comme `backend.outils.marche mise` (--frais 1 par ordre)
 
 
 def snapshot(ticker):
-    import marche
-
     s = marche.snapshot(ticker)
     if not s.get("ok"):
         raise ValueError(f"{ticker} : {s.get('erreur', 'snapshot en échec')}")

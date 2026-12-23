@@ -3,7 +3,7 @@
 But : repérer tôt des paris sur des entreprises (petites capitalisations, biotech, tech) et sur les cryptos, puis noter si les conseils étaient bons. Utilisateur particulier débutant, petits montants, courtier européen à 1 € par ordre. Conseils seulement : aucun ordre, aucun identifiant de courtier.
 
 Règles communes
-- Python 3.13, `uv run X.py ...`, dépendances : pandas, yfinance, bibliothèque standard. Rien d'autre.
+- Python 3.13, `uv run -m backend.outils.X ...`, dépendances : pandas, yfinance, bibliothèque standard. Rien d'autre.
 - Chaque commande écrit UN objet JSON UTF-8 sur stdout (`sys.stdout.reconfigure(encoding="utf-8")`), avertissements sur stderr. Aucun NaN/Infinity : `null`.
 - Échec : `{"ok": false, "erreur": "..."}` et code 1. Jamais de valeur inventée ni de repli silencieux.
 - Une source en panne n'arrête pas les autres : elle est listée dans `sources_en_erreur`.
@@ -12,7 +12,7 @@ Règles communes
 - Code minimal : pas de classe, d'option ou d'abstraction non demandée.
 - Aucune donnée personnelle envoyée (User-Agent générique).
 
-## marche.py
+## backend/outils/marche.py
 - `snapshot TICKER` -> ok, ticker, nom, type, secteur, devise, prix, date_prix, age_jours, perime (plus de 4 jours calendaires), prix_eur, capitalisation, rendement_1m_pct, rendement_3m_pct, rendement_12m_pct, volatilite_annuelle_pct, drawdown_max_1a_pct (négatif), atr14_pct, volume_ratio (dernier volume / moyenne des 20 séances précédentes), volume_moyen_eur (montant échangé moyen par jour sur 20 séances), ecart_plus_haut_52s_pct, prochains_resultats, alertes (liste de phrases en français).
   Crypto = 365 jours par an, actions = 252. Conversion via le taux Yahoo du jour ; GBp = pence.
 - `scan [--limite 10]` -> ok, date, candidats[], sources_en_erreur[]. Candidat : ticker, nom, secteur, devise, prix, capitalisation, volume_ratio, rendement_1m_pct, score, raisons[], alertes[].
@@ -21,29 +21,29 @@ Règles communes
   Stop à 2,5 ATR sous le prix. Perte au stop, frais compris, plafonnée à 20 % du montant : réduire la mise sinon. perte_max_eur = mise + frais. Alertes : frais au-dessus de 2 %, un stop ne protège pas d'un saut de prix. Refuser montant <= 0 et prix périmé.
 - `backtest` -> règle : volume_ratio > 2, clôture au-dessus de la moyenne 50 jours, hausse 1 mois < 25 %. Signal à la clôture, achat à l'ouverture SUIVANTE, vente 21 séances après, frais compris. 10 ans, liste fixe d'environ 30 actions US et Europe (inclure des perdantes). Sortie : nb_trades, rendement_moyen_pct, rendement_median_pct, taux_gagnants_pct, pire_trade_pct, moyenne de l'ETF Monde (IWDA.AS) sur les MÊMES périodes, ecart_moyen_pct, limites[] (biais du survivant ; teste seulement cette règle, pas les agents).
 
-## veille.py
+## backend/outils/veille.py
 - `news [TICKER]` -> ok, date, articles[], sources_en_erreur[]. Article : titre, source, url, date, theme. Moins de 3 jours, dédoublonnés, les plus récents d'abord, 60 maximum.
   Sans ticker : flux RSS par thème (géopolitique, biotech/FDA, puces/IA, énergie, défense, crypto, marchés). Avec ticker : Google News RSS + yfinance news.
 - `essais [--jours 120]` -> ok, essais[] : nct_id, titre, sponsor, phase, fin_prevue, url, ticker (ou null). ClinicalTrials.gov v2, phase 3, sponsor industriel, fin principale prévue entre aujourd'hui et N jours. Ticker cherché via yf.Search, null si le nom ne correspond pas clairement.
 
-## carnet.py (data/carnet.jsonl, une ligne par conseil, ajout seul)
+## backend/outils/carnet.py (data/carnet.jsonl, une ligne par conseil, ajout seul)
 - `log TICKER VERDICT --confiance 0-100 --raison TEXTE [--montant X] [--sortie TEXTE]` ; VERDICT = acheter|attendre|eviter. Le prix vient de `marche.snapshot`, jamais d'un argument. Un `acheter` sur prix périmé est refusé. Enregistre aussi le prix d'IWDA.AS.
 - `score` -> pour chaque conseil, à 7, 30 et 90 jours : rendement_pct en EUR, monde_pct, ecart_pct, bon (true/false/null si pas encore échu). Entrée = première ouverture APRÈS le conseil, historique ajusté relu au moment de noter. bon : acheter si écart > 0 ; eviter si écart < 0 ; attendre si écart <= 5. Résumé par verdict et par horizon avec le nombre de cas, et l'avertissement « moins de 20 conseils : aucune conclusion ».
 
-## moniteur.py
+## backend/outils/moniteur.py
 - `[--boucle MINUTES]` : écrit data/moniteur.html (statique, français, lisible sur téléphone, clair et sombre, aucun script ni ressource externe) : date de mise à jour, candidats du scan, essais à venir, news par thème, résumé du carnet, sources en erreur. Recharge automatique par meta refresh. Tout texte externe est échappé et seuls les liens http(s) sont acceptés.
 - Une erreur garde la dernière page valide et l'affiche sur stderr. Mention visible : « À étudier, ce n'est pas un ordre d'achat ».
 
 # Version 2 : ces points priment sur ce qui précède
 
-## marche.py : scan
+## backend/outils/marche.py : scan
 - Parcourir TOUT l'univers des requêtes sectorielles par pages (`yf.screen(..., size=250, offset=...)`), pas les 25 premiers par ordre alphabétique. Dédoublonner les cotations multiples d'une même entreprise en gardant la plus liquide.
 - Présélection avec les champs déjà présents dans les réponses (volume du jour / volume moyen 3 mois, variation), puis historique téléchargé pour les 400 meilleures au plus.
 - Ajouter `couverture` : total_annonce, recus, apres_filtres, historiques_demandes, historiques_recus, ecartes {raison: nombre}. Un historique manquant ou une page en échec apparaît aussi dans `sources_en_erreur`.
 - Un candidat doit avoir volume_ratio >= 1.5 et un score > 0. Une liste vide est un résultat valable.
 - `snapshot` : n'écarter la dernière séance pour le volume que si sa date est celle du jour ET que la séance est ouverte. Avant l'ouverture, la dernière barre est complète.
 
-## veille.py
+## backend/outils/veille.py
 - `news` sans ticker lit le catalogue World Monitor cloné dans `data/worldmonitor/shared/news-catalog.server.generated.ts` (JSON après `= `, à lire avec `json.JSONDecoder().raw_decode`, sans exécuter le fichier). Ne pas copier le catalogue dans le dépôt : il est sous AGPL. Catalogue absent : l'indiquer dans `sources_en_erreur` et utiliser la courte liste intégrée.
 - Thèmes -> catégories : geopolitique = full/politics, crisis, middleeast ; ia_tech = tech/ai, tech/hardware, full/ai ; science_sante = full/science + recherches Google News biotech/FDA ; energie = energy/energy ; matieres = commodity/critical-minerals, supply-chain ; crypto = finance/crypto ; marches = finance/markets, centralbanks, ipo ; defense = Breaking Defense + recherche Google News.
 - Téléchargement en parallèle (16 fils maximum, 2 au plus par domaine), durée totale bornée à 90 s, 2 Mo maximum par flux. Au plus 15 articles par thème, 100 au total. Sortie `couverture` : flux_demandes, flux_ok.
@@ -51,10 +51,10 @@ Règles communes
 - `recherche [REQUETE]` : arXiv et Hacker News (https://hn.algolia.com/api/v1/), récents. Champs : titre, source, url, date, score.
 - `sante TICKER` : via yfinance, tresorerie, flux_libre_annuel, mois_de_tresorerie (null si le flux est positif ou inconnu), dette, actions_en_circulation, vente_a_decouvert_pct, transactions_dirigeants récentes (achats sur le marché distingués des attributions gratuites), derniers documents SEC (type, date, titre, url).
 
-## moniteur.py
+## backend/outils/moniteur.py
 - Ajouter contrats et recherche, ainsi que la couverture du scan et des news.
 
-## prevision.py (environnement séparé, dépendances déclarées dans l'en-tête PEP 723, `uv run --script prevision.py ...`)
+## backend/outils/prevision.py (environnement séparé, dépendances déclarées dans l'en-tête PEP 723, `uv run --script backend/outils/prevision.py ...`)
 - Modèles : Kronos-small (code cloné à un commit figé dans `data/kronos`, poids NeoQuasar) et Chronos-3 (`amazon/chronos-3-base`, paquet chronos-forecasting). Poids au format safetensors seulement. GPU, sinon CPU.
 - `prevoir TICKER [--horizon 5|21]` -> par modèle : probabilite_hausse_pct, rendement_median_pct, intervalle 10-90, plus `fiabilite` (copiée du dernier `evaluer` ; sans évaluation : "non évalué") et `peut_voter`.
 - `evaluer` -> test glissant sur environ 40 titres US et Europe + BTC, dates d'origine non chevauchantes pour chaque horizon, à partir de septembre 2025 (après la publication des poids de Kronos ; pour Chronos-3, signaler que l'indépendance des données d'entraînement n'est pas garantie). Le modèle ne voit que les barres antérieures à l'origine. Comparer à deux repères : « toujours monter » et « même sens que le mois passé ».
@@ -63,14 +63,14 @@ Règles communes
 
 # Version 3 : ces points priment sur ce qui précède
 
-## reunion.py
-- `uv run reunion.py nouvelle [--montant X]` lit la question sur l'entrée standard (jamais en argument), crée `data/reunions/AAAAMMJJ-HHMMSS/question.json` et lance la réunion. `uv run reunion.py lancer ID` reprend une question déjà écrite par `serveur.py`.
-- Une réunion traite un seul candidat, avec un seul tour de débat. Elle enregistre `dossier.json`, `avis.json`, `verdict.json` et le journal `evenements.jsonl` (une ligne JSON numérotée par événement, ajout seul).
+## backend/reunion.py, regles.py, journal.py, processus.py et ia/
+- `uv run -m backend.reunion nouvelle [--montant X]` lit la question sur l'entrée standard (jamais en argument), crée `data/reunions/AAAAMMJJ-HHMMSS/question.json` et lance la réunion. `uv run -m backend.reunion lancer ID` reprend une question déjà écrite par `backend/serveur.py`.
+- Une réunion traite un seul candidat, avec un seul tour de débat. Elle enregistre `dossier.json`, `avis.json`, `verdict.json` et le journal `evenements.jsonl` (une ligne JSON numérotée par événement, ajout seul, gérée par `backend/journal.py`).
 - Types d'événements du journal : `debut`, `travaille`, `repos`, `panne`, `parole`, `sujet`, `absent`, `entreprise`, `avis`, `vote`, `verdict`, `fin`.
-- Règle du vote manquant et verdict : les votants obligatoires sont `quant`, `veille` (Recherche) et `controle`. Une équipe sans avis ne vote pas. Un vote manquant (`null`) sur un votant obligatoire bloque toujours « acheter ». `prevision` vote seulement si au moins un modèle a `peut_voter` et que les modèles validés sont d'accord (oui >= 55 %, non <= 45 %, sinon abstention). Le verdict vaut « eviter » si `controle` et au moins un autre votant votent « non » avec `defaut_grave`, « acheter » si les trois votants obligatoires votent « oui », que `prevision` ne vote pas « non » et que le prix n'est pas périmé, et « attendre » dans tous les autres cas.
-- Si le prix et des avis sont présents, `reunion.py` appelle lui-même `carnet.py log`.
+- Règle du vote manquant et verdict (`backend/regles.py`) : les votants obligatoires sont `quant`, `veille` (Recherche) et `controle`. Une équipe sans avis ne vote pas. Un vote manquant (`null`) sur un votant obligatoire bloque toujours « acheter ». `prevision` vote seulement si au moins un modèle a `peut_voter` et que les modèles validés sont d'accord (oui >= 55 %, non <= 45 %, sinon abstention). Le verdict vaut « eviter » si `controle` et au moins un autre votant votent « non » avec `defaut_grave`, « acheter » si les trois votants obligatoires votent « oui », que `prevision` ne vote pas « non » et que le prix n'est pas périmé, et « attendre » dans tous les autres cas.
+- Si le prix et des avis sont présents, `backend/reunion.py` appelle lui-même `python -m backend.outils.carnet log`.
 
-## serveur.py
-- `uv run serveur.py` (lancé aussi par `Ouvrir la salle.cmd`) écoute uniquement sur `127.0.0.1:8765` (`allow_reuse_address = False`) et sert le dossier `interface/`. Si le port est déjà occupé par cette application, ouvre simplement le navigateur.
-- Une seule réunion à la fois. Routes : `GET /` et fichiers statiques de `interface/`, `GET /etat?id=...&depuis=N`, `GET /passees`, `POST /lancer`, `POST /arreter`.
+## backend/serveur.py
+- `uv run -m backend.serveur` (lancé aussi par `Ouvrir la salle.cmd`) écoute uniquement sur `127.0.0.1:8765` (`allow_reuse_address = False`) et sert le dossier `frontend/`. Si le port est déjà occupé par cette application, ouvre simplement le navigateur.
+- Une seule réunion à la fois. Routes : `GET /` et fichiers statiques de `frontend/`, `GET /etat?id=...&depuis=N`, `GET /passees`, `POST /lancer`, `POST /arreter`.
 - Sécurité : vérifie l'en-tête `Host` (`127.0.0.1:8765` ou `localhost:8765`) sur chaque requête. Sur chaque `POST`, vérifie aussi `Origin` (`http://<Host>`) et le jeton secret `X-Jeton` (injecté dans `index.html` au démarrage, comparé à temps constant), avec une taille maximale de 10 000 octets. Envoie `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` et une `Content-Security-Policy` stricte.

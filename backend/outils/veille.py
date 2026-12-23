@@ -1,4 +1,7 @@
-"""Veille : news, essais de phase 3, contrats publics US, recherche, santé financière. Un JSON sur stdout."""
+"""Veille publique : flux RSS de news, essais cliniques Phase 3, contrats fédéraux US, recherche et santé financière.
+
+Appelé en sous-processus par backend.reunion (`python -m backend.outils.veille`), par moniteur et pour valider un ticker.
+Ne juge pas l'opportunité et n'écrit aucun fichier."""
 import argparse
 import functools
 import json
@@ -14,15 +17,14 @@ import zlib
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
-from pathlib import Path
 
 import yfinance as yf
+
+from backend.chemins import CATALOGUE
 
 UA = {"User-Agent": "Mozilla/5.0 (rich-veille)"}
 MAX_ARTICLES, MAX_ARTICLES_TICKER, MAX_PAR_THEME = 100, 60, 15
 MAX_FLUX, DUREE_MAX = 2_000_000, 90
-# Cloné à part, jamais copié dans le dépôt (AGPL) : lu comme des données, jamais exécuté.
-CATALOGUE = Path(__file__).parent / "data" / "worldmonitor" / "shared" / "news-catalog.server.generated.ts"
 
 
 def google(requete):

@@ -1,15 +1,13 @@
-"""Salle de réunion : page locale qui lance une réunion et la montre en direct.
+"""Serveur HTTP local de la salle de réunion : sert frontend/ et pilote une réunion à la fois sur 127.0.0.1:8765.
 
-`uv run serveur.py` ouvre http://127.0.0.1:8765. La page démarre des programmes sur ce PC : elle n'écoute
-que ce PC, refuse les autres sites (Host, Origin) et exige un jeton pour lancer ou arrêter.
-"""
+Appelé par `Ouvrir la salle.cmd` ou `uv run -m backend.serveur`.
+N'exécute aucune logique métier : il délègue la réunion à un sous-processus backend.reunion et lit backend.journal."""
 
 from __future__ import annotations
 
 import atexit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
-from pathlib import Path
 import re
 import secrets
 import subprocess
@@ -19,14 +17,16 @@ from urllib.parse import parse_qs, urlparse
 import urllib.request
 import webbrowser
 
-import reunion
+from backend import reunion
+from backend.chemins import FRONTEND, RACINE, REUNIONS
+from backend.journal import Journal, evenements, passees
+from backend.processus import WINDOWS, tuer
 
 PORT = 8765
-INTERFACE = Path(__file__).resolve().parent / "interface"
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".woff2": "font/woff2", ".jsonl": "application/x-ndjson; charset=utf-8", ".svg": "image/svg+xml"}
-FICHIERS = {"/" + f.relative_to(INTERFACE).as_posix(): f for f in INTERFACE.rglob("*") if f.suffix in TYPES}
-FICHIERS["/"] = INTERFACE / "index.html"
+FICHIERS = {"/" + f.relative_to(FRONTEND).as_posix(): f for f in FRONTEND.rglob("*") if f.suffix in TYPES}
+FICHIERS["/"] = FRONTEND / "index.html"
 ID = re.compile(r"\d{8}-\d{6}")
 
 
@@ -44,36 +44,19 @@ class Salle:
             if self.en_cours():
                 raise RuntimeError("Une réunion est déjà en cours.")
             id_ = reunion.creer(question, montant)
-            with (reunion.REUNIONS / id_ / "erreurs.txt").open("w", encoding="utf-8") as erreurs:
+            with (REUNIONS / id_ / "erreurs.txt").open("w", encoding="utf-8") as erreurs:
                 self.processus = subprocess.Popen(
-                    [sys.executable, "-X", "utf8", "reunion.py", "lancer", id_], cwd=reunion.RACINE, stdin=subprocess.DEVNULL,
-                    stdout=subprocess.DEVNULL, stderr=erreurs, creationflags=subprocess.CREATE_NO_WINDOW if reunion.WINDOWS else 0)
+                    [sys.executable, "-X", "utf8", "-m", "backend.reunion", "lancer", id_], cwd=RACINE, stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL, stderr=erreurs, creationflags=subprocess.CREATE_NO_WINDOW if WINDOWS else 0)
             self.id = id_
             return id_
 
     def arreter(self) -> None:
         with self.verrou:
             if id_ := self.en_cours():
-                reunion.tuer(self.processus.pid)
+                tuer(self.processus.pid)
                 self.processus.wait(10)
-                reunion.Journal(reunion.REUNIONS / id_)("fin", None, "Réunion arrêtée.")
-
-
-def evenements(id_: str, depuis: int) -> list[dict]:
-    chemin = reunion.REUNIONS / id_ / "evenements.jsonl"
-    if not chemin.exists():
-        return []
-    # La dernière ligne peut être en cours d'écriture : elle viendra au prochain appel.
-    lignes = chemin.read_text(encoding="utf-8", errors="replace").split("\n")[:-1]
-    return [json.loads(x) for x in lignes[depuis:]]
-
-
-def passees() -> list[dict]:
-    r = []
-    for d in sorted(reunion.REUNIONS.glob("*/verdict.json"), reverse=True)[:30]:
-        v = json.loads(d.read_text(encoding="utf-8"))
-        r.append({"id": d.parent.name, "nom": v["nom"], "verdict": v["verdict"]})
-    return r
+                Journal(REUNIONS / id_)("fin", None, "Réunion arrêtée.")
 
 
 class Page(BaseHTTPRequestHandler):

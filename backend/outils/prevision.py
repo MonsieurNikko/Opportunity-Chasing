@@ -10,11 +10,10 @@
 # url = "https://download.pytorch.org/whl/cu126"
 # explicit = true
 # ///
-"""Kronos-small et Chronos-3 contre deux repères simples : hausse ou baisse à 5 et 21 séances.
+"""Prévision de hausse à 5 et 21 séances avec Kronos-small et Chronos-3 évalués contre deux repères simples.
 
-`uv run --script prevision.py evaluer` puis `... prevoir TICKER [--horizon 5|21]`.
-torch et les modèles sont importés tard : les calculs purs se testent sans eux.
-"""
+Lancé de façon autonome via `uv run --script backend/outils/prevision.py` par backend.processus ou en CLI.
+N'importe rien de backend et ne vote en réunion que si son évaluation hors échantillon l'y autorise."""
 
 from __future__ import annotations
 
@@ -59,7 +58,7 @@ POIDS = {
 MODELES = ("chronos-3-base", "kronos-small")  # le plus rapide d'abord
 LOT_KRONOS = 101  # séries par passe GPU : 2,5 Go de VRAM ; 404 débordait des 12 Go
 
-RACINE = Path(__file__).resolve().parent
+RACINE = Path(__file__).resolve().parents[2]
 CACHE = RACINE / "data" / "cache"
 KRONOS_DIR = RACINE / "data" / "kronos"
 EVALUATION = RACINE / "data" / "evaluation_modeles.json"

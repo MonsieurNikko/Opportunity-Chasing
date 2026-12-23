@@ -1,20 +1,22 @@
+"""Tests hors ligne de backend.outils.veille, backend.outils.carnet et backend.outils.moniteur.
+
+Exécutés par pytest avec des fichiers temporaires et des doublures réseau.
+Ne fait aucun appel externe."""
+
 import json
-import sys
 from datetime import date, datetime, timezone
 from types import SimpleNamespace
 
 import pandas as pd
 import pytest
 
-import carnet
-import moniteur
-import veille
+from backend.outils import carnet, marche, moniteur, veille
 
 
 def faux_marche(monkeypatch, **champs):
     snap = lambda t: {"ok": True, "ticker": t, "prix": 10.0, "devise": "USD", "perime": False,
                       "date_prix": "2026-01-02", **champs}
-    monkeypatch.setitem(sys.modules, "marche", SimpleNamespace(snapshot=snap))
+    monkeypatch.setattr(marche, "snapshot", snap)
 
 
 def cours(lignes):

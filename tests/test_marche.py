@@ -1,4 +1,7 @@
-"""Tests hors ligne pour marche.py."""
+"""Tests hors ligne des calculs et filtres de backend.outils.marche.
+
+Exécutés par pytest sans accès réseau (yfinance remplacé par des doublures).
+N'interroge aucune source externe."""
 
 from __future__ import annotations
 
@@ -9,7 +12,7 @@ import math
 import pandas as pd
 import pytest
 
-import marche
+from backend.outils import marche
 
 
 def _faire_df(

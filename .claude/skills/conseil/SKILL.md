@@ -17,13 +17,13 @@ Tu lances la réunion et tu présentes son verdict. L'utilisateur débute et che
 
 ## 1. Lancer la réunion
 
-Depuis la racine du projet, envoie la question sur l'entrée standard de `uv run reunion.py nouvelle`. Ajoute `--montant X` si l'utilisateur donne une somme en euros. Ne passe jamais la question dans la ligne de commande.
+Depuis la racine du projet, envoie la question sur l'entrée standard de `uv run -m backend.reunion nouvelle`. Ajoute `--montant X` si l'utilisateur donne une somme en euros. Ne passe jamais la question dans la ligne de commande.
 
 Attends l'objet JSON écrit sur stdout. Une réunion ne traite qu'un seul candidat, avec un seul tour de débat, et peut prendre plusieurs minutes. Si `ok` vaut `false`, rapporte le champ `erreur` sans rien inventer.
 
-`reunion.py` collecte les données, interroge les équipes, décide seul du verdict et note lui-même le conseil dans le carnet. Ne revote pas, ne change pas le verdict et n'appelle pas `carnet.py log`.
+`backend.reunion` collecte les données, interroge les équipes, décide seul du verdict et note lui-même le conseil dans le carnet. Ne revote pas, ne change pas le verdict et n'appelle pas `backend.outils.carnet log`.
 
-Si besoin de détails complémentaires (frais, perte au stop, arguments), lis `data/reunions/<reunion>/dossier.json` et `avis.json`. Pour le point 7, lance `uv run carnet.py score`.
+Si besoin de détails complémentaires (frais, perte au stop, arguments), lis `data/reunions/<reunion>/dossier.json` et `avis.json`. Pour le point 7, lance `uv run -m backend.outils.carnet score`.
 
 ## 2. Réponse
 

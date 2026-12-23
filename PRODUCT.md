@@ -7,7 +7,7 @@
 web
 
 ## Stack
-delegated: static HTML/CSS/JS served by the Python standard library, no framework and no build step, because the project is Python and must stay light.
+delegated: static HTML/CSS/JS in `frontend/` served by `backend/serveur.py` (Python standard library), no framework and no build step, because the project is Python and must stay light.
 
 ## Users
 A beginner retail investor in Europe who places orders by hand. They ask "what do I buy today?" and want to see the answer rather than read a report.
@@ -19,10 +19,10 @@ Hunt for early opportunities on individual companies and crypto, have specialise
 Four specialists (Quant, Veille, Prévision, Contrôle) disagree in the open, and the decision only becomes "buy" if none of the required votes is missing.
 
 ## Operating Context
-A meeting starts from Claude Code with `/conseil`. The page is watched live during the meeting, then replayed. On a PC and on a phone, both given the same care.
+A meeting starts from the local web page (`uv run -m backend.serveur`) or from Claude Code with `/conseil`. The page is watched live during the meeting, then replayed. On a PC and on a phone, both given the same care.
 
 ## Capabilities and Constraints
-- Every market figure comes from the project scripts, never from an AI.
+- Every market figure comes from `backend/outils/`, never from an AI.
 - Advice only: no order, no broker credentials, no leverage.
 - Prévision votes only when its model beat simple baselines; otherwise it is present without a vote.
 - Verdicts: acheter, attendre, éviter. Two rounds of debate at most.

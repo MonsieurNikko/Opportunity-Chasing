@@ -1,11 +1,11 @@
 ---
 version: 1
-slug: "interface-index-html"
-primary_target: "interface/index.html"
+slug: "frontend-index-html"
+primary_target: "frontend/index.html"
 related_targets: []
 ---
 
-Scope: `interface/index.html`, Experience mode, desktop and phone. Audience: one beginner investor who does not want to read. Job: ask a question, press, watch the AIs work, see the verdict.
+Scope: `frontend/index.html`, Experience mode, desktop and phone. Audience: one beginner investor who does not want to read. Job: ask a question, press, watch the AIs work, see the verdict.
 
 ## Direction contract
 

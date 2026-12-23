@@ -6,7 +6,7 @@ Le programme ne passe aucun ordre et ne demande jamais vos identifiants de court
 
 ## Ouvrir la salle de réunion
 
-Sous Windows, faites un double-clic sur `Ouvrir la salle.cmd`. Vous pouvez aussi lancer `uv run serveur.py` dans un terminal.
+Sous Windows, faites un double-clic sur `Ouvrir la salle.cmd`. Vous pouvez aussi lancer `uv run -m backend.serveur` dans un terminal.
 
 La page s'ouvre sur `http://127.0.0.1:8765`. Pour découvrir l'interface sans lancer de vraie réunion, cliquez sur « Voir une démo ».
 
@@ -36,7 +36,7 @@ flowchart TD
     V --> X[Acheter]
     V --> Y[Attendre]
     V --> Z[Éviter]
-    X --> J[Carnet : noté par reunion.py]
+    X --> J[Carnet : noté par backend.reunion]
     Y --> J
     Z --> J
 ```
@@ -50,9 +50,9 @@ Une réunion ne traite qu'un seul candidat, avec un seul tour de débat. Quant e
 | Recherche | Claude avec recherche web | Cherche les événements datés, les sources et les risques |
 | Quant | Qwen 4 local via Strata, relais Antigravity sur un modèle Gemini | Étudie la tendance, le volume, la volatilité, la liquidité et les frais |
 | Contrôle | Copilot | Cherche les failles et les chiffres sans source |
-| Trading | Script de mise (`marche.py mise`) | Calcule la mise et le stop, sans voter |
-| Prévision | Modèles (`prevision.py`) | Calcule une probabilité de hausse, vote seulement s'ils sont validés |
-| Décideur | Règles Python (`reunion.py`) | Applique la règle du verdict et écrit le carnet |
+| Trading | Script de mise (`backend.outils.marche mise`) | Calcule la mise et le stop, sans voter |
+| Prévision | Modèles (`backend/outils/prevision.py`) | Calcule une probabilité de hausse, vote seulement s'ils sont validés |
+| Décideur | Règles Python (`backend/regles.py`) | Applique la règle du verdict et écrit le carnet |
 
 ### Règle du verdict
 
@@ -69,7 +69,7 @@ Prévision ne vote que si ses modèles ont fait mieux que des repères simples s
 | Partie | État |
 |---|---|
 | Interface de la salle de réunion | Faite, avec une démo intégrée |
-| Réunion complète (`reunion.py`) | Codée et testée hors ligne, aucune vraie réunion lancée |
+| Réunion complète (`backend/reunion.py`) | Codée et testée hors ligne, aucune vraie réunion lancée |
 | Recherche d'actions au volume inhabituel | Fonctionne |
 | News, essais cliniques, contrats publics, recherche, santé des entreprises | Fonctionne, certaines sources refusent parfois de répondre |
 | Carnet des conseils | Testé, encore vide |
@@ -115,25 +115,27 @@ strata launch --model compact --family qwen4-35b-a3b --context 32k --vision off 
 
 | Commande | Résultat |
 |---|---|
-| `uv run serveur.py` | Ouvre la salle de réunion sur `http://127.0.0.1:8765` |
-| `uv run reunion.py nouvelle` | Lance une réunion (question sur l'entrée standard, option `--montant`) |
-| `uv run marche.py scan` | Actions au volume inhabituel |
-| `uv run marche.py snapshot NVDA` | Prix et risque d'une action |
-| `uv run marche.py mise 150 NVDA` | Mise conseillée, frais et perte possible |
-| `uv run marche.py backtest` | Test sur le passé |
-| `uv run veille.py news NVDA` | News d'une entreprise |
-| `uv run veille.py essais` | Essais cliniques à venir |
-| `uv run veille.py contrats` | Contrats publics récents |
-| `uv run veille.py recherche` | Publications scientifiques |
-| `uv run veille.py sante MLYS` | Trésorerie et achats des dirigeants |
-| `uv run carnet.py score` | Résultat des conseils passés |
-| `uv run moniteur.py --boucle 30` | Page de suivi refaite toutes les 30 minutes |
-| `uv run pytest -q test_marche.py test_veille_carnet.py test_reunion.py` | Tests hors ligne (dont `test_reunion.py`) |
+| `uv run -m backend.serveur` | Ouvre la salle de réunion sur `http://127.0.0.1:8765` |
+| `uv run -m backend.reunion nouvelle` | Lance une réunion (question sur l'entrée standard, option `--montant`) |
+| `uv run -m backend.outils.marche scan` | Actions au volume inhabituel |
+| `uv run -m backend.outils.marche snapshot NVDA` | Prix et risque d'une action |
+| `uv run -m backend.outils.marche mise 150 NVDA` | Mise conseillée, frais et perte possible |
+| `uv run -m backend.outils.marche backtest` | Test sur le passé |
+| `uv run -m backend.outils.veille news NVDA` | News d'une entreprise |
+| `uv run -m backend.outils.veille essais` | Essais cliniques à venir |
+| `uv run -m backend.outils.veille contrats` | Contrats publics récents |
+| `uv run -m backend.outils.veille recherche` | Publications scientifiques |
+| `uv run -m backend.outils.veille sante MLYS` | Trésorerie et achats des dirigeants |
+| `uv run -m backend.outils.carnet score` | Résultat des conseils passés |
+| `uv run -m backend.outils.moniteur --boucle 30` | Page de suivi refaite toutes les 30 minutes |
+| `uv run --script backend/outils/prevision.py prevoir NVDA --horizon 21` | Prévision de hausse d'un titre |
+| `uv run pytest -q` | Tests hors ligne |
 
 Le moniteur écrit sa page dans `data/moniteur.html`.
 
 ## Fichiers à lire ensuite
 
-- [SPEC.md](SPEC.md) : le rôle précis de chaque script
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) : organisation des dossiers, contrat du journal et points d'extension
+- [SPEC.md](SPEC.md) : le rôle précis de chaque module
 - [Le déroulé de la réunion](.claude/skills/conseil/SKILL.md) : les consignes données aux IA
 - [PRODUCT.md](PRODUCT.md) : à qui sert le projet et ce qu'il refuse de faire
