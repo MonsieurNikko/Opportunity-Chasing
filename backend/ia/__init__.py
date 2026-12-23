@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import sys
+import time
 
 from backend import reglages
 from backend.ia import agent_run, claude, qwen
@@ -16,11 +17,16 @@ from backend.regles import extraire_json, lire_avis, lire_vote
 ADAPTATEURS = {"qwen": qwen, "claude": claude, "antigravity": agent_run, "copilot": agent_run}
 
 
-def interroger(role: str, prompt: str, verifier, *, consigne: Path | None = None, outils: str = "") -> str:
+def interroger(role: str, prompt: str, verifier, *, consigne: Path | None = None, outils: str = "", total: float | None = None) -> str:
+    """`total` : secondes pour toutes les IA de l'équipe ensemble, sinon chacune a son délai."""
     equipe, erreur = reglages.actuels().equipes[role], None
+    fin = time.monotonic() + (total or 0)
     for nom, modele in equipe.ias:
+        delai = equipe.delai if total is None else min(equipe.delai, int(fin - time.monotonic()))
+        if delai <= 0:
+            break
         try:
-            r = ADAPTATEURS[nom].repondre(prompt, agent=nom, modele=modele, delai=equipe.delai, consigne=consigne, outils=outils)
+            r = ADAPTATEURS[nom].repondre(prompt, agent=nom, modele=modele, delai=delai, consigne=consigne, outils=outils)
             verifier(r)
             return r
         except Exception as e:
@@ -29,8 +35,8 @@ def interroger(role: str, prompt: str, verifier, *, consigne: Path | None = None
     raise erreur
 
 
-def petite_tache(prompt: str, cle: str = "ticker") -> str:
-    return interroger("decideur", prompt, lambda r: extraire_json(r, cle))
+def petite_tache(prompt: str, cle: str = "ticker", total: float | None = None) -> str:
+    return interroger("decideur", prompt, lambda r: extraire_json(r, cle), total=total)
 
 
 def demander(role: str, prompt: str, dossier: Path, etape: str) -> str:

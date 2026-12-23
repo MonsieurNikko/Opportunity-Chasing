@@ -13,7 +13,7 @@ import math
 from pathlib import Path
 import sys
 
-from backend import textes
+from backend import explication, textes
 from backend.chemins import EVALUATION, REUNIONS
 from backend.ia import demander, petite_tache
 from backend.journal import Journal, ecrire
@@ -236,6 +236,18 @@ Réponds aux arguments des autres : garde ton avis s'ils ne t'ont pas convaincu.
     def annoncer(self, ticker, prix, montant, mise, votes, avis, code="") -> dict:
         perime = prix.get("perime") is not False
         verdict = conclure(votes, perime)
+        try:
+            faits = json.loads((self.dossier / "dossier.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            faits = {}
+        # Avant la relecture, pour que le prix revérifié reste frais.
+        def raconter(prompt, cle):
+            self.j.dire("travaille", "decideur", "prepare_explication")
+            try:
+                return self.claude(prompt, cle, 90)  # au plus 90 s : le verdict n'attend pas une belle phrase
+            finally:
+                self.j("repos", "decideur")
+        expliquer = explication.preparer(raconter, texte_json, reduire(faits), avis, votes, verdict)
         if verdict == "acheter":
             if montant is not None and mise is None:
                 code = "mise_invalide"
@@ -269,6 +281,7 @@ Réponds aux arguments des autres : garde ton avis s'ils ne t'ont pas convaincu.
              "stop_prix": achat["stop_prix"] if achat else None, "votes": votes, "raison": raison,
              "risque": (avis.get("controle") or {}).get("phrase", ""), "evenement": (avis.get("veille") or {}).get("evenement", ""),
              "sortie": (avis.get("veille") or {}).get("change_avis", ""), "liens": (avis.get("veille") or {}).get("liens", [])}
+        d["explication"] = expliquer(d, code)
         self.ranger("verdict", d)
         self.j("verdict", "decideur", raison, **{k: v for k, v in d.items() if k != "raison"}, **({"code": code, "params": params} if code else {}))
         if self.noter and prix and avis:

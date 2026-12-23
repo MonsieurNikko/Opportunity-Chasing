@@ -7,6 +7,7 @@ flowchart LR
     F["frontend/<br/>index.html, app.js, salle.js"] <-->|"GET /etat, POST /lancer"| S["backend/serveur.py"]
     S -->|"python -m backend.reunion"| R["backend/reunion.py"]
     R --> G["backend/regles.py"]
+    R --> E["backend/explication.py"]
     R --> J["backend/journal.py"]
     S --> J
     J <-->|"evenements.jsonl"| D[("data/reunions/")]
@@ -33,7 +34,7 @@ flowchart LR
 ## Rôle des dossiers
 
 - `frontend/` : page statique, feuilles de style, scène 3D Three.js (`salle.js`), lecteur d'événements (`app.js`) et scénario de démonstration (`demo.jsonl`). Aucun framework, aucune étape de build, aucune règle métier.
-- `backend/` : serveur HTTP local (`serveur.py`), déroulement de la réunion et consignes (`reunion.py`), règles pures de vote et d'extraction JSON (`regles.py`), lecture et écriture du journal (`journal.py`), lancement et arrêt des sous-processus (`processus.py`), constantes de chemins (`chemins.py`), lecture et contrôle de `reglages.toml` (`reglages.py`), phrases fixes dans la langue choisie (`textes.py`).
+- `backend/` : serveur HTTP local (`serveur.py`), déroulement de la réunion et consignes (`reunion.py`), règles pures de vote et d'extraction JSON (`regles.py`), lecture et écriture du journal (`journal.py`), lancement et arrêt des sous-processus (`processus.py`), constantes de chemins (`chemins.py`), lecture et contrôle de `reglages.toml` (`reglages.py`), phrases fixes dans la langue choisie (`textes.py`), explication du verdict en mots simples avec contrôle des phrases d'IA (`explication.py`).
 - `backend/ia/` : essai des IA de l'équipe dans l'ordre de `reglages.toml` (`__init__.py`), plus un module par moteur (`qwen.py`, `claude.py`, `agent_run.py`). Chaque adaptateur expose la même fonction `repondre`.
 - `backend/outils/` : scripts de collecte et de suivi (`marche.py`, `veille.py`, `carnet.py`, `moniteur.py`) lancés avec `python -m backend.outils.<nom>`, ainsi que `prevision.py`, script PEP 723 autonome lancé avec `uv run --script` pour isoler `torch` et les modèles.
 - `tests/` : suite hors ligne `pytest` et script `generer_demo.py` qui produit `frontend/demo.jsonl` avec les vraies règles de vote.
@@ -62,7 +63,7 @@ Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acte
 | `parole` | `decideur` ou `trading` | aucun | Affiche une bulle de parole temporaire |
 | `avis` | `quant`, `veille`, `controle` | `position`, `confiance` | Affiche la thèse initiale de l'équipe |
 | `vote` | votant | `vote` (`oui` ou `non`), `cible` (optionnel, équipe à qui il répond) | Fait lever la pancarte OUI ou NON et relie les deux équipes |
-| `verdict` | `decideur` | `verdict`, `nom`, `ticker`, `prix`, `devise`, `mise_eur`, `perte_max_eur`, `montant_donne`, `stop_prix`, `votes`, `risque`, `evenement`, `sortie`, `liens`, `explication` (optionnel) | Le Boss vient devant et explique chaque étape au rythme du lecteur. Sans `explication`, la page tire les étapes des autres champs |
+| `verdict` | `decideur` | `verdict`, `nom`, `ticker`, `prix`, `devise`, `mise_eur`, `perte_max_eur`, `montant_donne`, `stop_prix`, `votes`, `risque`, `evenement`, `sortie`, `liens`, `explication` (optionnel : liste de `{cle, texte, sources: [{titre, url}]}` dans l'ordre `decision`, `entreprise`, `pourquoi`, `risque`, `argent`, `agir` ; `url` absente pour un vote ou un calcul) | Le Boss vient devant et explique chaque étape au rythme du lecteur. Sans `explication`, la page tire les étapes des autres champs |
 | `fin` | `null` | aucun | Remet la salle au repos et réactive les boutons. À la question suivante, le Boss retourne s'asseoir et les équipes restent en place |
 
 ## Contrat du carnet

@@ -309,6 +309,20 @@ def test_qwen_eteint_ou_illisible_passe_le_relais(monkeypatch, tmp_path):
         assert "RELAIS" in ia.petite_tache("p")
 
 
+def test_un_delai_total_borne_toutes_les_ia(monkeypatch):
+    heure, recus = [0.0], []
+    def lente(prompt, *, delai, **_):
+        recus.append(delai)
+        heure[0] += delai
+        raise TimeoutError("lente")
+    monkeypatch.setattr(ia.time, "monotonic", lambda: heure[0])
+    for module in (ia.qwen, ia.claude):
+        monkeypatch.setattr(module, "repondre", lente)
+    with pytest.raises(TimeoutError):
+        ia.petite_tache("p", "x", 90)
+    assert sum(recus) == 90
+
+
 def test_question_refusee(monkeypatch, tmp_path):
     monkeypatch.setattr(reunion, "REUNIONS", tmp_path)
     for q, m in (("  ", None), ("ok", -5), ("ok", float("nan")), ("ok", "150"), ("ok", True)):

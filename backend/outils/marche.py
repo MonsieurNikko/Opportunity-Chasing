@@ -630,6 +630,7 @@ def snapshot(ticker: str) -> dict[str, Any]:
             "nom": info.get("longName") or info.get("shortName") or sym,
             "type": qtype,
             "secteur": info.get("sector"),
+            "activite": (info.get("longBusinessSummary") or info.get("description") or "")[:300] or None,
             "devise": devise,
             "prix": metriques["prix"],
             "date_prix": metriques["date_prix"],
