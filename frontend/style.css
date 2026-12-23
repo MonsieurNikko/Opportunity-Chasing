@@ -46,6 +46,9 @@ h2 { font-size: clamp(1.9rem, 2.7vw, 2.75rem); line-height: 1.04; letter-spacing
 @keyframes arrive { from { transform: scale(.72); opacity: 0; clip-path: inset(100% 0 0 0); } to { clip-path: inset(-20% -20% -20% 0); } }
 #chiffres { display: grid; grid-template-columns: auto 1fr; gap: .15rem 1rem; align-items: baseline; margin-top: 1.25rem; font-size: 1.15rem; }
 #chiffres dd { font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#resultat.reponse #verdict { font-size: clamp(1.9rem, 10cqi, 3rem); }
+#note { margin-top: 1rem; font-weight: 700; }
+#mise-en-garde { margin-top: .7rem; font-size: .85em; font-weight: 700; }
 #resultat .boss { margin: 1.6rem 0 0; font-size: 1.35rem; font-weight: 700; }
 #explication { list-style: none; padding: 0; margin: .9rem 0 0; display: grid; gap: 1rem; max-width: 38ch; }
 #explication li { animation: ligne .45s var(--doux-sortie); }

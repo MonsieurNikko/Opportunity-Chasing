@@ -58,7 +58,17 @@
     "expl_agir_acheter_stop": "Si tu es d'accord, achète toi-même. Revends si le prix tombe à {prix}. S'il chute d'un coup, tu vendras peut-être plus bas.",
     "expl_agir_acheter": "Si tu es d'accord, achète toi-même. Choisis d'abord à quel prix tu revendras.",
     "expl_agir_attendre": "N'achète rien pour le moment. Tu pourras reposer ta question plus tard.",
-    "expl_agir_eviter": "N'achète pas {nom}."
+    "expl_agir_eviter": "N'achète pas {nom}.",
+    "pas_besoin": "pas besoin d'elle pour cette question",
+    "rien_a_calculer": "il lui manque une information pour calculer",
+    "rep_hors_sujet": "Je ne parle que de bourse et d'investissement. Pose-moi une question là-dessus.",
+    "rep_indisponible": "Je n'ai pas de réponse fiable à te donner. Tu peux reposer ta question.",
+    "rep_pas_un_conseil": "Ce n'est pas un conseil d'achat. Les équipes n'ont pas voté.",
+    "rep_source": "Données lues pour cette question",
+    "rep_manque_titre": "Il me manque le titre. Demande par exemple : combien je mets sur Nvidia avec 150 € ?",
+    "rep_manque_montant": "Il me manque le montant. Demande par exemple : combien je mets sur Nvidia avec 150 € ?",
+    "rep_manque_tout": "Il me manque le titre et le montant. Demande par exemple : combien je mets sur Nvidia avec 150 € ?",
+    "rep_montant": "Pour {nom}, avec {montant} €, le calcul donne une mise de {mise} € au plus. Frais compris, la perte possible est de {perte} €. Prix de sortie calculé : {stop}."
   },
   "page": {
     "onglet": "Opportunity Chasing : la salle de réunion",
@@ -150,6 +160,11 @@
     "perte_maximum": "Le maximum que tu peux perdre",
     "ta_mise": "Ta mise : {mise}",
     "tu_achetes": "Tu achètes",
-    "tu_vends": "Tu vends"
+    "tu_vends": "Tu vends",
+    "reponse_boss": "Réponse du Boss",
+    "hors_sujet": "Hors sujet",
+    "aller_reponse": "Aller à la réponse",
+    "etape_reponse": "Ma réponse",
+    "etape_a_savoir": "À savoir"
   }
 }

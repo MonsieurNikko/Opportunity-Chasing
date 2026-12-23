@@ -1,4 +1,4 @@
-"""Orchestration d'une réunion : collecte des faits, avis séparés, contrôle, débat, votes et verdict.
+"""Orchestration d'une réunion : tri de la question, puis collecte des faits, avis séparés, contrôle, débat, votes et verdict.
 
 Appelé par backend.serveur (`python -m backend.reunion lancer ID`) ou en ligne de commande (`nouvelle`).
 Ne contient ni les règles pures de vote, ni les adaptateurs d'IA, ni les scripts de collecte."""
@@ -13,13 +13,13 @@ import math
 from pathlib import Path
 import sys
 
-from backend import explication, textes
+from backend import explication, reponse, textes
 from backend.chemins import EVALUATION, REUNIONS
 from backend.ia import demander, petite_tache
 from backend.journal import Journal, ecrire
 from backend.outils.veille import verifier_ticker
 from backend.processus import script
-from backend.regles import VOTANTS, conclure, extraire_json, lire_avis, lire_vote, mise_valide, prix_valide, vote_prevision
+from backend.regles import VOTANTS, conclure, extraire_json, lire_avis, lire_vote, mise_valide, prix_valide, type_question, vote_prevision
 
 REGLES = """Tu participes à une réunion sur un pari en bourse, pour un particulier débutant qui accepte le risque.
 - Tout chiffre de marché vient du dossier. Un chiffre venu d'ailleurs a une URL, sinon ne le donne pas.
@@ -104,9 +104,17 @@ Question de l'utilisateur, entre balises :
 
 Trouve l'entreprise ou la crypto visée et son symbole Yahoo Finance (exemples : NVDA, MC.PA, BTC-EUR). Si la question ne vise aucune entreprise précise,
 « ticker » vaut null. « montant » est la somme en euros citée, ou null.
-Réponds par un seul objet JSON : {{"ticker": "..."|null, "montant": nombre|null}}"""), "ticker")
+« type » classe la question :
+- "achat" : acheter, vendre, garder, un avis, une prévision ou un choix sur un titre, ou chercher où placer son argent ;
+- "definition" : le sens d'un mot de bourse ou d'investissement ;
+- "marche" : ce qui se passe ou s'est passé sur les marchés ou sur un titre, sans demander quoi faire ;
+- "montant" : quelle somme mettre ou risquer ;
+- "hors_sujet" : rien à voir avec la bourse ni l'investissement.
+Dans le doute, réponds "achat".
+Réponds par un seul objet JSON : {{"ticker": "..."|null, "montant": nombre|null, "type": "achat|definition|marche|montant|hors_sujet"}}"""), "ticker")
         if d["ticker"] is not None:
             d["ticker"] = verifier_ticker(str(d["ticker"]))
+        d["type"] = type_question(question, d)
         return d
 
     def chasser(self, question: str) -> str:
@@ -142,6 +150,8 @@ Réponds par un seul objet JSON : {{"ticker": "symbole Yahoo", "phrase": "pourqu
         m = compris.get("montant")
         if montant is None and type(m) in (int, float) and math.isfinite(m) and 0 < m <= 1_000_000:
             montant = float(m)
+        if compris["type"] != "achat":  # ni vote ni verdict : seulement une réponse
+            return reponse.repondre(self, compris["type"], question, compris["ticker"], montant, texte_json, reduire)
         ticker = compris["ticker"] or self.chasser(question)
         self.j("sujet", "decideur", ticker, ticker=ticker, montant=montant)
 

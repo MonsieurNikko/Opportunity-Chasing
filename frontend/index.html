@@ -40,11 +40,12 @@
       <div id="resultat" hidden>
         <p id="verdict" tabindex="-1"></p>
         <dl id="chiffres"></dl>
+        <p id="note" hidden></p>
         <div id="explique" hidden>
           <h3 class="boss" data-t="boss_explique"></h3>
           <ol id="explication"></ol>
         </div>
-        <details><summary data-t="voir_detail"></summary><div id="detail"></div></details>
+        <details id="details"><summary data-t="voir_detail"></summary><div id="detail"></div></details>
       </div>
       <ol id="journal" data-t-aria-label="journal"></ol>
       <div class="actions">
@@ -65,6 +66,7 @@
       <b></b><span id="paroles"></span>
       <div id="boss" hidden>
         <canvas id="copie" width="1536" height="660" hidden></canvas>
+        <p id="mise-en-garde" hidden></p>
         <div id="sources"></div>
         <button type="button" class="principal" id="suite" aria-describedby="paroles"></button>
       </div>

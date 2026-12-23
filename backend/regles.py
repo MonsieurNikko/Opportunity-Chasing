@@ -9,9 +9,34 @@ from datetime import date
 import json
 import re
 import sys
+import unicodedata
 
 VOTANTS = ("quant", "veille", "controle")
 EVENEMENTS = ("essai", "autorisation", "resultats", "contrat", "geopolitique", "autre")
+
+# Liste fixe des équipes appelées selon le type de question. « achat » est la réunion complète, avec vote.
+EQUIPES_PAR_TYPE = {"achat": ("quant", "veille", "trading", "prevision", "controle"), "definition": (),
+                    "marche": ("veille", "quant"), "montant": ("trading", "controle"), "hors_sujet": ()}
+# Mots d'achat ou de vente, sans accents, avec les fautes courantes. Dans le doute, la réunion complète a lieu.
+INTENTION = re.compile(r"\b(j?(r?achet\w*|achte\w*|aceht\w*|acheet\w*|ashet\w*|aheter|ajeter)|achats?|"
+                       r"(invest(?!isseur)|ivest|invesi|invetis)\w*|(re)?v[ea]nd(s|re|ez|ons|u|us|ue|ues|rai|rais)?|"
+                       r"garde[rsz]?|gardons|renforc\w*|(dans|ds) (quoi|koi)|op+ort\w*n\w*t\w*|pari(e|es|er|ez|ons)?|(?<!de )(?<!a )paris|"
+                       r"(vaut|vau|vaux|vo) (il |t il )?(vraiment )?(le |la )?(cou|coup|cout|peine))\b")
+
+
+def simplifier(texte: str) -> str:
+    """Minuscules sans accents ; « ’ » et les espaces spéciales deviennent des espaces, sans coller les mots."""
+    return "".join(c if c.isascii() else " " for c in unicodedata.normalize("NFD", texte.lower()) if not unicodedata.combining(c))
+
+
+def type_question(question: str, compris: dict) -> str:
+    """Type final, d'après la question et la réponse de l'IA. Dans le doute : « achat »."""
+    genre = compris.get("type")
+    if not isinstance(genre, str) or genre not in EQUIPES_PAR_TYPE:
+        return "achat"
+    if genre == "hors_sujet":  # « acheter une voiture » reste hors sujet ; avec un titre, c'est un piège
+        return "achat" if compris.get("ticker") else "hors_sujet"
+    return "achat" if INTENTION.search(simplifier(question).replace("-", " ")) else genre
 
 
 def extraire_json(texte: str, cle: str, *, unique: bool = False) -> dict:

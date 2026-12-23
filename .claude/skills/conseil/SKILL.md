@@ -19,7 +19,7 @@ Tu lances la réunion et tu présentes son verdict. L'utilisateur débute et che
 
 Depuis la racine du projet, envoie la question sur l'entrée standard de `uv run -m backend.reunion nouvelle`. Ajoute `--montant X` si l'utilisateur donne une somme en euros. Ne passe jamais la question dans la ligne de commande.
 
-Attends l'objet JSON écrit sur stdout. Une réunion ne traite qu'un seul candidat, avec un seul tour de débat, et peut prendre plusieurs minutes. Si `ok` vaut `false`, rapporte le champ `erreur` sans rien inventer.
+Attends l'objet JSON écrit sur stdout. S'il contient `genre`, la question ne demandait pas d'acheter : rapporte les textes de `explication` tels quels, sans verdict, sans mise et sans le plan de la partie 2. Sans `genre`, c'est une réunion avec verdict. Elle ne traite qu'un seul candidat, avec un seul tour de débat, et peut prendre plusieurs minutes. Si `ok` vaut `false`, rapporte le champ `erreur` sans rien inventer.
 
 `backend.reunion` collecte les données, interroge les équipes, décide seul du verdict et note lui-même le conseil dans le carnet. Ne revote pas, ne change pas le verdict et n'appelle pas `backend.outils.carnet log`.
 

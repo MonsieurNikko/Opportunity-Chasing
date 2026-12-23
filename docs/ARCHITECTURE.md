@@ -8,6 +8,7 @@ flowchart LR
     S -->|"python -m backend.reunion"| R["backend/reunion.py"]
     R --> G["backend/regles.py"]
     R --> E["backend/explication.py"]
+    R --> RP["backend/reponse.py"]
     R --> J["backend/journal.py"]
     S --> J
     J <-->|"evenements.jsonl"| D[("data/reunions/")]
@@ -34,7 +35,7 @@ flowchart LR
 ## Rôle des dossiers
 
 - `frontend/` : page statique, feuilles de style, scène 3D Three.js (`salle.js`), lecteur d'événements (`app.js`) et scénario de démonstration (`demo.jsonl`). Aucun framework, aucune étape de build, aucune règle métier.
-- `backend/` : serveur HTTP local (`serveur.py`), déroulement de la réunion et consignes (`reunion.py`), règles pures de vote et d'extraction JSON (`regles.py`), lecture et écriture du journal (`journal.py`), lancement et arrêt des sous-processus (`processus.py`), constantes de chemins (`chemins.py`), lecture et contrôle de `reglages.toml` (`reglages.py`), phrases fixes dans la langue choisie (`textes.py`), explication du verdict en mots simples avec contrôle des phrases d'IA (`explication.py`).
+- `backend/` : serveur HTTP local (`serveur.py`), déroulement de la réunion et consignes (`reunion.py`), règles pures de vote et d'extraction JSON (`regles.py`), lecture et écriture du journal (`journal.py`), lancement et arrêt des sous-processus (`processus.py`), constantes de chemins (`chemins.py`), lecture et contrôle de `reglages.toml` (`reglages.py`), phrases fixes dans la langue choisie (`textes.py`), explication du verdict en mots simples avec contrôle des phrases d'IA (`explication.py`), réponse sans vote aux questions qui ne demandent pas d'acheter (`reponse.py`).
 - `backend/ia/` : essai des IA de l'équipe dans l'ordre de `reglages.toml` (`__init__.py`), plus un module par moteur (`qwen.py`, `claude.py`, `agent_run.py`). Chaque adaptateur expose la même fonction `repondre`.
 - `backend/outils/` : scripts de collecte et de suivi (`marche.py`, `veille.py`, `carnet.py`, `moniteur.py`) lancés avec `python -m backend.outils.<nom>`, ainsi que `prevision.py`, script PEP 723 autonome lancé avec `uv run --script` pour isoler `torch` et les modèles.
 - `tests/` : suite hors ligne `pytest` et script `generer_demo.py` qui produit `frontend/demo.jsonl` avec les vraies règles de vote.
@@ -57,14 +58,19 @@ Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acte
 | `travaille` | équipe ou `decideur` | aucun | Allume l'écran du poste et anime le personnage |
 | `repos` | équipe ou `decideur` | aucun | Arrête la frappe clavier de l'équipe |
 | `panne` | équipe ou `decideur` | aucun | Passe l'écran en rouge et note l'erreur |
-| `absent` | `prevision` ou `trading` | aucun | Indique que l'équipe n'a pas de mise ou de vote |
+| `absent` | équipe | aucun | Indique que l'équipe n'a pas de mise ou de vote, ou qu'elle n'est pas appelée (`pas_besoin`, `rien_a_calculer`) |
 | `sujet` | `decideur` | `ticker`, `montant` | Annonce le symbole retenu pour la réunion |
-| `entreprise` | `quant` | `ticker`, `prix`, `devise`, `courbe` | Affiche le nom, le prix et la courbe de six mois au mur |
+| `entreprise` | `quant` ou `controle` | `ticker`, `prix`, `devise`, `courbe` | Affiche le nom, le prix et la courbe de six mois au mur |
 | `parole` | `decideur` ou `trading` | aucun | Affiche une bulle de parole temporaire |
 | `avis` | `quant`, `veille`, `controle` | `position`, `confiance` | Affiche la thèse initiale de l'équipe |
 | `vote` | votant | `vote` (`oui` ou `non`), `cible` (optionnel, équipe à qui il répond) | Fait lever la pancarte OUI ou NON et relie les deux équipes |
 | `verdict` | `decideur` | `verdict`, `nom`, `ticker`, `prix`, `devise`, `mise_eur`, `perte_max_eur`, `montant_donne`, `stop_prix`, `votes`, `risque`, `evenement`, `sortie`, `liens`, `explication` (optionnel : liste de `{cle, texte, sources: [{titre, url}]}` dans l'ordre `decision`, `entreprise`, `pourquoi`, `risque`, `argent`, `agir` ; `url` absente pour un vote ou un calcul) | Le Boss vient devant et explique chaque étape au rythme du lecteur. Sans `explication`, la page tire les étapes des autres champs |
+| `reponse` | `decideur` | `genre` (`definition`, `marche`, `montant`, `hors_sujet`), `explication` : liste de `{cle, texte, sources}`, `cle` valant `reponse` ou `a_savoir` | Le Boss vient devant et répond. Titre « Réponse du Boss » ou « Hors sujet », ni décision ni mise. Le dernier `a_savoir` (pas un conseil d'achat) reste affiché |
 | `fin` | `null` | aucun | Remet la salle au repos et réactive les boutons. À la question suivante, le Boss retourne s'asseoir et les équipes restent en place |
+
+## Tri des questions
+
+`Reunion.comprendre` demande à l'IA, en un seul appel, le titre, le montant et un `type`. `regles.type_question` décide du type final : dans le doute, ou avec des mots d'achat ou de vente, c'est `achat`. La table `regles.EQUIPES_PAR_TYPE` fixe les équipes appelées : toutes pour `achat` (réunion complète avec vote), aucune pour `definition` (Boss seul) et `hors_sujet`, Radar et Alpha pour `marche`, Vault et Veto pour `montant`. Hors `achat`, `backend/reponse.py` écrit `reponse.json`, sans avis, vote, verdict ni carnet. `tests/mesurer_tri.py`, à lancer à la main, mesure les erreurs du vrai tri sur `tests/questions_tri.json`.
 
 ## Contrat du carnet
 

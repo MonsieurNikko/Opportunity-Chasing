@@ -82,7 +82,7 @@ async function jouer(l, ev, instantane) {
   const { type, acteur } = ev, texte = phrase(ev);
   if (type === 'debut') {
     $('drapeau').hidden = !ev.demo;
-    $('sujet').textContent = texte;
+    $('sujet').textContent = question = texte;
     $('phase').textContent = t('arrivent');
     salle?.mur({ haut: t('question_du_jour'), gros: texte });
     if (salle) {
@@ -107,6 +107,7 @@ async function jouer(l, ev, instantane) {
   } else if (type === 'repos') {
     salle?.etat(acteur, 'repos'); etiquettes[acteur]?.e.classList.remove('pense'); note(acteur, '');
   } else if (type === 'absent') {
+    if (ev.code === 'pas_besoin' || ev.code === 'rien_a_calculer') $('passer').textContent = t('aller_reponse');   // pas de verdict à attendre
     salle?.etat(acteur, 'absent'); note(acteur, t('sans_vote')); noter(acteur, texte);
   } else if (type === 'panne') {
     salle?.etat(acteur, 'panne'); note(acteur, t('en_panne')); etiquettes[acteur]?.e.classList.add('panne'); noter(acteur, texte);
@@ -129,11 +130,12 @@ async function jouer(l, ev, instantane) {
       dire(null);
     }
   } else if (type === 'verdict') await montrerVerdict(l, ev, texte, instantane);
+  else if (type === 'reponse') await montrerReponse(l, ev, texte, instantane);
   else if (type === 'fin') terminer(texte);
 }
 
 // ---------- La télé et l'explication du Boss ----------
-let entreprise = null;
+let entreprise = null, question = '';
 function ecranPrix(lignes) {
   const { ticker, texte, prix, devise, courbe } = entreprise ?? {}, montant = prix == null ? '' : prixLocal(prix, devise);
   if (!(courbe?.length > 1 && courbe[0] > 0)) return { haut: ticker, gros: texte, bas: montant };
@@ -158,7 +160,7 @@ function ecranEtape(cle, ev) {
   if (!(entreprise?.courbe?.length > 1)) return null;
   if (cle === 'agir' && ev.verdict === 'acheter' && ev.stop_prix > 0 && ev.prix > 0) return ecranPrix([
     { v: ev.prix, texte: t('tu_achetes'), prix: prixLocal(ev.prix, ev.devise), couleur: '#8fd3a6' }, { v: ev.stop_prix, texte: t('tu_vends'), prix: prixLocal(ev.stop_prix, ev.devise), couleur: '#e39a80' }]);
-  return cle === 'entreprise' || cle === 'pourquoi' ? ecranPrix() : null;
+  return ['entreprise', 'pourquoi', 'reponse'].includes(cle) ? ecranPrix() : null;
 }
 function ecrireSources(sources, parent) {
   parent.replaceChildren();
@@ -181,8 +183,8 @@ function parlerDevant(titre, texte, bouton) {
   silence = setTimeout(() => { if (devant) salle.parler(null); }, 1500 + texte.length * 45);
   $('suite').focus({ preventScroll: true });
 }
-async function expliquer(l, ev, raison, instantane, ecranVerdict) {
-  const toutes = etapes(ev, raison).map(e => ({ ...e, texte: e.texte.replaceAll(' €', '\u00a0€') })), liste = $('explication');
+async function expliquer(l, ev, lues, instantane, ecranVerdict) {
+  const toutes = lues.map(e => ({ ...e, texte: e.texte.replaceAll(' €', '\u00a0€') })), liste = $('explication');
   const toutEcrire = () => {
     liste.replaceChildren();
     for (const e of toutes) { const li = element('li', '', liste); element('h3', t(`etape_${e.cle}`), li); element('p', e.texte, li); const d = element('div', '', li); d.className = 'sources'; ecrireSources(e.sources, d); }
@@ -245,13 +247,44 @@ async function montrerVerdict(l, ev, raison, instantane) {
     element('h3', t('sources'), d);
     for (const l of ev.liens) if (typeof l?.url === 'string' && /^https:\/\//.test(l.url)) { const a = element('a', l.titre || l.url, element('p', '', d)); a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
   }
+  $('resultat').classList.remove('reponse');
+  $('details').hidden = false;
+  montrerNote('');
   $('resultat').hidden = false;
   $('verdict').focus();
   const bas = !achat ? t('mur_rien') : miseAffichee === null ? t('mur_toute_mise') : t('mur_mise', { mise: miseAffichee, perte: perteAffichee });
   const ecran = { haut: ev.nom, gros: decision, bas, fond: achat ? '#d8b15c' : ev.verdict === 'eviter' ? '#7d2a1e' : '#f3f7f5', encre: ev.verdict === 'eviter' ? '#f3f7f5' : '#0c1f1a' };
   salle?.mur(ecran);
   salle?.verdict(instantane);
-  await expliquer(l, ev, raison, instantane, ecran);
+  await expliquer(l, ev, etapes(ev, raison), instantane, ecran);
+}
+
+// « Pas un conseil d'achat » se lit sans cliquer : dans le panneau et dans chaque bulle du Boss.
+function montrerNote(texte) {
+  for (const e of [$('note'), $('mise-en-garde')]) { e.textContent = texte; e.hidden = !texte; }
+}
+// Une question sans achat : pas de vote, pas de décision, pas de mise.
+async function montrerReponse(l, ev, raison, instantane) {
+  document.body.dataset.etat = 'verdict';
+  dire(null);
+  const titre = t(ev.genre === 'hors_sujet' ? 'hors_sujet' : 'reponse_boss');
+  const lues = ev.explication.filter(e => ['reponse', 'a_savoir'].includes(e?.cle) && typeof e.texte === 'string' && e.texte);
+  const note = lues.at(-1)?.cle === 'a_savoir' ? lues.pop().texte : '';
+  if (!lues.length) lues.push({ cle: 'reponse', texte: raison });
+  $('phase').textContent = '';
+  $('verdict').textContent = titre;
+  $('verdict').classList.toggle('sans-animation', instantane);
+  $('annonce').textContent = note ? `${titre}. ${note}` : titre;
+  $('chiffres').replaceChildren(); $('detail').replaceChildren();
+  $('details').hidden = true;
+  montrerNote(note);
+  $('resultat').classList.add('reponse');
+  $('resultat').hidden = false;
+  $('verdict').focus();
+  const ecran = entreprise?.courbe?.length > 1 ? ecranPrix() : { haut: t('question_du_jour'), gros: question };
+  salle?.mur(ecran);
+  salle?.verdict(instantane);
+  await expliquer(l, ev, lues, instantane, ecran);
 }
 
 function terminer(texte) {
@@ -301,7 +334,7 @@ function ranger() {
 }
 function preparer(l) {
   ranger();
-  entreprise = null; $('explique').hidden = true; $('passer').textContent = t('aller_verdict');
+  entreprise = null; question = ''; montrerNote(''); $('explique').hidden = true; $('passer').textContent = t('aller_verdict');
   entreePrix = null;
   $('suivi').classList.remove('instantane');
   $('annonce').textContent = '';
@@ -393,7 +426,7 @@ async function chargerPassees(l) {
     if (!active(l)) return;
     const s = $('passees'), choix = s.value;
     s.replaceChildren(new Option(t('choisir'), ''));
-    for (const r of passees) s.add(new Option(`${r.nom} : ${t(r.verdict)}`, r.id));
+    for (const r of passees) s.add(new Option(`${r.nom} : ${t(r.verdict ?? (r.genre === 'hors_sujet' ? 'hors_sujet' : 'reponse_boss'))}`, r.id));
     if (passees.some(r => r.id === choix)) s.value = choix;
     $('ouvrir').disabled = !s.value;
     $('bloc-passees').hidden = !passees.length;

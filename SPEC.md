@@ -65,8 +65,8 @@ Règles communes
 
 ## backend/reunion.py, regles.py, journal.py, processus.py et ia/
 - `uv run -m backend.reunion nouvelle [--montant X]` lit la question sur l'entrée standard (jamais en argument), crée `data/reunions/AAAAMMJJ-HHMMSS/question.json` et lance la réunion. `uv run -m backend.reunion lancer ID` reprend une question déjà écrite par `backend/serveur.py`.
-- Une réunion traite un seul candidat, avec un seul tour de débat. Elle enregistre `dossier.json`, `avis.json`, `verdict.json` et le journal `evenements.jsonl` (une ligne JSON numérotée par événement, ajout seul, gérée par `backend/journal.py`).
-- Types d'événements du journal : `debut`, `travaille`, `repos`, `panne`, `parole`, `sujet`, `absent`, `entreprise`, `avis`, `vote`, `verdict`, `fin`.
+- Une réunion traite un seul candidat, avec un seul tour de débat. Elle enregistre `dossier.json`, `avis.json`, `verdict.json` (ou `reponse.json` pour une question sans achat) et le journal `evenements.jsonl` (une ligne JSON numérotée par événement, ajout seul, gérée par `backend/journal.py`).
+- Types d'événements du journal : `debut`, `travaille`, `repos`, `panne`, `parole`, `sujet`, `absent`, `entreprise`, `avis`, `vote`, `verdict`, `reponse`, `fin`.
 - Règle du vote manquant et verdict (`backend/regles.py`) : les votants obligatoires sont `quant`, `veille` (Recherche) et `controle`. Une équipe sans avis ne vote pas. Un vote manquant (`null`) sur un votant obligatoire bloque toujours « acheter ». `prevision` vote seulement si au moins un modèle a `peut_voter` et que les modèles validés sont d'accord (oui >= 55 %, non <= 45 %, sinon abstention). Le verdict vaut « eviter » si `controle` et au moins un autre votant votent « non » avec `defaut_grave`, « acheter » si les trois votants obligatoires votent « oui », que `prevision` ne vote pas « non » et que le prix n'est pas périmé, et « attendre » dans tous les autres cas.
 - Si le prix et des avis sont présents, `backend/reunion.py` appelle lui-même `python -m backend.outils.carnet log`.
 

@@ -2,7 +2,7 @@
 
 Appelé par backend.reunion pour noter la réunion et par backend.serveur pour la diffuser à frontend/app.js.
 Ne décide d'aucun état : il porte le contrat d'événements entre back-end et front-end
-(debut, travaille, repos, panne, parole, sujet, absent, entreprise, avis, vote, verdict, fin)."""
+(debut, travaille, repos, panne, parole, sujet, absent, entreprise, avis, vote, verdict, reponse, fin)."""
 
 from __future__ import annotations
 
@@ -66,10 +66,12 @@ def evenements(id_: str, depuis: int) -> list[dict]:
 
 def passees() -> list[dict]:
     r = []
-    for d in sorted(REUNIONS.glob("*/verdict.json"), reverse=True):
+    fichiers = [*REUNIONS.glob("*/verdict.json"), *REUNIONS.glob("*/reponse.json")]
+    for d in sorted(fichiers, key=lambda f: f.parent.name, reverse=True):
         v = lire(d.read_text(encoding="utf-8", errors="replace"))
-        if v and "nom" in v and "verdict" in v:
-            r.append({"id": d.parent.name, "nom": v["nom"], "verdict": v["verdict"]})
+        cle = "verdict" if d.stem == "verdict" else "genre"
+        if v and "nom" in v and cle in v:
+            r.append({"id": d.parent.name, "nom": v["nom"], cle: v[cle]})
         if len(r) == 30:
             break
     return r

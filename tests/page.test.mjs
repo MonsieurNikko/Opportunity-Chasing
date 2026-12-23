@@ -176,3 +176,28 @@ test('arrêter écarte les réponses du direct dès le clic', async contexte => 
   assert.equal(ids.resultat.hidden, true);
   assert.equal(ids.phase.textContent, 'Réunion arrêtée.');
 });
+
+test('une réponse sans vote n’affiche ni « Acheter » ni mise, et dit que ce n’est pas un conseil', async contexte => {
+  const garde = 'Ce n’est pas un conseil d’achat.';
+  const reponse = { n: 2, t: 1, type: 'reponse', acteur: 'decideur', texte: 'Un stop est un seuil.', genre: 'definition',
+    explication: [{ cle: 'reponse', texte: 'Un stop est un seuil.' }, { cle: 'a_savoir', texte: garde }] };
+  const hors = { ...reponse, genre: 'hors_sujet', explication: [{ cle: 'reponse', texte: 'Je ne parle que de bourse.' }] };
+  const lire = async ev => (await ouvrir(contexte, { [etat()]: lot([debut, ev, fin]), '/passees': [{ id, nom: 'N', genre: ev.genre }] }, id)).ids;
+  let ids = await lire(reponse);
+  assert.equal(ids.verdict.textContent, 'Réponse du Boss');
+  assert.equal(ids.resultat.hidden, false);
+  assert.equal(document.activeElement, ids.verdict);
+  assert.equal(ids.annonce.textContent, `Réponse du Boss. ${garde}`);
+  assert.equal(ids.note.textContent, garde);
+  assert.equal(ids.note.hidden, false);
+  assert.equal(ids['mise-en-garde'].textContent, garde);
+  assert.equal(ids.details.hidden, true);
+  assert.equal(ids.chiffres.children.length, 0);
+  assert.deepEqual(ids.explication.children.map(li => li.children.slice(0, 2).map(e => e.textContent)), [['Ma réponse', 'Un stop est un seuil.']]);
+  assert.equal(ids.passees.children.at(-1).textContent, 'N : Réponse du Boss');
+  ids = await lire(hors);
+  assert.equal(ids.verdict.textContent, 'Hors sujet');
+  assert.equal(ids.note.hidden, true);
+  ids = await lire({ ...reponse, explication: [null, { cle: 'agir', texte: 'x' }] });
+  assert.equal(ids.explication.children[0].children[1].textContent, 'Un stop est un seuil.');
+});

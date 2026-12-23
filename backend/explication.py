@@ -8,10 +8,9 @@ from __future__ import annotations
 
 import re
 import sys
-import unicodedata
 
 from backend import textes
-from backend.regles import extraire_json
+from backend.regles import extraire_json, simplifier
 
 # Ordres, promesses et quantités en lettres, après retrait des accents.
 # shortcut: une liste de mots ne sera jamais complète ; la garantie est que Python écrit seul decision, argent et agir.
@@ -46,13 +45,17 @@ def nombres_connus(x) -> set[float]:
 def phrase_sure(texte, connus: set[float]) -> bool:
     if not isinstance(texte, str) or not 0 < len(texte.strip()) <= 240:
         return False
-    # Les accents partent ; « ’ » et les espaces spéciales deviennent des espaces, sans coller les mots.
-    simple = "".join(c if c.isascii() else " " for c in unicodedata.normalize("NFD", texte.lower()) if not unicodedata.combining(c))
-    return not INTERDITS.search(simple) and nombres(PERIODE.sub(" ", texte)) <= connus
+    return not INTERDITS.search(simplifier(texte)) and nombres(PERIODE.sub(" ", texte)) <= connus
 
 
 def montant(x: float) -> str:
     return f"{x:.4f}".rstrip("0").rstrip(".").replace(".", ",")
+
+
+def sources_citees(x: dict, liens: list) -> list:
+    """Les liens que l'IA désigne par leur numéro ; tout autre numéro est ignoré."""
+    numeros = x.get("sources") if isinstance(x.get("sources"), list) else []
+    return [liens[n - 1] for n in dict.fromkeys(n for n in numeros if type(n) is int and 0 < n <= len(liens))]
 
 
 def preparer(claude, encoder, faits: dict, avis: dict, votes: dict, provisoire: str):
@@ -96,8 +99,7 @@ Réponds par un seul objet JSON, « sources » contenant des numéros de <liens>
         def redigee(cle: str, repli: str, secours: str, origine: list) -> tuple[str, list]:
             x = reponse.get(cle)
             if isinstance(x, dict) and phrase_sure(x.get("texte"), connus):
-                numeros = x.get("sources") if isinstance(x.get("sources"), list) else []
-                return x["texte"].strip(), [liens[n - 1] for n in dict.fromkeys(n for n in numeros if type(n) is int and 0 < n <= len(liens))] or (vote if cle == "pourquoi" else []) + source("expl_source_dossier")
+                return x["texte"].strip(), sources_citees(x, liens) or (vote if cle == "pourquoi" else []) + source("expl_source_dossier")
             return (repli, origine) if phrase_sure(repli, connus) else (secours, [])
 
         etapes = {

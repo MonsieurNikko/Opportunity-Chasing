@@ -1,5 +1,6 @@
 const DECISIONS = ['acheter', 'attendre', 'eviter'];
 const VOTES = ['oui', 'non'];
+const GENRES = ['definition', 'marche', 'montant', 'hors_sujet'];
 const objet = valeur => valeur && typeof valeur === 'object' && !Array.isArray(valeur);
 const texte = valeur => typeof valeur === 'string';
 const montant = valeur => Number.isFinite(valeur) && valeur >= 0;
@@ -22,6 +23,8 @@ function complet(ev, acteurs) {
       return DECISIONS.includes(ev.position);
     case 'vote':
       return VOTES.includes(ev.vote);
+    case 'reponse':
+      return GENRES.includes(ev.genre) && Array.isArray(ev.explication);
     case 'verdict':
       return DECISIONS.includes(ev.verdict) && texte(ev.nom) && Boolean(ev.nom) && objet(ev.votes)
         && Object.entries(ev.votes).every(([acteur, vote]) =>

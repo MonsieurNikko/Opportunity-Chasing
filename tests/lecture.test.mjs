@@ -38,3 +38,9 @@ test('distingue une perte inconnue d’une perte nulle', () => {
   assert.deepEqual(montantsVerdict({ ...achat, perte_max_eur: 0 }), { mise: 1.5, perte: 0 });
   assert.deepEqual(montantsVerdict({ ...achat, montant_donne: false }), { mise: null, perte: null });
 });
+
+test('n’accepte une réponse sans vote que complète', () => {
+  const reponse = { n: 1, t: 1, type: 'reponse', acteur: 'decideur', texte: 'x', genre: 'marche', explication: [] };
+  const lot = lireLot([reponse, { ...reponse, n: 2, genre: 'achat' }, { ...reponse, n: 3, explication: 'x' }, { ...reponse, n: 4, texte: 3 }], 0, acteurs);
+  assert.deepEqual(lot.valides, [reponse]);
+});
