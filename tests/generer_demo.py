@@ -16,6 +16,22 @@ from backend.regles import VOTANTS, conclure
 from backend.textes import dire
 
 
+EXPLICATION = [
+    ("decision", "On achète Novaquell, mais tout petit : 110 €. C'est un pari, pas un placement tranquille.",
+     ["Vote des équipes : 3 oui, 0 non"]),
+    ("entreprise", "Une petite entreprise qui prépare un vaccin. Dans trois semaines, on saura si son vaccin marche.",
+     ["Site de l'entreprise (exemple inventé)"]),
+    ("pourquoi", "Peu de gens en parlent encore. Si le vaccin marche, beaucoup voudront acheter, et le prix peut monter.",
+     ["Registre des essais cliniques (exemple inventé)", "Alpha : trois fois plus d'échanges que d'habitude"]),
+    ("risque", "Si le vaccin ne marche pas, le prix peut perdre plus de la moitié en une nuit. Personne ne connaît le résultat d'avance.",
+     ["Veto, d'après des essais ratés comparables (exemple inventé)"]),
+    ("argent", "110 € d'achat et 2 € de frais. Fais comme si ces 112 € étaient déjà perdus. Si ça te gêne, n'achète pas.",
+     ["Calcul de Vault, frais compris"]),
+    ("agir", "Tu achètes pour 110 €. Si le prix descend à 10,10 €, tu vends. Si l'essai est repoussé, tu vends aussi.",
+     ["Prix de vente calculé par Vault"]),
+]
+
+
 def generer() -> list[dict]:
     lignes: list[dict] = []
     t = 0.0
@@ -69,13 +85,14 @@ def generer() -> list[dict]:
     }
     for acteur in VOTANTS:
         e(1.4, "repos", acteur)
-        e(0.1, "vote", acteur, votes[acteur]["phrase"], vote=votes[acteur]["vote"])
+        e(0.1, "vote", acteur, votes[acteur]["phrase"], vote=votes[acteur]["vote"], cible={"quant": "controle", "veille": "controle", "controle": "veille"}[acteur])
     e(
         0.8, "verdict", "decideur", "Un résultat daté, encore peu commenté, avec une petite mise.",
         verdict=conclure(votes), nom="Novaquell", ticker="NVQL", prix=12.4, devise="EUR",
         mise_eur=110, perte_max_eur=112, montant_donne=True, stop_prix=10.1, votes=votes,
         risque="Si l'essai rate, le titre peut perdre 60 % en une nuit.",
         evenement="Résultat d'essai, dans trois semaines", sortie="L'essai est repoussé.", liens=[],
+        explication=[{"cle": cle, "texte": texte, "sources": [{"titre": s} for s in sources]} for cle, texte, sources in EXPLICATION],
     )
     e(0.5, "fin")
     return lignes

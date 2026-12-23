@@ -97,11 +97,22 @@ test('reprend le direct après une ligne ignorée et garde le prix sans 3D', asy
   assert.equal(ids.resultat.hidden, false);
   assert.equal(ids.etiquettes.hidden, true);
   assert.equal(ids.bulle.hidden, true);
-  assert.ok(ids.journal.children.some(li => li.children[2].textContent.includes('2,45 EUR')));
+  assert.ok(ids.journal.children.some(li => /2,45\s€/.test(li.children[1].textContent)));
   assert.ok(alertes.some(args => args.some(ev => ev?.acteur === 'inconnu')));
   await horloge();
   assert.equal(ids.phase.textContent, 'Fin test');
-  assert.equal(ids.journal.children.filter(li => li.children[2].textContent.includes('2,45 EUR')).length, 1);
+  assert.equal(ids.journal.children.filter(li => /2,45\s€/.test(li.children[1].textContent)).length, 1);
+});
+
+test('l’explication du Boss s’écrit, même pour une ancienne réunion ou un contenu abîmé', async contexte => {
+  const lire = async v => {
+    const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, { ...verdict, risque: 'Tout perdre', ...v }, fin]) }, id);
+    return ids.explication.children.map(li => li.children.slice(0, 2).map(e => e.textContent));
+  };
+  const ancienne = [['Ma décision', 'On tente Société test, avec une petite somme.'], ['Pourquoi', 'Raison test'], ['Ce qui peut mal tourner', 'Tout perdre']];
+  assert.deepEqual(await lire({}), ancienne);
+  assert.deepEqual(await lire({ explication: [null, { cle: 'inconnue', texte: 'x' }, { cle: 'agir', texte: 3 }] }), ancienne);
+  assert.deepEqual(await lire({ explication: [{ cle: 'agir', texte: 'Tu attends.', sources: 'x' }] }), [['Ce que tu fais', 'Tu attends.']]);
 });
 
 test('un replay quitté ne remplace jamais le direct lancé ensuite', async contexte => {

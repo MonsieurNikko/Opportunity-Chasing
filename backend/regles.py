@@ -60,7 +60,8 @@ def lire_vote(texte: str) -> dict:
     d = extraire_json(texte, "vote", unique=True)
     if d["vote"] not in ("oui", "non") or type(d.get("defaut_grave")) is not bool:
         raise RuntimeError("vote mal formé")
-    return {"vote": d["vote"], "phrase": str(d.get("phrase", ""))[:220], "defaut_grave": d["defaut_grave"]}
+    vote = {"vote": d["vote"], "phrase": str(d.get("phrase", ""))[:220], "defaut_grave": d["defaut_grave"]}
+    return {**vote, "cible": d["cible"]} if d.get("cible") in VOTANTS else vote
 
 
 def nombre_fini(x) -> bool:

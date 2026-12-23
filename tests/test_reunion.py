@@ -73,6 +73,18 @@ def test_reponses_contradictoires_refusees(lire, premier, dernier):
     assert regles.extraire_json(f"{a}\n{b}", next(iter(dernier))) == dernier
 
 
+def test_cible_du_vote_vient_de_l_ia(tmp_path):
+    assert regles.lire_vote(json.dumps({**OUI, "cible": "veille"}))["cible"] == "veille"
+    assert "cible" not in regles.lire_vote(json.dumps({**OUI, "cible": "decideur"}))
+    f = faux(carnet=[])
+    demander = f["demander"]
+    f["demander"] = lambda role, p, d, etape: demander(role, p, d, etape) if etape == "avis" else json.dumps({**OUI, "cible": "veille"})
+    d = reunion.Reunion(tmp_path, **f).tenir("question", None)
+    evs = [json.loads(x) for x in (tmp_path / "evenements.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert {e["acteur"]: e.get("cible") for e in evs if e["type"] == "vote"} == {"quant": "veille", "veille": None, "controle": "veille"}
+    assert all("cible" not in (v or {}) for v in d["votes"].values())
+
+
 def test_programme_en_erreur_refuse_meme_avec_un_vote(monkeypatch):
     class Programme:
         returncode = 1

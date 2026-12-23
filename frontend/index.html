@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="jeton" content="__JETON__">
 <meta name="application-name" content="Opportunity Chasing">
-<meta name="theme-color" content="#2348d6">
+<meta name="theme-color" content="#0f2f27">
 <title data-t="onglet"></title>
 <link rel="icon" href="icone.svg">
 <link rel="preload" href="vendor/bricolage.woff2" as="font" type="font/woff2" crossorigin>
@@ -24,6 +24,7 @@
       <p class="erreur" id="erreur" role="alert" hidden></p>
       <div class="autres">
         <button type="button" class="lien" id="demo" data-t="voir_demo"></button>
+        <button type="button" class="lien" id="animer" hidden></button>
         <div class="passees" id="bloc-passees" hidden>
           <label for="passees" class="lecteur" data-t="revoir"></label>
           <select id="passees"></select>
@@ -39,7 +40,10 @@
       <div id="resultat" hidden>
         <p id="verdict" tabindex="-1"></p>
         <dl id="chiffres"></dl>
-        <p id="raison"></p>
+        <div id="explique" hidden>
+          <h3 class="boss" data-t="boss_explique"></h3>
+          <ol id="explication"></ol>
+        </div>
         <details><summary data-t="voir_detail"></summary><div id="detail"></div></details>
       </div>
       <ol id="journal" data-t-aria-label="journal"></ol>
@@ -57,7 +61,14 @@
   <section class="scene" data-t-aria-label="salle">
     <canvas id="toile" aria-hidden="true"></canvas>
     <div id="etiquettes" aria-hidden="true"></div>
-    <p id="bulle" hidden aria-hidden="true"><b></b><span></span></p>
+    <div id="bulle" hidden aria-hidden="true">
+      <b></b><span id="paroles"></span>
+      <div id="boss" hidden>
+        <canvas id="copie" width="1536" height="660" hidden></canvas>
+        <div id="sources"></div>
+        <button type="button" class="principal" id="suite" aria-describedby="paroles"></button>
+      </div>
+    </div>
     <p id="sans3d" hidden data-t="sans3d"></p>
   </section>
 </main>

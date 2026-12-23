@@ -3,7 +3,9 @@ import { creerSalle, EQUIPES } from './salle.js';
 import { lireLot, euros, montantsVerdict } from './lecture.js';
 
 const $ = id => document.getElementById(id);
-const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Windows peut demander moins de mouvement : la page obéit, sauf si le lecteur choisit ici le contraire.
+const systemeCalme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const calme = systemeCalme && localStorage.getItem('animations') !== 'oui';
 const jeton = document.querySelector('meta[name=jeton]').content;
 // Tous les textes viennent de langues/<langue>.json. Le serveur écrit la langue choisie dans <html lang>.
 const langue = document.documentElement.lang;
@@ -17,19 +19,19 @@ const ACTEURS = Object.keys(NOMS);
 // Une phrase fixe porte un code, traduit ici. Les phrases des IA et les anciennes réunions n'ont que `texte`.
 const phrase = ({ code, params, texte = '' }) => Object.hasOwn(TEXTES.journal, code)
   ? remplir(TEXTES.journal[code], { ...params, equipes: Array.isArray(params?.equipes) ? params.equipes.map(k => NOMS[k] ?? k).join(', ') : undefined }) : texte;
-const COULEURS = { ...Object.fromEntries(Object.entries(EQUIPES).map(([k, e]) => [k, e.couleur])), decideur: '#ffc629' };
+const COULEURS = { ...Object.fromEntries(Object.entries(EQUIPES).map(([k, e]) => [k, e.couleur])), decideur: '#d8b15c' };
 const element = (nom, texte, parent) => { const e = document.createElement(nom); if (texte) e.textContent = texte; parent?.append(e); return e; };
-const prixLocal = (prix, devise) => `${prix.toLocaleString(langue)} ${devise ?? ''}`.trim();
+const prixLocal = (prix, devise) => { try { return new Intl.NumberFormat(langue, { style: 'currency', currency: devise }).format(prix); } catch { return `${prix.toLocaleString(langue)} ${devise ?? ''}`.trim(); } };
 
 // ---------- Salle ----------
 const etiquettes = {};
 for (const [cle, nom] of Object.entries(NOMS)) {
   const e = element('div', '', $('etiquettes'));
   e.className = 'etiquette'; e.style.setProperty('--c', COULEURS[cle]);
-  element('i', '', e); element('span', nom, e); etiquettes[cle] = { e, note: element('small', '', e) };
+  element('span', nom, e); etiquettes[cle] = { e, note: element('small', '', e) };
 }
 const petit = matchMedia('(max-width: 820px)');
-let orateur = null, salle = null;
+let orateur = null, salle = null, devant = false;
 try { salle = creerSalle($('toile'), { calme, image: placer, marge: () => petit.matches ? 0 : document.querySelector('.panneau').offsetWidth }); } catch (e) { console.warn(e); $('sans3d').hidden = false; $('toile').hidden = $('etiquettes').hidden = true; }
 window.salle = salle;
 
@@ -40,25 +42,30 @@ function placer() {
     const p = salle.point(cle), demi = e.offsetWidth / 2;
     e.style.transform = `translate(${Math.min(l - demi * 2 - 8, Math.max(g, p.x - demi))}px, ${Math.max(6, p.y - e.offsetHeight)}px)`;
   }
-  if (orateur && !petit.matches) {
+  if (devant && !petit.matches) {   // le Boss est devant nous : la bulle se met à côté de sa tête
+    const b = $('bulle'), x = Math.max(g + 260, salle.point('decideur', 1.45).x + 150);
+    b.style.transform = `translate(${Math.min(l - b.offsetWidth - 24, x)}px, ${Math.max(24, ($('toile').clientHeight - b.offsetHeight) / 2)}px)`;
+  } else if (orateur && !petit.matches) {
     const b = $('bulle'), p = salle.point(orateur, 2.3);
     b.style.transform = `translate(${Math.min(l - b.offsetWidth - 16, Math.max(g, p.x - b.offsetWidth / 2))}px, ${Math.max(16, p.y - b.offsetHeight)}px)`;
   }
 }
-function dire(acteur, texte) {
+function dire(acteur, texte, cible = null) {
   if (!salle) return;
   if (orateur) etiquettes[orateur].e.classList.remove('parle');
   orateur = acteur;
   $('bulle').hidden = !acteur;
-  if (acteur) { $('bulle').children[0].textContent = NOMS[acteur]; $('bulle').children[1].textContent = texte; etiquettes[acteur].e.classList.add('parle'); }
-  salle?.parler(acteur);
+  if (!Object.hasOwn(NOMS, cible ?? '') || cible === acteur) cible = null;
+  if (acteur) { $('bulle').children[0].textContent = cible ? t('repond_a', { qui: NOMS[acteur], cible: NOMS[cible] }) : NOMS[acteur]; $('bulle').children[1].textContent = texte; etiquettes[acteur].e.classList.add('parle'); }
+  salle.parler(acteur, cible);
+  for (const [k, { e }] of Object.entries(etiquettes)) e.classList.toggle('ecoute', !!acteur && k === cible);
   placer();
 }
 let entreePrix = null;
 function noter(acteur, texte, gardePrix = false) {
   const li = document.createElement('li');
   li.style.setProperty('--c', COULEURS[acteur] ?? '#fff');
-  element('i', '', li); element('b', NOMS[acteur] ?? t('reunion'), li); element('span', texte, li);
+  element('b', NOMS[acteur] ?? t('reunion'), li); element('span', texte, li);
   $('journal').prepend(li);
   if (gardePrix) entreePrix = li;
   if ($('journal').children.length > 7) {
@@ -86,16 +93,19 @@ async function jouer(l, ev, instantane) {
         l.couper?.();
         if (l.rapide) salle.entrer(true);
       }
+      for (const c of ACTEURS) if (!etiquettes[c].note.textContent) note(c, TEXTES.equipes[c].role);   // qui fait quoi, le temps des présentations
       $('etiquettes').classList.add('la');
+      if (!instantane && !l.rapide) await attendre(l, 2600);
+      if (!active(l)) return;
     }
     $('phase').textContent = t('tous_la');
   } else if (type === 'travaille') {
-    if (etiquettes[acteur]) { etiquettes[acteur].e.classList.remove('panne'); note(acteur, texte); }
+    if (etiquettes[acteur]) { etiquettes[acteur].e.classList.remove('panne'); etiquettes[acteur].e.classList.add('pense'); note(acteur, texte); }
     salle?.etat(acteur, 'travaille');
     $('phase').textContent = t('travaillent');
     if (!salle) noter(acteur, texte);
   } else if (type === 'repos') {
-    salle?.etat(acteur, 'repos'); note(acteur, '');
+    salle?.etat(acteur, 'repos'); etiquettes[acteur]?.e.classList.remove('pense'); note(acteur, '');
   } else if (type === 'absent') {
     salle?.etat(acteur, 'absent'); note(acteur, t('sans_vote')); noter(acteur, texte);
   } else if (type === 'panne') {
@@ -105,33 +115,114 @@ async function jouer(l, ev, instantane) {
   } else if (type === 'entreprise') {
     $('sujet').textContent = texte;
     const prix = ev.prix == null ? '' : prixLocal(ev.prix, ev.devise);
-    if (salle) salle.mur({ haut: ev.ticker, gros: texte, bas: prix, courbe: ev.courbe });
+    entreprise = { ...ev, texte };
+    if (salle) salle.mur(ecranPrix());
     else noter(acteur, prix ? t('entreprise_prix', { nom: texte, prix }) : texte, Boolean(prix));
   } else if (PAROLES.has(type)) {
     if (type === 'vote') { salle?.voter(acteur, ev.vote, instantane); note(acteur, ''); $('phase').textContent = t('votent'); }
     else if (type === 'avis') { note(acteur, t(`avis_${ev.position}`)); $('phase').textContent = t('donnent_avis'); }
     noter(acteur, type === 'vote' ? `${t(ev.vote).toUpperCase()}. ${texte}` : texte);
     if (!instantane && !l.rapide) {
-      dire(acteur, texte);
+      dire(acteur, texte, ev.cible);
       await attendre(l, Math.min(5200, 1700 + texte.length * 26));
       if (!active(l)) return;
       dire(null);
     }
-  } else if (type === 'verdict') montrerVerdict(ev, texte, instantane);
+  } else if (type === 'verdict') await montrerVerdict(l, ev, texte, instantane);
   else if (type === 'fin') terminer(texte);
 }
 
-function montrerVerdict(ev, raison, instantane) {
+// ---------- La télé et l'explication du Boss ----------
+let entreprise = null;
+function ecranPrix(lignes) {
+  const { ticker, texte, prix, devise, courbe } = entreprise ?? {}, montant = prix == null ? '' : prixLocal(prix, devise);
+  if (!(courbe?.length > 1)) return { haut: ticker, gros: texte, bas: montant };
+  const ecart = courbe.at(-1) / courbe[0] - 1;
+  return { haut: t('sur_6_mois', { ticker }), gros: texte, droite: montant, courbe, lignes, montee: ecart >= 0,
+    sousDroite: t('ecart_6_mois', { ecart: new Intl.NumberFormat(langue, { style: 'percent', signDisplay: 'always' }).format(ecart) }),
+    bornes: [prixLocal(Math.max(...courbe), devise), prixLocal(Math.min(...courbe), devise)] };
+}
+const ETAPES = ['decision', 'entreprise', 'pourquoi', 'risque', 'argent', 'agir'];
+// Une réunion d'avant l'explication du Boss n'a que des champs courts : on en tire les mêmes étapes.
+function etapes(ev, raison) {
+  const lues = Array.isArray(ev.explication) ? ev.explication.filter(e => ETAPES.includes(e?.cle) && typeof e.texte === 'string' && e.texte) : [];
+  return lues.length ? lues : [
+    { cle: 'decision', texte: t(`decision_${ev.verdict}`, { nom: ev.nom }) },
+    { cle: 'pourquoi', texte: raison, sources: ev.liens }, { cle: 'risque', texte: ev.risque },
+    { cle: 'agir', texte: ev.sortie && t('change_avis', { sortie: ev.sortie }) },
+  ].filter(e => e.texte);
+}
+function ecranEtape(cle, ev) {
+  const { mise, perte } = montantsVerdict(ev);
+  if (cle === 'argent' && mise && perte !== null) return { haut: t('perte_maximum'), gros: euros(perte, langue), bas: t('ta_mise', { mise: euros(mise, langue) }) };
+  if (!(entreprise?.courbe?.length > 1)) return null;
+  if (cle === 'agir' && ev.verdict === 'acheter' && ev.stop_prix > 0 && ev.prix > 0) return ecranPrix([
+    { v: ev.prix, texte: t('tu_achetes'), prix: prixLocal(ev.prix, ev.devise), couleur: '#8fd3a6' }, { v: ev.stop_prix, texte: t('tu_vends'), prix: prixLocal(ev.stop_prix, ev.devise), couleur: '#e39a80' }]);
+  return cle === 'entreprise' || cle === 'pourquoi' ? ecranPrix() : null;
+}
+function ecrireSources(sources, parent) {
+  parent.replaceChildren();
+  const bonnes = Array.isArray(sources) ? sources.filter(s => s?.titre || s?.url) : [];
+  if (bonnes.length) element('b', t(bonnes.length > 1 ? 'sources' : 'source'), parent);
+  for (const s of bonnes) {
+    const p = element('p', '', parent);
+    if (/^https:\/\//.test(s.url ?? '')) { const a = element('a', s.titre || s.url, p); a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; } else p.textContent = s.titre ?? '';
+  }
+}
+function parlerDevant(titre, texte, bouton) {
+  devant = true;
+  $('boss').hidden = false; $('bulle').ariaHidden = null;
+  $('suite').textContent = bouton;
+  dire('decideur', texte);
+  $('bulle').children[0].textContent = titre;
+  $('suite').focus({ preventScroll: true });
+}
+async function expliquer(l, ev, raison, instantane, ecranVerdict) {
+  const toutes = etapes(ev, raison).map(e => ({ ...e, texte: e.texte.replaceAll(' €', '\u00a0€') })), liste = $('explication');
+  const toutEcrire = () => {
+    liste.replaceChildren();
+    for (const e of toutes) { const li = element('li', '', liste); element('h3', t(`etape_${e.cle}`), li); element('p', e.texte, li); const d = element('div', '', li); d.className = 'sources'; ecrireSources(e.sources, d); }
+    $('explique').hidden = false;
+  };
+  if (!salle || instantane) return toutEcrire();
+  l.rapide = false;   // « Aller au verdict » mène à l'explication, il ne la saute pas
+  $('arreter').hidden = true; $('passer').hidden = false; $('passer').textContent = t('tout_afficher');
+  await attendre(l, 2200);   // le temps de voir les votes
+  if (!active(l)) return;
+  document.body.dataset.etat = 'boss';
+  await Promise.race([salle.avancer(), attendre(l, 6000)]);
+  if (!active(l)) return;
+  l.couper?.();
+  for (const [i, e] of toutes.entries()) {
+    if (l.rapide) break;
+    const ecran = ecranEtape(e.cle, ev), copie = $('copie');
+    salle.mur(ecran ?? ecranVerdict); salle.montrer(!!ecran);
+    copie.hidden = !ecran;
+    if (ecran) copie.getContext('2d').drawImage(salle.ecran(), 0, 0);
+    ecrireSources(e.sources, $('sources'));
+    parlerDevant(t(`etape_${e.cle}`), e.texte, i < toutes.length - 1 ? t('suite', { n: i + 1, total: toutes.length }) : t('compris'));
+    // Rien ne défile tout seul : le Boss attend que le lecteur ait fini.
+    await new Promise(r => { l.couper = () => { l.couper = null; r(); }; });
+    if (!active(l)) return;
+  }
+  // On reste sur le Boss jusqu'à la question suivante.
+  l.explique = true;
+  $('passer').hidden = $('copie').hidden = true; ecrireSources([], $('sources'));
+  salle.mur(ecranVerdict); salle.montrer(false);
+  toutEcrire();
+  parlerDevant(t('autre_titre'), t('autre_texte'), t('nouvelle'));
+}
+
+async function montrerVerdict(l, ev, raison, instantane) {
   document.body.dataset.etat = 'verdict';
   dire(null);
   const achat = ev.verdict === 'acheter';
   $('sujet').textContent = ev.nom;
-  $('phase').textContent = t('decision');
+  $('phase').textContent = '';
   const decision = t(ev.verdict);
   $('verdict').textContent = decision;
   $('annonce').textContent = decision;
   $('verdict').classList.toggle('sans-animation', instantane);
-  $('raison').textContent = raison;
   const dl = $('chiffres'); dl.replaceChildren();
   const ligne = (a, b) => { element('dt', a, dl); element('dd', b, dl); };
   const { mise, perte } = montantsVerdict(ev);
@@ -153,12 +244,14 @@ function montrerVerdict(ev, raison, instantane) {
   $('resultat').hidden = false;
   $('verdict').focus();
   const bas = !achat ? t('mur_rien') : miseAffichee === null ? t('mur_toute_mise') : t('mur_mise', { mise: miseAffichee, perte: perteAffichee });
-  salle?.mur({ haut: ev.nom, gros: decision, bas, fond: achat ? '#ffc629' : ev.verdict === 'eviter' ? '#a31f14' : '#ffffff', encre: ev.verdict === 'eviter' ? '#ffffff' : '#14205c' });
+  const ecran = { haut: ev.nom, gros: decision, bas, fond: achat ? '#d8b15c' : ev.verdict === 'eviter' ? '#7d2a1e' : '#f3f7f5', encre: ev.verdict === 'eviter' ? '#f3f7f5' : '#0c1f1a' };
+  salle?.mur(ecran);
   salle?.verdict(instantane);
+  await expliquer(l, ev, raison, instantane, ecran);
 }
 
 function terminer(texte) {
-  dire(null);
+  if (!lecture.explique) dire(null);
   if (texte) { $('phase').textContent = texte; noter(null, texte); }
   for (const c of ACTEURS) salle?.etat(c, 'repos');
   const focus = document.activeElement;
@@ -197,9 +290,14 @@ async function demander(l, chemin, { brut = false, corps } = {}) {
   if (!r.ok) throw new Error(d?.erreur || t('programme_ferme'));
   return d;
 }
+// Le Boss retourne s'asseoir, la vue recule, les équipes restent à leur poste.
+function ranger() {
+  devant = false; $('boss').hidden = true; $('bulle').ariaHidden = 'true';
+  dire(null); salle?.nettoyer();
+}
 function preparer(l) {
-  dire(null);
-  salle?.vider();
+  ranger();
+  entreprise = null; $('explique').hidden = true; $('passer').textContent = t('aller_verdict');
   entreePrix = null;
   $('suivi').classList.remove('instantane');
   $('annonce').textContent = '';
@@ -324,6 +422,10 @@ $('demo').addEventListener('click', () => rejouer('demo'));
 $('passees').addEventListener('change', e => { $('ouvrir').disabled = $('lancer').disabled || !e.target.value; });
 $('ouvrir').addEventListener('click', () => rejouer($('passees').value));
 $('revoir').addEventListener('click', () => rejouer(lecture.source));
+$('suite').addEventListener('click', () => lecture.explique ? revenirAccueil() : lecture.couper?.());
+$('animer').hidden = !systemeCalme;
+$('animer').textContent = t(calme ? 'animations_oui' : 'animations_non');
+$('animer').addEventListener('click', () => { localStorage.setItem('animations', calme ? 'oui' : 'non'); location.reload(); });
 $('passer').addEventListener('click', () => { lecture.rapide = true; lecture.couper?.(); });
 $('arreter').addEventListener('click', async () => {
   if ($('arreter').disabled) return;
@@ -348,7 +450,7 @@ function revenirAccueil() {
   sessionStorage.removeItem('reunion');
   $('suivi').hidden = true; $('demande').hidden = false; document.body.dataset.etat = 'attente';
   $('annonce').textContent = '';
-  dire(null); salle?.vider(); $('etiquettes').classList.remove('la');
+  ranger(); $('etiquettes').classList.remove('la');
   accueil(); $('titre').focus();
   chargerPassees(l);
 }

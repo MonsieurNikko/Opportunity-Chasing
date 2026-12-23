@@ -39,7 +39,8 @@ FORMAT_AVIS = """Réponds par un seul objet JSON, sans texte autour :
  "defaut_grave": true|false, "liens": [{"titre": "...", "url": "https://..."}]}"""
 
 FORMAT_VOTE = """Réponds par un seul objet JSON, sans texte autour :
-{"vote": "oui|non", "phrase": "la raison du vote", "defaut_grave": true|false}"""
+{"vote": "oui|non", "phrase": "la raison du vote", "defaut_grave": true|false,
+ "cible": "quant|veille|controle : l'équipe à qui tu réponds, ou null"}"""
 
 ROLES = {
     "quant": "Tu es Alpha, l'équipe quant. Tu juges la tendance, le volume, la volatilité, la liquidité et les frais. Cite les champs du dossier.",
@@ -201,7 +202,8 @@ Réponds aux arguments des autres : garde ton avis s'ils ne t'ont pas convaincu.
 {FORMAT_VOTE}""", self.dossier, "vote")))
             votes[role] = r
             if r:
-                self.j("vote", role, r["phrase"], vote=r["vote"])
+                cible = r.pop("cible", None)
+                self.j("vote", role, r["phrase"], vote=r["vote"], **({"cible": cible} if cible in avis and cible != role else {}))
 
         with ThreadPoolExecutor(3) as ex:
             list(ex.map(voter, [r for r in VOTANTS if r in avis]))
