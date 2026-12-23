@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="jeton" content="__JETON__">
+<meta name="theme-color" content="#2348d6">
+<title>Opportunity Chasing : la salle de réunion</title>
+<link rel="icon" href="icone.svg">
+<link rel="preload" href="vendor/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-etat="attente">
+<main>
+  <section class="panneau" aria-label="Réunion">
+    <form id="demande">
+      <h1>On investit dans quoi ?</h1>
+      <label for="question">Ta question</label>
+      <textarea id="question" rows="3" maxlength="500" required placeholder="Nvidia, un vaccin, Bitcoin… ou trouve-moi une opportunité"></textarea>
+      <label for="montant">Montant, si tu veux</label>
+      <div class="montant"><input id="montant" type="number" inputmode="decimal" min="1" max="1000000" step="any" placeholder="150"><span>€</span></div>
+      <button class="principal" type="submit">Réunir les équipes</button>
+      <p class="erreur" id="erreur" role="alert" hidden></p>
+      <div class="autres">
+        <button type="button" class="lien" id="demo">Voir une démo</button>
+        <label class="passees" id="bloc-passees" hidden><span>Revoir</span><select id="passees"></select></label>
+      </div>
+    </form>
+
+    <div id="suivi" hidden>
+      <p class="drapeau" id="drapeau" hidden>Démo, tout est inventé</p>
+      <h2 id="sujet"></h2>
+      <p id="phase" aria-live="polite"></p>
+      <div id="resultat" hidden>
+        <p id="verdict"></p>
+        <dl id="chiffres"></dl>
+        <p id="raison"></p>
+        <details><summary>Voir le détail</summary><div id="detail"></div></details>
+      </div>
+      <ol id="journal" aria-label="Journal de la réunion"></ol>
+      <div class="actions">
+        <button type="button" class="second" id="arreter">Arrêter la réunion</button>
+        <button type="button" class="second" id="passer" hidden>Aller au verdict</button>
+        <button type="button" class="principal" id="nouvelle" hidden>Nouvelle question</button>
+        <button type="button" class="lien" id="revoir" hidden>Revoir la réunion</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="scene" aria-label="Salle de réunion">
+    <canvas id="toile" aria-hidden="true"></canvas>
+    <div id="etiquettes"></div>
+    <p id="bulle" hidden><b></b><span></span></p>
+    <p id="sans3d" hidden>La 3D ne marche pas sur cet écran. La réunion se suit dans le journal.</p>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

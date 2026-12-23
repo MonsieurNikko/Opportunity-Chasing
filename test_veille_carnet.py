@@ -102,8 +102,7 @@ def test_score_non_echu_et_ligne_illisible(tmp_path, monkeypatch):
     carnet.CARNET.open("a").write("cassé")
     monkeypatch.setattr(carnet, "historique", lambda s, d: cours([("2000-01-03", 1, 1)]))
     r = carnet.score()
-    assert r["conseils"][0]["horizons"]["7"] == {"rendement_pct": None, "monde_pct": None,
-                                                 "ecart_pct": None, "bon": None}
+    assert set(r["conseils"][0]["horizons"]["7"].values()) == {None}
     assert r["conseils_echus"] == 0 and r["avertissement"] and len(r["sources_en_erreur"]) == 1
 
 
@@ -241,3 +240,44 @@ def test_cellules_vides_trimestre_manquant_et_durees(monkeypatch):
     monkeypatch.setattr(veille, "recherche_yahoo", lambda n: [])
     tickers, erreurs = veille.chercher_tickers(["a", "b"], lambda q, n: None, duree=20)
     assert list(tickers) == ["a"] and "1 noms non cherchés : b" in erreurs[0]
+
+
+def test_un_telechargement_par_symbole_et_frais(tmp_path, monkeypatch):
+    monkeypatch.setattr(carnet, "CARNET", tmp_path / "c.jsonl")
+    base = {"ticker": "AAA", "verdict": "acheter", "confiance": 50, "raison": "r", "devise": "USD"}
+    lignes = [{**base, "date": "2026-02-02T10:00:00+00:00"},
+              {**base, "date": "2026-01-05T10:00:00+00:00", "montant": 100}]
+    carnet.CARNET.write_text("".join(json.dumps(x) + "\n" for x in lignes), encoding="utf-8")
+    demandes = []
+
+    def historique(symbole, debut):
+        demandes.append((symbole, debut))
+        if symbole == "USDEUR=X":
+            return cours([("2026-01-02", 1, 1)])
+        fin = 101 if symbole == "AAA" else 100
+        return cours([("2026-01-06", 100, 100), ("2026-01-12", 100, fin), ("2026-02-03", 100, 100),
+                      ("2026-02-09", 100, fin)])
+
+    monkeypatch.setattr(carnet, "historique", historique)
+    sans, avec = carnet.score()["conseils"]
+    assert sorted(demandes) == [(s, date(2025, 12, 26)) for s in ("AAA", "IWDA.AS", "USDEUR=X")]
+    h = avec["horizons"]["7"]  # +1 % brut, 2 € de frais sur 100 € : -1 % net, donc conseil raté
+    assert (h["rendement_brut_pct"], h["rendement_net_pct"], h["bon"]) == (1.0, -1.0, False)
+    h = sans["horizons"]["7"]
+    assert (h["rendement_pct"], h["rendement_net_pct"], h["bon"]) == (1.0, None, True)
+    assert "brut" in sans["frais"] and "déduits" in avec["frais"]
+
+
+@pytest.mark.parametrize("ticker,longname,requete,erreur", [
+    ("OR.PA", "L'Oréal S.A.", '"L\'Oréal" stock', False), ("MRK", "Merck & Co., Inc.", '"Merck" stock', False),
+    ("AI.PA", None, "AI stock", True), ("BTC-EUR", None, "BTC crypto", False)])
+def test_requete_news_ticker(monkeypatch, ticker, longname, requete, erreur):
+    vues = []
+    monkeypatch.setattr(veille.yf, "Ticker", lambda t: SimpleNamespace(info={"longName": longname}))
+    monkeypatch.setattr(veille, "google", lambda q: vues.append(q) or "https://x.test")
+    monkeypatch.setattr(veille, "lire", lambda u: b"<rss><channel/></rss>")
+    monkeypatch.setattr(veille, "yahoo_news", lambda t: [{
+        "titre": "t", "source": "s", "url": "", "date": datetime.now(timezone.utc), "theme": t}])
+    r = veille.news(ticker)
+    assert vues == [requete]
+    assert any("introuvable" in e for e in r["sources_en_erreur"]) is erreur

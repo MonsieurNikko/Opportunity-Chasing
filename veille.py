@@ -218,12 +218,30 @@ def verifier_ticker(ticker):
     return ticker
 
 
+def nom_entreprise(ticker):
+    """longname Yahoo sans les formes juridiques finales, casse et apostrophes gardées ; "" si introuvable."""
+    mots = (yf.Ticker(ticker).info.get("longName") or "").replace('"', " ").split()
+    while mots and not normaliser(mots[-1]):
+        mots.pop()
+    return " ".join(mots).rstrip(",")
+
+
 def news(ticker=None):
     erreurs, couverture = [], None
     if ticker:
         ticker = verifier_ticker(ticker)
         crypto = re.fullmatch(r"(\w+)-(USD|EUR)", ticker)
-        requete = f"{crypto[1]} crypto" if crypto else f"{ticker.split('.')[0]} stock"
+        if crypto:
+            requete = f"{crypto[1]} crypto"
+        else:
+            try:  # « AI stock » pour AI.PA (Air Liquide) ne ramenait que du bruit
+                nom = nom_entreprise(ticker)
+                if not nom:
+                    raise ValueError("pas de longname")
+                requete = f'"{nom}" stock'
+            except Exception as e:
+                requete = f"{ticker.split('.')[0]} stock"
+                erreurs.append(f"nom d'entreprise introuvable, recherche « {requete} » : {e}")
         articles, reussies = [], 0
         for nom, f in (("Google News", lambda: parse_rss(lire(google(requete)), ticker, "Google News")),
                        ("yfinance news", lambda: yahoo_news(ticker))):

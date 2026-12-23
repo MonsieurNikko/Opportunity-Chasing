@@ -60,3 +60,17 @@ Règles communes
 - `evaluer` -> test glissant sur environ 40 titres US et Europe + BTC, dates d'origine non chevauchantes pour chaque horizon, à partir de septembre 2025 (après la publication des poids de Kronos ; pour Chronos-3, signaler que l'indépendance des données d'entraînement n'est pas garantie). Le modèle ne voit que les barres antérieures à l'origine. Comparer à deux repères : « toujours monter » et « même sens que le mois passé ».
   Sortie par modèle et horizon : nb_previsions, nb_dates, precision_sens_pct, precision_toujours_monter_pct, precision_momentum_pct, brier, brier_reference (taux de hausse connu AVANT chaque origine), intervalle de confiance à 95 % de l'écart au meilleur repère par bootstrap sur les DATES (les titres d'une même date sont corrélés). Résultat dans `data/evaluation_modeles.json`.
 - `peut_voter` = vrai seulement si la borne basse de cet intervalle est > 0 ET brier < brier_reference. Ne jamais ajuster la période, les titres ou les réglages après avoir vu le résultat.
+
+# Version 3 : ces points priment sur ce qui précède
+
+## reunion.py
+- `uv run reunion.py nouvelle [--montant X]` lit la question sur l'entrée standard (jamais en argument), crée `data/reunions/AAAAMMJJ-HHMMSS/question.json` et lance la réunion. `uv run reunion.py lancer ID` reprend une question déjà écrite par `serveur.py`.
+- Une réunion traite un seul candidat, avec un seul tour de débat. Elle enregistre `dossier.json`, `avis.json`, `verdict.json` et le journal `evenements.jsonl` (une ligne JSON numérotée par événement, ajout seul).
+- Types d'événements du journal : `debut`, `travaille`, `repos`, `panne`, `parole`, `sujet`, `absent`, `entreprise`, `avis`, `vote`, `verdict`, `fin`.
+- Règle du vote manquant et verdict : les votants obligatoires sont `quant`, `veille` (Recherche) et `controle`. Une équipe sans avis ne vote pas. Un vote manquant (`null`) sur un votant obligatoire bloque toujours « acheter ». `prevision` vote seulement si au moins un modèle a `peut_voter` et que les modèles validés sont d'accord (oui >= 55 %, non <= 45 %, sinon abstention). Le verdict vaut « eviter » si `controle` et au moins un autre votant votent « non » avec `defaut_grave`, « acheter » si les trois votants obligatoires votent « oui », que `prevision` ne vote pas « non » et que le prix n'est pas périmé, et « attendre » dans tous les autres cas.
+- Si le prix et des avis sont présents, `reunion.py` appelle lui-même `carnet.py log`.
+
+## serveur.py
+- `uv run serveur.py` (lancé aussi par `Ouvrir la salle.cmd`) écoute uniquement sur `127.0.0.1:8765` (`allow_reuse_address = False`) et sert le dossier `interface/`. Si le port est déjà occupé par cette application, ouvre simplement le navigateur.
+- Une seule réunion à la fois. Routes : `GET /` et fichiers statiques de `interface/`, `GET /etat?id=...&depuis=N`, `GET /passees`, `POST /lancer`, `POST /arreter`.
+- Sécurité : vérifie l'en-tête `Host` (`127.0.0.1:8765` ou `localhost:8765`) sur chaque requête. Sur chaque `POST`, vérifie aussi `Origin` (`http://<Host>`) et le jeton secret `X-Jeton` (injecté dans `index.html` au démarrage, comparé à temps constant), avec une taille maximale de 10 000 octets. Envoie `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` et une `Content-Security-Policy` stricte.

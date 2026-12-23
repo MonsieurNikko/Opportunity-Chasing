@@ -409,3 +409,92 @@ def test_cours_aberrants_signales() -> None:
     m = marche.calculer_metriques_historique(df, devise="EUR", taux_eur=1.0)
     assert m["volatilite_annuelle_pct"] > marche.VOLATILITE_ABERRANTE_PCT
     assert any("erronés" in a for a in m["alertes"])
+
+
+def test_filtrer_quotes_convertit_sek_gbp_ila_zac_et_exclut_taux_absent() -> None:
+    taux = {"SEK": 0.09, "GBP": 1.2, "ILS": 0.25, "ZAR": 0.05, "NOK": None}
+    quotes = [
+        # SEK : 500 M SEK = 45 M EUR (< 100 M EUR) -> hors_cap
+        {"symbol": "PETIT.ST", "longName": "Petit AB", "currency": "SEK", "marketCap": 500_000_000, "regularMarketPrice": 20.0},
+        # SEK : 5 Md SEK = 450 M EUR, mais 8 SEK = 0.72 EUR (< 1 EUR) -> prix_bas
+        {"symbol": "BAS.ST", "longName": "Bas AB", "currency": "SEK", "marketCap": 5_000_000_000, "regularMarketPrice": 8.0},
+        # SEK : 5 Md SEK = 450 M EUR, 15 SEK = 1.35 EUR -> retenu
+        {"symbol": "EGTX.ST", "longName": "Egetis AB", "currency": "SEK", "marketCap": 5_000_000_000, "regularMarketPrice": 15.0},
+        # GBp : prix en pence (100 GBp = 1 GBP = 1.20 EUR), marketCap déjà en livres (500 M GBP = 600 M EUR) -> retenu
+        {"symbol": "UKOK.L", "longName": "UK Ok plc", "currency": "GBp", "marketCap": 500_000_000, "regularMarketPrice": 100.0},
+        # GBX : 50 pence = 0.60 EUR (< 1 EUR) -> prix_bas
+        {"symbol": "UKBAS.L", "longName": "UK Bas plc", "currency": "GBX", "marketCap": 500_000_000, "regularMarketPrice": 50.0},
+        # ILA : 500 agorot = 5 ILS = 1.25 EUR, cap 1 Md ILS = 250 M EUR -> retenu
+        {"symbol": "ILOK.TA", "longName": "Israel Ok", "currency": "ILA", "marketCap": 1_000_000_000, "regularMarketPrice": 500.0},
+        # ZAc : 1000 cents = 10 ZAR = 0.50 EUR (< 1 EUR) -> prix_bas
+        {"symbol": "ZABAS.JO", "longName": "ZA Bas", "currency": "ZAc", "marketCap": 5_000_000_000, "regularMarketPrice": 1000.0},
+        # Taux indisponible / devise inconnue / devise absente -> jamais traité comme EUR
+        {"symbol": "NONOK.OL", "longName": "No Rate AS", "currency": "NOK", "marketCap": 500_000_000, "regularMarketPrice": 50.0},
+        {"symbol": "INCONNU", "longName": "Unknown Corp", "currency": "XYZ", "marketCap": 500_000_000, "regularMarketPrice": 50.0},
+        {"symbol": "SANSDEV", "longName": "No Currency", "marketCap": 500_000_000, "regularMarketPrice": 50.0},
+    ]
+    uniques, ecartes = marche.filtrer_et_dedoublonner_quotes(quotes, taux)
+    par_sym = {q["symbol"]: q for q in uniques}
+    assert set(par_sym) == {"EGTX.ST", "UKOK.L", "ILOK.TA"}
+    assert par_sym["EGTX.ST"]["capitalisation_eur"] == pytest.approx(450_000_000.0)
+    assert par_sym["EGTX.ST"]["prix_eur"] == pytest.approx(1.35)
+    assert par_sym["UKOK.L"]["capitalisation_eur"] == pytest.approx(600_000_000.0)
+    assert par_sym["UKOK.L"]["prix_eur"] == pytest.approx(1.20)
+    assert par_sym["ILOK.TA"]["capitalisation_eur"] == pytest.approx(250_000_000.0)
+    assert par_sym["ILOK.TA"]["prix_eur"] == pytest.approx(1.25)
+    assert ecartes["hors_cap"] == 1
+    assert ecartes["prix_bas"] == 3
+    assert ecartes["devise_indisponible"] == 3
+
+
+def test_scan_score_en_eur_et_une_requete_par_devise(monkeypatch: pytest.MonkeyPatch) -> None:
+    df_sek = _faire_df(40, debut="2025-01-01", prix_base=15.0, pas=0.01, volume=500_000.0)
+    df_sek.index = pd.date_range(end=date.today().isoformat(), periods=len(df_sek), freq="B")
+    df_sek.iloc[-1, df_sek.columns.get_loc("Volume")] = 1_500_000.0  # ratio 3.0
+
+    df_gbp = _faire_df(40, debut="2025-01-01", prix_base=100.0, pas=0.05, volume=500_000.0)
+    df_gbp.index = pd.date_range(end=date.today().isoformat(), periods=len(df_gbp), freq="B")
+    df_gbp.iloc[-1, df_gbp.columns.get_loc("Volume")] = 1_500_000.0  # ratio 3.0
+
+    quotes = [
+        # 5 Md SEK = 450 M EUR -> petite cap <= 2 Md EUR (+10 pts, pas +5 pts)
+        {"symbol": "EGTX.ST", "longName": "Egetis AB", "currency": "SEK", "marketCap": 5_000_000_000,
+         "regularMarketPrice": 15.0, "regularMarketVolume": 1_500_000, "averageDailyVolume3Month": 500_000, "marketState": "CLOSED"},
+        {"symbol": "AUTRE.ST", "longName": "Autre AB", "currency": "SEK", "marketCap": 500_000_000,
+         "regularMarketPrice": 20.0, "regularMarketVolume": 1_000_000, "averageDailyVolume3Month": 500_000, "marketState": "CLOSED"},
+        {"symbol": "UK1.L", "longName": "UK One plc", "currency": "GBp", "marketCap": 500_000_000,
+         "regularMarketPrice": 100.0, "regularMarketVolume": 1_500_000, "averageDailyVolume3Month": 500_000, "marketState": "CLOSED"},
+        {"symbol": "UK2.L", "longName": "UK Two plc", "currency": "GBX", "marketCap": 500_000_000,
+         "regularMarketPrice": 50.0, "regularMarketVolume": 1_500_000, "averageDailyVolume3Month": 500_000, "marketState": "CLOSED"},
+        {"symbol": "BAD.OL", "longName": "Bad Rate AS", "currency": "NOK", "marketCap": 1_000_000_000,
+         "regularMarketPrice": 50.0, "regularMarketVolume": 1_500_000, "averageDailyVolume3Month": 500_000, "marketState": "CLOSED"},
+    ]
+
+    appels_taux: list[str] = []
+    taux_map = {"SEK": 0.09, "GBp": 1.2, "GBX": 1.2, "GBP": 1.2, "NOK": None}
+
+    def faux_taux(devise, cache=None):
+        appels_taux.append(devise)
+        return taux_map.get(devise)
+
+    monkeypatch.setattr(marche, "_requetes_scan", lambda: [("eq_test", object(), "Healthcare")])
+    monkeypatch.setattr(marche.yf, "screen", lambda req, **kw: {"total": len(quotes), "quotes": quotes})
+    monkeypatch.setattr(marche, "_taux_vers_eur", faux_taux)
+    monkeypatch.setattr(
+        marche.yf,
+        "download",
+        lambda lot, **kw: pd.concat({"EGTX.ST": df_sek, "UK1.L": df_gbp}, axis=1),
+    )
+
+    res = marche.scan(limite=5)
+    assert res["ok"] is True
+    # Une seule requête par devise de base : SEK, GBP (partagée entre GBp et GBX), NOK
+    assert len(appels_taux) == 3
+    par_sym = {c["ticker"]: c for c in res["candidats"]}
+    assert set(par_sym) == {"EGTX.ST", "UK1.L"}
+    assert any("Petite capitalisation <= 2 Md (+10.0 pts)" in r for r in par_sym["EGTX.ST"]["raisons"])
+    assert par_sym["EGTX.ST"]["capitalisation_eur"] == pytest.approx(450_000_000.0)
+    assert par_sym["UK1.L"]["capitalisation_eur"] == pytest.approx(600_000_000.0)
+    assert res["couverture"]["ecartes"]["devise_indisponible"] == 1
+    assert res["couverture"]["ecartes"]["hors_cap"] == 1
+    assert res["couverture"]["ecartes"]["prix_bas"] == 1

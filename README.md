@@ -4,40 +4,13 @@ Plusieurs IA cherchent des paris risqués sur des entreprises et des cryptos, en
 
 Le programme ne passe aucun ordre et ne demande jamais vos identifiants de courtier. Vous pouvez perdre toute la somme misée.
 
-## Comment se déroule une réunion
+## Ouvrir la salle de réunion
 
-```mermaid
-flowchart TD
-    Q["Vous : « J'ai 150 €, j'achète quoi ? »"] --> D[Les scripts récupèrent les prix et les news]
-    D --> A[Quant<br/>prix, volume, risque]
-    D --> B[Veille<br/>news, essais cliniques, événements]
-    D --> P[Prévision<br/>hausse ou baisse]
-    A --> C[Contrôle<br/>cherche les failles]
-    B --> C
-    C --> T((Débat, puis vote))
-    P --> T
-    T --> V{Verdict}
-    V --> X[Acheter]
-    V --> Y[Attendre]
-    V --> Z[Éviter]
-    X --> J[Carnet : le conseil est noté plus tard]
-    Y --> J
-    Z --> J
-```
+Sous Windows, faites un double-clic sur `Ouvrir la salle.cmd`. Vous pouvez aussi lancer `uv run serveur.py` dans un terminal.
 
-Quant et Veille donnent leur avis sans voir celui de l'autre. Le débat dure deux tours au maximum.
+La page s'ouvre sur `http://127.0.0.1:8765`. Pour découvrir l'interface sans lancer de vraie réunion, cliquez sur « Voir une démo ».
 
-| Verdict | Condition |
-|---|---|
-| Acheter | Quant, Veille et Contrôle votent oui, et Prévision ne vote pas non |
-| Éviter | Contrôle et au moins un autre votent non à cause d'un défaut grave |
-| Attendre | Tous les autres cas |
-
-Prévision ne vote que si ses modèles ont fait mieux que des repères simples sur des données passées. Claude anime la réunion et annonce le verdict, sans voter.
-
-## Demander un conseil
-
-Dans Claude Code, ouvert dans ce dossier :
+Vous pouvez aussi poser une question dans Claude Code, ouvert dans ce dossier :
 
 ```
 /conseil nvidia
@@ -46,17 +19,62 @@ Dans Claude Code, ouvert dans ce dossier :
 
 La réponse donne la mise, la perte possible, l'événement attendu, la meilleure objection et le moment où sortir.
 
+## Comment se déroule une réunion
+
+```mermaid
+flowchart TD
+    Q["Vous : « J'ai 150 €, j'achète quoi ? »"] --> S[Scripts : prix, news, santé, mise, prévision]
+    S --> A[Quant<br/>prix, volume, risque]
+    S --> B[Recherche<br/>web, événements, risques]
+    S --> T[Trading<br/>mise et stop, sans vote]
+    S --> P[Prévision<br/>vote seulement si validée]
+    A --> C[Contrôle<br/>cherche les failles]
+    B --> C
+    C --> D((Un tour de débat, puis vote))
+    P --> D
+    D --> V{Décideur : règles Python}
+    V --> X[Acheter]
+    V --> Y[Attendre]
+    V --> Z[Éviter]
+    X --> J[Carnet : noté par reunion.py]
+    Y --> J
+    Z --> J
+```
+
+Une réunion ne traite qu'un seul candidat, avec un seul tour de débat. Quant et Recherche donnent leur avis sans voir celui de l'autre. Contrôle lit ensuite leurs avis et cherche les failles.
+
+### Les équipes
+
+| Équipe | Programme | Rôle |
+|---|---|---|
+| Recherche | Claude avec recherche web | Cherche les événements datés, les sources et les risques |
+| Quant | Qwen 4 local via Strata, relais Antigravity sur un modèle Gemini | Étudie la tendance, le volume, la volatilité, la liquidité et les frais |
+| Contrôle | Copilot | Cherche les failles et les chiffres sans source |
+| Trading | Script de mise (`marche.py mise`) | Calcule la mise et le stop, sans voter |
+| Prévision | Modèles (`prevision.py`) | Calcule une probabilité de hausse, vote seulement s'ils sont validés |
+| Décideur | Règles Python (`reunion.py`) | Applique la règle du verdict et écrit le carnet |
+
+### Règle du verdict
+
+| Verdict | Condition |
+|---|---|
+| Acheter | Quant, Recherche et Contrôle votent oui, Prévision ne vote pas non, et le prix n'est pas périmé |
+| Éviter | Contrôle et au moins un autre votent non à cause d'un défaut grave |
+| Attendre | Tous les autres cas, y compris si un vote manque |
+
+Prévision ne vote que si ses modèles ont fait mieux que des repères simples sur des données passées.
+
 ## Où en est le projet
 
 | Partie | État |
 |---|---|
+| Interface de la salle de réunion | Faite, avec une démo intégrée |
+| Réunion complète (`reunion.py`) | Codée et testée hors ligne, aucune vraie réunion lancée |
 | Recherche d'actions au volume inhabituel | Fonctionne |
 | News, essais cliniques, contrats publics, recherche, santé des entreprises | Fonctionne, certaines sources refusent parfois de répondre |
 | Carnet des conseils | Testé, encore vide |
 | Moniteur (page de suivi) | Fonctionne |
-| Réunion complète | Écrite, jamais lancée en vrai |
 | Prévision des prix | Évaluation en cours, sans résultat |
-| Page animée de la réunion | Pas encore construite |
 
 ## Ce que dit le test sur le passé
 
@@ -85,10 +103,20 @@ git -C data/worldmonitor checkout 6a684da7f7104be1b76cceb623419b9b587a855f
 
 World Monitor fournit la liste des flux de news. Son code n'est ni copié ni exécuté. Le dossier `data/` reste sur votre PC.
 
+## Qwen 4 local avec Strata (facultatif)
+
+[Strata](https://github.com/Niko1221/Strata) (licence MIT) permet de faire tourner Qwen 4 sur votre PC pour l'équipe Quant et la lecture de la question. Cette étape est facultative. Si Strata est éteint, Antigravity prend le relais pour Quant et Claude pour la lecture de la question. Le premier lancement télécharge environ 27 Go.
+
+```
+strata launch --model compact --family qwen4-35b-a3b --context 32k --vision off --ple q4 --access local --port 8080
+```
+
 ## Commandes
 
 | Commande | Résultat |
 |---|---|
+| `uv run serveur.py` | Ouvre la salle de réunion sur `http://127.0.0.1:8765` |
+| `uv run reunion.py nouvelle` | Lance une réunion (question sur l'entrée standard, option `--montant`) |
 | `uv run marche.py scan` | Actions au volume inhabituel |
 | `uv run marche.py snapshot NVDA` | Prix et risque d'une action |
 | `uv run marche.py mise 150 NVDA` | Mise conseillée, frais et perte possible |
@@ -100,7 +128,7 @@ World Monitor fournit la liste des flux de news. Son code n'est ni copié ni ex�
 | `uv run veille.py sante MLYS` | Trésorerie et achats des dirigeants |
 | `uv run carnet.py score` | Résultat des conseils passés |
 | `uv run moniteur.py --boucle 30` | Page de suivi refaite toutes les 30 minutes |
-| `uv run pytest -q test_marche.py test_veille_carnet.py` | Tests, sans connexion |
+| `uv run pytest -q test_marche.py test_veille_carnet.py test_reunion.py` | Tests hors ligne (dont `test_reunion.py`) |
 
 Le moniteur écrit sa page dans `data/moniteur.html`.
 

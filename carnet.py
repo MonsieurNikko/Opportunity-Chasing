@@ -12,6 +12,7 @@ CARNET = Path(__file__).parent / "data" / "carnet.jsonl"
 MONDE = "IWDA.AS"
 HORIZONS = (7, 30, 90)
 VERDICTS = ("acheter", "attendre", "eviter")
+FRAIS_AR_EUR = 2.0  # aller-retour, comme `marche.py mise` (--frais 1 par ordre)
 
 
 def snapshot(ticker):
@@ -123,12 +124,27 @@ def juger(verdict, ecart):
 
 def score():
     conseils, erreurs = lire_carnet()
-    cache = {}
+    cache, debuts = {}, {}
 
-    def cours(symbole, debut):
-        if (symbole, debut) not in cache:
-            cache[symbole, debut] = historique(symbole, debut)
-        return cache[symbole, debut]
+    def besoins(c):
+        """(change ou None, titre) ; GBp = pence : le facteur 1/100 s'annule dans un rendement."""
+        devise = "GBP" if c["devise"] in ("GBp", "GBX") else c["devise"]
+        return None if devise == "EUR" else f"{devise}EUR=X", str(c["ticker"])
+
+    for c in conseils:  # un seul téléchargement par symbole : depuis le conseil le plus ancien
+        debut = datetime.fromisoformat(c["date"]).date() - timedelta(days=10)  # marge pour le taux de change
+        for symbole in (*besoins(c), MONDE):
+            debuts[symbole] = min(debut, debuts.get(symbole, debut))
+
+    def cours(symbole):
+        if symbole not in cache:
+            try:
+                cache[symbole] = historique(symbole, debuts[symbole])
+            except Exception as e:
+                cache[symbole] = e
+        if isinstance(cache[symbole], Exception):
+            raise cache[symbole]
+        return cache[symbole]
 
     notes = []
     for c in conseils:
@@ -136,17 +152,25 @@ def score():
         notes.append(note)
         try:
             le = datetime.fromisoformat(c["date"])
-            debut = le.date() - timedelta(days=10)  # marge pour le taux de change
-            # GBp = pence : le facteur 1/100 s'annule dans un rendement
-            devise = "GBP" if c["devise"] in ("GBp", "GBX") else c["devise"]
-            change = None if devise == "EUR" else cours(f"{devise}EUR=X", debut)
-            titre, monde = cours(c["ticker"], debut), cours(MONDE, debut)
+            devise, ticker = besoins(c)
+            change = None if devise is None else cours(devise)
+            titre, monde = cours(ticker), cours(MONDE)
+            frais_pct = None
+            if c["verdict"] == "acheter":
+                if c.get("montant"):
+                    frais_pct = FRAIS_AR_EUR / c["montant"] * 100
+                    note["frais"] = f"{FRAIS_AR_EUR:.0f} € aller-retour déduits du rendement net"
+                else:
+                    note["frais"] = "conseil sans montant : rendement brut, frais non déduits"
             horizons = {}
             for j in HORIZONS:
                 f = fenetre(titre, le, j)  # le Monde est mesuré sur la même fenêtre que le titre
                 r, m = (rendement(titre, change, *f), rendement(monde, None, *f)) if f else (None, None)
-                ecart = None if r is None or m is None else r - m
-                horizons[str(j)] = {"rendement_pct": arrondi(r), "monde_pct": arrondi(m),
+                net = None if r is None or frais_pct is None else r - frais_pct
+                retenu = r if net is None else net  # l'écart et « bon » portent sur le net quand il existe
+                ecart = None if retenu is None or m is None else retenu - m
+                horizons[str(j)] = {"rendement_pct": arrondi(retenu), "rendement_brut_pct": arrondi(r),
+                                    "rendement_net_pct": arrondi(net), "monde_pct": arrondi(m),
                                     "ecart_pct": arrondi(ecart), "bon": juger(c["verdict"], ecart)}
             note["horizons"] = horizons
         except Exception as e:

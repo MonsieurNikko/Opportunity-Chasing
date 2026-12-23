@@ -23,6 +23,7 @@ BENCHMARK_MONDE = "IWDA.AS"
 VOLATILITE_ABERRANTE_PCT = 500.0  # au-delà : erreur d'unité ou de cotation, pas un vrai marché
 
 REGIONS_EUROPE = ["fr", "de", "nl", "gb", "ch", "se", "dk", "it", "es", "be", "fi", "ie"]
+SOUS_UNITES_DEVISE = {"GBp": "GBP", "GBX": "GBP", "ILA": "ILS", "ZAc": "ZAR"}
 
 SUFFIXES_SOCIETE = {
     "inc", "incorporated", "corp", "corporation", "ltd", "limited", "plc",
@@ -172,7 +173,7 @@ def calculer_metriques_historique(
     if perime:
         alertes.append(f"Prix périmé ({age_jours} jours calendaires depuis le {date_prix.isoformat()}).")
 
-    facteur_devise = 0.01 if devise in ("GBp", "GBX") else 1.0
+    facteur_devise = 0.01 if devise in SOUS_UNITES_DEVISE else 1.0
     prix_eur = prix * facteur_devise * taux_eur if _est_fini(taux_eur) else None
     if devise and devise != "EUR" and prix_eur is None:
         alertes.append(f"Taux de change {devise}/EUR indisponible.")
@@ -515,12 +516,25 @@ def agreger_backtest(
     }
 
 
+def _obtenir_taux(devise: str | None, taux_par_devise: dict[str, float | None] | None) -> float | None:
+    if not devise:
+        return None
+    if devise == "EUR":
+        return 1.0
+    if taux_par_devise is None:
+        return None
+    taux = taux_par_devise.get(devise)
+    if taux is None:
+        taux = taux_par_devise.get(SOUS_UNITES_DEVISE.get(devise, devise))
+    return float(taux) if _est_fini(taux) and taux > 0 else None
+
+
 def _taux_vers_eur(devise: str | None, cache: dict[str, float | None] | None = None) -> float | None:
     if not devise:
         return None
     if devise == "EUR":
         return 1.0
-    code = "GBP" if devise in ("GBp", "GBX") else devise
+    code = SOUS_UNITES_DEVISE.get(devise, devise)
     if cache is not None and code in cache:
         return cache[code]
 
@@ -627,6 +641,7 @@ def snapshot(ticker: str) -> dict[str, Any]:
             "drawdown_max_1a_pct": metriques["drawdown_max_1a_pct"],
             "atr14_pct": metriques["atr14_pct"],
             "volume_ratio": metriques["volume_ratio"],
+            "courbe": [_arrondir(float(v), 4) for v in df["Close"].iloc[-126:].iloc[::-3][::-1]],  # six mois, pour l'écran de la salle
             "volume_moyen_eur": metriques["volume_moyen_eur"],
             "ecart_plus_haut_52s_pct": metriques["ecart_plus_haut_52s_pct"],
             "prochains_resultats": prochains,
@@ -653,9 +668,10 @@ def normaliser_nom_entreprise(nom: str | None, fallback: str) -> str:
 def _liquidite_quote_eur(q: dict[str, Any], taux_par_devise: dict[str, float | None] | None = None) -> float:
     prix = q.get("regularMarketPrice")
     devise = q.get("currency")
-    if not _est_fini(prix) or prix <= 0:
+    taux = _obtenir_taux(devise, taux_par_devise)
+    if taux is None or not _est_fini(prix) or prix <= 0:
         return 0.0
-    prix_unite = prix / 100.0 if devise in ("GBp", "GBX") else float(prix)
+    prix_unite = float(prix) * (0.01 if devise in SOUS_UNITES_DEVISE else 1.0)
     vol = (
         q.get("averageDailyVolume3Month")
         or q.get("averageDailyVolume10Day")
@@ -664,11 +680,6 @@ def _liquidite_quote_eur(q: dict[str, Any], taux_par_devise: dict[str, float | N
     )
     if not _est_fini(vol) or vol <= 0:
         return 0.0
-    taux = 1.0
-    if taux_par_devise is not None and devise:
-        t = taux_par_devise.get(devise)
-        if _est_fini(t) and t > 0:
-            taux = float(t)
     return prix_unite * float(vol) * taux
 
 
@@ -728,28 +739,35 @@ def filtrer_et_dedoublonner_quotes(
     quotes: list[dict[str, Any]],
     taux_par_devise: dict[str, float | None] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
-    """Filtre capitalisation/prix et dédoublonne les cotations multiples en gardant la plus liquide."""
-    ecartes: dict[str, int] = {"hors_cap": 0, "prix_bas": 0, "doublon_cotation": 0}
+    """Filtre capitalisation/prix en euros et dédoublonne les cotations multiples en gardant la plus liquide."""
+    ecartes: dict[str, int] = {"devise_indisponible": 0, "hors_cap": 0, "prix_bas": 0, "doublon_cotation": 0}
     par_entreprise: dict[str, tuple[tuple[float, float, int], dict[str, Any]]] = {}
 
     for q in quotes:
         sym = q.get("symbol")
         if not sym:
             continue
-        cap = q.get("marketCap")
-        prix = q.get("regularMarketPrice")
         devise = q.get("currency")
-        if not (_est_fini(cap) and 100_000_000 <= cap <= 20_000_000_000):
+        taux = _obtenir_taux(devise, taux_par_devise)
+        if taux is None:
+            ecartes["devise_indisponible"] += 1
+            continue
+        cap = q.get("marketCap")
+        cap_eur = float(cap) * taux if _est_fini(cap) else None
+        if cap_eur is None or not (100_000_000 <= cap_eur <= 20_000_000_000):
             ecartes["hors_cap"] += 1
             continue
-        prix_unite = (prix / 100.0) if (_est_fini(prix) and devise in ("GBp", "GBX")) else prix
-        if not (_est_fini(prix_unite) and prix_unite >= 1.0):
+        prix = q.get("regularMarketPrice")
+        facteur = 0.01 if devise in SOUS_UNITES_DEVISE else 1.0
+        prix_eur = float(prix) * facteur * taux if _est_fini(prix) else None
+        if prix_eur is None or prix_eur < 1.0:
             ecartes["prix_bas"] += 1
             continue
 
+        q_eur = {**q, "capitalisation_eur": cap_eur, "prix_eur": prix_eur}
         nom = q.get("longName") or q.get("shortName") or q.get("displayName") or sym
         cle = normaliser_nom_entreprise(nom, sym)
-        liq = _liquidite_quote_eur(q, taux_par_devise)
+        liq = _liquidite_quote_eur(q_eur, taux_par_devise)
         vol_3m = float(q.get("averageDailyVolume3Month") or 0.0) if _est_fini(q.get("averageDailyVolume3Month")) else 0.0
         rang = (liq, vol_3m, 0 if "." not in sym else -1)
 
@@ -757,13 +775,13 @@ def filtrer_et_dedoublonner_quotes(
             ecartes["doublon_cotation"] += 1
             rang_existant, q_existant = par_entreprise[cle]
             if rang > rang_existant:
-                if not q.get("secteur_resolu") and q_existant.get("secteur_resolu"):
-                    q = {**q, "secteur_resolu": q_existant["secteur_resolu"]}
-                par_entreprise[cle] = (rang, q)
-            elif not q_existant.get("secteur_resolu") and q.get("secteur_resolu"):
-                par_entreprise[cle] = (rang_existant, {**q_existant, "secteur_resolu": q["secteur_resolu"]})
+                if not q_eur.get("secteur_resolu") and q_existant.get("secteur_resolu"):
+                    q_eur = {**q_eur, "secteur_resolu": q_existant["secteur_resolu"]}
+                par_entreprise[cle] = (rang, q_eur)
+            elif not q_existant.get("secteur_resolu") and q_eur.get("secteur_resolu"):
+                par_entreprise[cle] = (rang_existant, {**q_existant, "secteur_resolu": q_eur["secteur_resolu"]})
         else:
-            par_entreprise[cle] = (rang, q)
+            par_entreprise[cle] = (rang, q_eur)
 
     return [item[1] for item in par_entreprise.values()], ecartes
 
@@ -864,10 +882,12 @@ def scan(limite: int = 10) -> dict[str, Any]:
             **({"erreur": "Toutes les sources de scan ont échoué."} if sources_en_erreur else {}),
         }
 
-    # Pré-chargement des quelques taux de change présents dans l'univers
+    # Pré-chargement des quelques taux de change présents dans l'univers (une requête par devise)
     taux_cache: dict[str, float | None] = {}
     for devise in {q.get("currency") for q in toutes_quotes if q.get("currency")}:
-        _taux_vers_eur(devise, taux_cache)
+        code = SOUS_UNITES_DEVISE.get(devise, devise)
+        if code not in taux_cache:
+            taux_cache[code] = _taux_vers_eur(devise, taux_cache)
 
     uniques, ec_dedup = filtrer_et_dedoublonner_quotes(toutes_quotes, taux_cache)
     ecartes.update(ec_dedup)
@@ -920,7 +940,7 @@ def scan(limite: int = 10) -> dict[str, Any]:
             continue
 
         devise = q.get("currency")
-        taux = _taux_vers_eur(devise, taux_cache)
+        taux = _obtenir_taux(devise, taux_cache)
         m = calculer_metriques_historique(
             df,
             est_crypto=False,
@@ -944,10 +964,11 @@ def scan(limite: int = 10) -> dict[str, Any]:
             ecartes["volume_ratio_insuffisant"] = ecartes.get("volume_ratio_insuffisant", 0) + 1
             continue
 
+        cap_eur = q.get("capitalisation_eur")
         score, raisons, alertes = calculer_score_scan(
             m["volume_ratio"],
             m["rendement_1m_pct"],
-            q.get("marketCap"),
+            cap_eur,
         )
         if score <= 0:
             ecartes["score_non_positif"] = ecartes.get("score_non_positif", 0) + 1
@@ -963,7 +984,9 @@ def scan(limite: int = 10) -> dict[str, Any]:
             "secteur": q.get("secteur_resolu"),
             "devise": devise,
             "prix": m["prix"],
+            "prix_eur": m["prix_eur"],
             "capitalisation": q.get("marketCap"),
+            "capitalisation_eur": _arrondir(cap_eur, 0),
             "volume_ratio": m["volume_ratio"],
             "rendement_1m_pct": m["rendement_1m_pct"],
             "score": score,

@@ -1,0 +1,35 @@
+{"n": 1, "t": 0.0, "type": "debut", "acteur": null, "texte": "J'ai 150 €, je tente quoi ?", "demo": true, "montant": 150}
+{"n": 2, "t": 0.3, "type": "travaille", "acteur": "decideur", "texte": "lit la question"}
+{"n": 3, "t": 1.9, "type": "repos", "acteur": "decideur", "texte": ""}
+{"n": 4, "t": 2.0, "type": "sujet", "acteur": "decideur", "texte": "NVQL", "ticker": "NVQL", "montant": 150}
+{"n": 5, "t": 2.35, "type": "travaille", "acteur": "quant", "texte": "lit les prix et le risque"}
+{"n": 6, "t": 2.7, "type": "travaille", "acteur": "trading", "texte": "calcule la mise et le stop"}
+{"n": 7, "t": 3.05, "type": "travaille", "acteur": "veille", "texte": "lit les news de l'entreprise"}
+{"n": 8, "t": 3.4, "type": "travaille", "acteur": "controle", "texte": "vérifie la trésorerie"}
+{"n": 9, "t": 3.7, "type": "absent", "acteur": "prevision", "texte": "Modèles pas encore validés : pas de vote."}
+{"n": 10, "t": 5.9, "type": "repos", "acteur": "quant", "texte": ""}
+{"n": 11, "t": 6.1, "type": "entreprise", "acteur": "quant", "texte": "Novaquell", "ticker": "NVQL", "prix": 12.4, "devise": "EUR", "courbe": [11.9, 12.6, 12.2, 11.4, 11.7, 10.9, 10.6, 11.1, 10.8, 10.2, 10.5, 10.4, 10.9, 10.7, 11.2, 11.0, 11.6, 11.5, 12.1, 11.8, 12.4]}
+{"n": 12, "t": 6.9, "type": "repos", "acteur": "trading", "texte": ""}
+{"n": 13, "t": 7.4, "type": "repos", "acteur": "controle", "texte": ""}
+{"n": 14, "t": 8.0, "type": "repos", "acteur": "veille", "texte": ""}
+{"n": 15, "t": 8.2, "type": "parole", "acteur": "trading", "texte": "Mise 110 €. Perte possible : 112 €."}
+{"n": 16, "t": 8.4, "type": "travaille", "acteur": "quant", "texte": "étudie le graphique"}
+{"n": 17, "t": 8.6, "type": "travaille", "acteur": "veille", "texte": "cherche sur le web"}
+{"n": 18, "t": 11.0, "type": "repos", "acteur": "quant", "texte": ""}
+{"n": 19, "t": 11.1, "type": "avis", "acteur": "quant", "texte": "Trois fois plus d'échanges que d'habitude, et le prix n'a presque pas bougé.", "position": "acheter", "confiance": 64}
+{"n": 20, "t": 12.3, "type": "repos", "acteur": "veille", "texte": ""}
+{"n": 21, "t": 12.4, "type": "avis", "acteur": "veille", "texte": "Le résultat de son essai de vaccin tombe dans trois semaines. Peu d'articles en parlent.", "position": "acheter", "confiance": 61}
+{"n": 22, "t": 12.6, "type": "travaille", "acteur": "controle", "texte": "cherche la faille"}
+{"n": 23, "t": 15.2, "type": "repos", "acteur": "controle", "texte": ""}
+{"n": 24, "t": 15.3, "type": "avis", "acteur": "controle", "texte": "Si l'essai rate, le titre peut perdre 60 % en une nuit.", "position": "attendre", "confiance": 55}
+{"n": 25, "t": 15.55, "type": "travaille", "acteur": "quant", "texte": "répond aux autres et vote"}
+{"n": 26, "t": 15.8, "type": "travaille", "acteur": "veille", "texte": "répond aux autres et vote"}
+{"n": 27, "t": 16.05, "type": "travaille", "acteur": "controle", "texte": "répond aux autres et vote"}
+{"n": 28, "t": 17.45, "type": "repos", "acteur": "quant", "texte": ""}
+{"n": 29, "t": 17.55, "type": "vote", "acteur": "quant", "texte": "Le volume confirme l'intérêt.", "vote": "oui"}
+{"n": 30, "t": 18.95, "type": "repos", "acteur": "veille", "texte": ""}
+{"n": 31, "t": 19.05, "type": "vote", "acteur": "veille", "texte": "La date est connue et encore peu commentée.", "vote": "oui"}
+{"n": 32, "t": 20.45, "type": "repos", "acteur": "controle", "texte": ""}
+{"n": 33, "t": 20.55, "type": "vote", "acteur": "controle", "texte": "D'accord, avec une petite mise que tu peux perdre en entier.", "vote": "oui"}
+{"n": 34, "t": 21.35, "type": "verdict", "acteur": "decideur", "texte": "Un résultat daté, encore peu commenté, avec une petite mise.", "verdict": "acheter", "nom": "Novaquell", "ticker": "NVQL", "prix": 12.4, "devise": "EUR", "mise_eur": 110, "perte_max_eur": 112, "montant_donne": true, "stop_prix": 10.1, "votes": {"quant": {"vote": "oui", "phrase": "Le volume confirme l'intérêt.", "defaut_grave": false}, "veille": {"vote": "oui", "phrase": "La date est connue et encore peu commentée.", "defaut_grave": false}, "controle": {"vote": "oui", "phrase": "D'accord, avec une petite mise que tu peux perdre en entier.", "defaut_grave": false}, "prevision": null}, "risque": "Si l'essai rate, le titre peut perdre 60 % en une nuit.", "evenement": "Résultat d'essai, dans trois semaines", "sortie": "L'essai est repoussé.", "liens": []}
+{"n": 35, "t": 21.85, "type": "fin", "acteur": null, "texte": ""}
