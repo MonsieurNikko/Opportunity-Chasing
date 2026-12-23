@@ -130,8 +130,8 @@ test('un replay inaccessible affiche une erreur et peut être quitté', async co
   const { ids } = await ouvrir(contexte, { 'demo.jsonl': new Response('', { status: 503 }) });
   await ids.demo.cliquer();
   assert.equal(ids.phase.textContent, 'Impossible de charger la réunion. Réessaie.');
-  assert.equal(ids.quitter.hidden, false);
-  ids.quitter.cliquer();
+  assert.equal(ids.nouvelle.hidden, false);
+  ids.nouvelle.cliquer();
   assert.equal(ids.demande.hidden, false);
   assert.equal(document.activeElement, ids.titre);
 });

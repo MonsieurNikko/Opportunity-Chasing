@@ -118,7 +118,7 @@ async function jouer(l, ev, instantane) {
       dire(null);
     }
   } else if (type === 'verdict') montrerVerdict(ev, texte, instantane);
-  else if (type === 'fin') terminer(l, texte);
+  else if (type === 'fin') terminer(texte);
 }
 
 function montrerVerdict(ev, raison, instantane) {
@@ -157,15 +157,14 @@ function montrerVerdict(ev, raison, instantane) {
   salle?.verdict(instantane);
 }
 
-function terminer(l, texte) {
+function terminer(texte) {
   dire(null);
   if (texte) { $('phase').textContent = texte; noter(null, texte); }
   for (const c of ACTEURS) salle?.etat(c, 'repos');
   const focus = document.activeElement;
-  $('arreter').hidden = $('passer').hidden = true;
-  $('nouvelle').hidden = l.mode === 'replay';
-  $('revoir').hidden = false;
-  if (focus === $('arreter') || focus === $('passer')) ($('resultat').hidden ? $('sujet') : $('verdict')).focus();
+  $('arreter').hidden = $('passer').hidden = $('quitter').hidden = true;
+  $('nouvelle').hidden = $('revoir').hidden = false;
+  if ([$('arreter'), $('passer'), $('quitter')].includes(focus)) ($('resultat').hidden ? $('sujet') : $('verdict')).focus();
 }
 
 // ---------- Commandes ----------
@@ -260,7 +259,7 @@ async function suivre(id, { premierLot, reprise = false } = {}) {
     reprise = false;
     // Le processus peut s'arrêter juste avant l'écriture de la dernière ligne.
     const sansSuite = d.en_cours !== id && d.evenements.length === 0;
-    if (inactive && sansSuite) { terminer(l, phrase({ code: 'interrompue' })); return; }
+    if (inactive && sansSuite) { terminer(phrase({ code: 'interrompue' })); return; }
     inactive = sansSuite;
     await attendre(l, 700);
   }
@@ -280,9 +279,9 @@ async function rejouer(source) {
     $('phase').textContent = '';
     const fini = await derouler(l, evs);
     if (!active(l) || fini) return;
-    terminer(l, t('replay_incomplet'));
+    terminer(t('replay_incomplet'));
   } catch {
-    if (active(l)) terminer(l, t('replay_echoue'));
+    if (active(l)) terminer(t('replay_echoue'));
   }
 }
 async function chargerPassees(l) {
@@ -336,7 +335,7 @@ $('arreter').addEventListener('click', async () => {
   try {
     await demander(l, '/arreter', { corps: {} });
     if (!active(l)) return;
-    terminer(l, t('reunion_arretee'));
+    terminer(t('reunion_arretee'));
   } catch {
     if (!active(l)) return;
     $('phase').textContent = t('arret_echoue');
