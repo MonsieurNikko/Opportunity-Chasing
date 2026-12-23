@@ -117,7 +117,7 @@ Cette règle n'est pas dans les réglages. Elle se trouve dans `backend/regles.p
 |---|---|
 | Salle 3D, démo et explication du Boss | Faites |
 | Tri des questions | 53 questions d'essai, 0 erreur avec Claude Sonnet ; pas encore mesuré avec Claude Opus |
-| Réunion complète avec vote | Une vraie réunion lancée : Alpha et Veto y sont tombés en panne. Cause corrigée, réunion à refaire |
+| Réunion complète avec vote | Une réunion réelle terminée le 23 décembre 2026 avec les trois votes, en 6 min 30 ; Veto prend la moitié de ce temps |
 | Actions au volume inhabituel, news, essais cliniques, contrats publics | Fonctionnent ; certaines sources refusent parfois de répondre |
 | Présence du titre dans la liste publique de Trade Republic | Fonctionne sur 17 titres essayés sur 18 ; les cryptos n'y figurent pas, et une absence ne prouve pas tout |
 | Choix de l'IA de chaque équipe dans la page | Fait |
