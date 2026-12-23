@@ -141,6 +141,11 @@ def repondre(r, genre: str, question: str, ticker: str | None, montant: float | 
         etapes = [("reponse", textes.dire(code), [])]
     else:
         etapes, nom = montant_calcule(r, ticker, montant)
+    return publier(r, genre, question, nom, etapes)
+
+
+def publier(r, genre: str, question: str, nom: str, etapes: list) -> dict:
+    """Écrit reponse.json et l'événement `reponse`. Aussi pour une réunion arrêtée faute de titre."""
     if genre != "hors_sujet":
         etapes.append(("a_savoir", textes.dire("rep_pas_un_conseil"), []))
 

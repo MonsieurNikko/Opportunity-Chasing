@@ -3,7 +3,7 @@
 But : repérer tôt des paris sur des entreprises (petites capitalisations, biotech, tech) et sur les cryptos, puis noter si les conseils étaient bons. Utilisateur particulier débutant, petits montants, courtier européen à 1 € par ordre. Conseils seulement : aucun ordre, aucun identifiant de courtier.
 
 Règles communes
-- Python 3.13, `uv run -m backend.outils.X ...`, dépendances : pandas, yfinance, bibliothèque standard. Rien d'autre.
+- Python 3.13, `uv run -m backend.outils.X ...`, dépendances : pandas, yfinance, pypdf, bibliothèque standard. Rien d'autre.
 - Chaque commande écrit UN objet JSON UTF-8 sur stdout (`sys.stdout.reconfigure(encoding="utf-8")`), avertissements sur stderr. Aucun NaN/Infinity : `null`.
 - Échec : `{"ok": false, "erreur": "..."}` et code 1. Jamais de valeur inventée ni de repli silencieux.
 - Une source en panne n'arrête pas les autres : elle est listée dans `sources_en_erreur`.
@@ -25,6 +25,9 @@ Règles communes
 - `news [TICKER]` -> ok, date, articles[], sources_en_erreur[]. Article : titre, source, url, date, theme. Moins de 3 jours, dédoublonnés, les plus récents d'abord, 60 maximum.
   Sans ticker : flux RSS par thème (géopolitique, biotech/FDA, puces/IA, énergie, défense, crypto, marchés). Avec ticker : Google News RSS + yfinance news.
 - `essais [--jours 120]` -> ok, essais[] : nct_id, titre, sponsor, phase, fin_prevue, url, ticker (ou null). ClinicalTrials.gov v2, phase 3, sponsor industriel, fin principale prévue entre aujourd'hui et N jours. Ticker cherché via yf.Search, null si le nom ne correspond pas clairement.
+
+## backend/outils/disponible.py
+- `TICKER [--nom NOM]` -> ok, statut (`oui` | `introuvable` | `inconnu`), ticker, nom (dans la liste), isin, date (de la liste), url. Liste publique des titres de Trade Republic (PDF), sans compte ni ordre. Détails dans docs/ARCHITECTURE.md.
 
 ## backend/outils/carnet.py (data/carnet.jsonl, une ligne par conseil, ajout seul)
 - `log TICKER VERDICT --confiance 0-100 --raison TEXTE [--montant X] [--sortie TEXTE]` ; VERDICT = acheter|attendre|eviter. Le prix vient de `marche.snapshot`, jamais d'un argument. Un `acheter` sur prix périmé est refusé. Enregistre aussi le prix d'IWDA.AS.

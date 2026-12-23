@@ -24,7 +24,7 @@ flowchart LR
     IA --> AR["agent_run.py"]
     CL --> P
     AR --> P
-    P --> O["backend/outils/<br/>marche, veille, carnet, prevision"]
+    P --> O["backend/outils/<br/>marche, veille, carnet, prevision, disponible"]
     C["backend/chemins.py"] -.-> S
     C -.-> R
     C -.-> J
@@ -37,7 +37,7 @@ flowchart LR
 - `frontend/` : page statique, feuilles de style, scène 3D Three.js (`salle.js`), lecteur d'événements (`app.js`) et scénario de démonstration (`demo.jsonl`). Aucun framework, aucune étape de build, aucune règle métier.
 - `backend/` : serveur HTTP local (`serveur.py`), déroulement de la réunion et consignes (`reunion.py`), règles pures de vote et d'extraction JSON (`regles.py`), lecture et écriture du journal (`journal.py`), lancement et arrêt des sous-processus (`processus.py`), constantes de chemins (`chemins.py`), lecture et contrôle de `reglages.toml` (`reglages.py`), phrases fixes dans la langue choisie (`textes.py`), explication du verdict en mots simples avec contrôle des phrases d'IA (`explication.py`), réponse sans vote aux questions qui ne demandent pas d'acheter (`reponse.py`).
 - `backend/ia/` : essai des IA de l'équipe dans l'ordre de `reglages.toml` (`__init__.py`), plus un module par moteur (`qwen.py`, `claude.py`, `agent_run.py`). Chaque adaptateur expose la même fonction `repondre`.
-- `backend/outils/` : scripts de collecte et de suivi (`marche.py`, `veille.py`, `carnet.py`, `moniteur.py`) lancés avec `python -m backend.outils.<nom>`, ainsi que `prevision.py`, script PEP 723 autonome lancé avec `uv run --script` pour isoler `torch` et les modèles.
+- `backend/outils/` : scripts de collecte et de suivi (`marche.py`, `veille.py`, `carnet.py`, `moniteur.py`, `disponible.py`) lancés avec `python -m backend.outils.<nom>`, ainsi que `prevision.py`, script PEP 723 autonome lancé avec `uv run --script` pour isoler `torch` et les modèles.
 - `tests/` : suite hors ligne `pytest` et script `generer_demo.py` qui produit `frontend/demo.jsonl` avec les vraies règles de vote.
 - `data/` : données locales ignorées par Git (journaux de réunions, `carnet.jsonl`, `evaluation_modeles.json`, `moniteur.html`, caches et dépôts externes).
 - `docs/` : documentation d'architecture et conventions de suivi pour les agents.
@@ -64,13 +64,23 @@ Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acte
 | `parole` | `decideur` ou `trading` | aucun | Affiche une bulle de parole temporaire |
 | `avis` | `quant`, `veille`, `controle` | `position`, `confiance` | Affiche la thèse initiale de l'équipe |
 | `vote` | votant | `vote` (`oui` ou `non`), `cible` (optionnel, équipe à qui il répond) | Fait lever la pancarte OUI ou NON et relie les deux équipes |
-| `verdict` | `decideur` | `verdict`, `nom`, `ticker`, `prix`, `devise`, `mise_eur`, `perte_max_eur`, `montant_donne`, `stop_prix`, `votes`, `risque`, `evenement`, `sortie`, `liens`, `explication` (optionnel : liste de `{cle, texte, sources: [{titre, url}]}` dans l'ordre `decision`, `entreprise`, `pourquoi`, `risque`, `argent`, `agir` ; `url` absente pour un vote ou un calcul) | Le Boss vient devant et explique chaque étape au rythme du lecteur. Sans `explication`, la page tire les étapes des autres champs |
-| `reponse` | `decideur` | `genre` (`definition`, `marche`, `montant`, `hors_sujet`), `explication` : liste de `{cle, texte, sources}`, `cle` valant `reponse` ou `a_savoir` | Le Boss vient devant et répond. Titre « Réponse du Boss » ou « Hors sujet », ni décision ni mise. Le dernier `a_savoir` (pas un conseil d'achat) reste affiché |
+| `verdict` | `decideur` | `verdict`, `nom`, `ticker`, `prix`, `devise`, `mise_eur`, `perte_max_eur`, `montant_donne`, `stop_prix`, `votes`, `risque`, `evenement`, `sortie`, `liens`, `disponible` (optionnel : `{statut, date}`, `statut` valant `oui`, `introuvable` ou `inconnu`), `explication` (optionnel : liste de `{cle, texte, sources: [{titre, url}]}` dans l'ordre `decision`, `entreprise`, `pourquoi`, `risque`, `argent`, `agir` ; `url` absente pour un vote ou un calcul) | Le Boss vient devant et explique chaque étape au rythme du lecteur. Sans `explication`, la page tire les étapes des autres champs. Avec `disponible`, le panneau dit si le titre est dans la liste de Trade Republic |
+| `reponse` | `decideur` | `genre` (`definition`, `marche`, `montant`, `hors_sujet`, `aucun_titre` quand aucun titre trouvé n'est dans la liste de Trade Republic), `explication` : liste de `{cle, texte, sources}`, `cle` valant `reponse` ou `a_savoir` | Le Boss vient devant et répond. Titre « Réponse du Boss » ou « Hors sujet », ni décision ni mise. Le dernier `a_savoir` (pas un conseil d'achat) reste affiché |
 | `fin` | `null` | aucun | Remet la salle au repos et réactive les boutons. À la question suivante, le Boss retourne s'asseoir et les équipes restent en place |
 
 ## Tri des questions
 
 `Reunion.comprendre` demande à l'IA, en un seul appel, le titre, le montant et un `type`. `regles.type_question` décide du type final : dans le doute, ou avec des mots d'achat ou de vente, c'est `achat`. La table `regles.EQUIPES_PAR_TYPE` fixe les équipes appelées : toutes pour `achat` (réunion complète avec vote), aucune pour `definition` (Boss seul) et `hors_sujet`, Radar et Alpha pour `marche`, Vault et Veto pour `montant`. Hors `achat`, `backend/reponse.py` écrit `reponse.json`, sans avis, vote, verdict ni carnet. `tests/mesurer_tri.py`, à lancer à la main, mesure les erreurs du vrai tri sur `tests/questions_tri.json`.
+
+## Disponibilité chez Trade Republic
+
+`backend/outils/disponible.py` lit la [liste publique des titres](https://assets.traderepublic.com/assets/files/FR/Instrument_Universe_FR_fr.pdf), sans compte. Il la télécharge au plus une fois par jour et garde les couples ISIN et nom dans `data/cache/trade_republic.json`. Si le téléchargement échoue, l'ancienne liste sert tant qu'elle a moins de 14 jours, avec sa date. La date affichée est celle du téléchargement.
+
+`oui` : le nom est identique (formes juridiques, « (A) » et « (ADR) » ignorés), ou un des 6 ISIN au nom proche rend le symbole demandé dans la recherche Yahoo. `introuvable` : la liste est lue et aucun des deux cas. `inconnu` : liste, nom ou recherche en panne, et les cryptos.
+
+Sans titre nommé, l'IA propose 3 titres au plus et la réunion garde le premier `oui`, sinon le premier `inconnu`, avant tout avis. Avec un titre nommé, `introuvable` n'arrête pas la réunion et ne change pas les votes.
+
+Limites : `introuvable` n'est pas une preuve. Un titre nommé autrement dans la liste (TSMC par exemple) ou dont Yahoo ne rend pas le symbole (autre place de cotation) peut être manqué. Un nom identique suffit, sans contrôle de la classe d'actions. La liste ne dit pas si un ordre passe au moment voulu.
 
 ## Contrat du carnet
 

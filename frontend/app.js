@@ -219,6 +219,17 @@ async function expliquer(l, ev, lues, instantane, ecranVerdict) {
   parlerDevant(t('autre_titre'), t('autre_texte'), t('nouvelle'));
 }
 
+// Une ancienne réunion n'a pas ce champ : la ligne reste cachée.
+function montrerDisponible(d) {
+  let texte = '';
+  if (d) {
+    const jour = /^\d{4}-\d\d-\d\d$/.test(d.date) ? new Date(d.date) : null;
+    if (d.statut === 'oui' && jour) texte = t('tr_oui', { date: jour.toLocaleDateString(langue, { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' }) });
+    else texte = t(d.statut === 'introuvable' ? 'tr_introuvable' : 'tr_inconnu');
+  }
+  $('disponible').textContent = texte;
+  $('disponible').hidden = !texte;
+}
 async function montrerVerdict(l, ev, raison, instantane) {
   document.body.dataset.etat = 'verdict';
   dire(null);
@@ -249,6 +260,7 @@ async function montrerVerdict(l, ev, raison, instantane) {
   }
   $('resultat').classList.remove('reponse');
   $('details').hidden = false;
+  montrerDisponible(ev.disponible);
   montrerNote('');
   $('resultat').hidden = false;
   $('verdict').focus();
@@ -277,6 +289,7 @@ async function montrerReponse(l, ev, raison, instantane) {
   $('annonce').textContent = note ? `${titre}. ${note}` : titre;
   $('chiffres').replaceChildren(); $('detail').replaceChildren();
   $('details').hidden = true;
+  montrerDisponible();
   montrerNote(note);
   $('resultat').classList.add('reponse');
   $('resultat').hidden = false;

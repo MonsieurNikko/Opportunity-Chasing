@@ -81,6 +81,7 @@ class Reunion:
     def __init__(self, dossier: Path, demander=demander, script=script, claude=petite_tache, noter=True):
         self.dossier, self.j = dossier, Journal(dossier)
         self.demander, self.script, self.claude, self.noter = demander, script, claude, noter
+        self.dispo = None  # {statut, date} une fois le titre cherché chez Trade Republic
 
     def equipe(self, acteur: str, code: str, fonction, *args):
         """Une équipe travaille exactement pendant que son programme tourne."""
@@ -117,8 +118,14 @@ Réponds par un seul objet JSON : {{"ticker": "..."|null, "montant": nombre|null
         d["type"] = type_question(question, d)
         return d
 
-    def chasser(self, question: str) -> str:
-        """Sans entreprise nommée : un seul candidat, choisi dans ce que les scripts ont trouvé."""
+    def disponible(self, ticker: str) -> dict:
+        """Une panne ne bloque rien : le statut reste « inconnu »."""
+        r = self.equipe("decideur", "verifie_disponibilite", self.script, "disponible", ticker) or {}
+        statut = r.get("statut")
+        return {"statut": statut if statut in ("oui", "introuvable") else "inconnu", "date": r.get("date")}
+
+    def chasser(self, question: str) -> str | None:
+        """Sans entreprise nommée : le premier de trois candidats trouvé sur Trade Republic, None si aucun n'y est."""
         with ThreadPoolExecutor(3) as ex:
             taches = {"scan": ex.submit(self.equipe, "quant", "cherche_actions", self.script, "marche", "scan"),
                       "news": ex.submit(self.equipe, "veille", "lit_news_monde", self.script, "veille", "news"),
@@ -136,11 +143,34 @@ Réponds par un seul objet JSON : {{"ticker": "..."|null, "montant": nombre|null
 Question : <question>{texte_json(question)}</question>
 Trouvailles des scripts : <donnees>{texte_json(reduire(trouve))}</donnees>
 
-Choisis UNE entreprise cotée citée dans ces données, celle qui mérite le plus une réunion : un événement proche et daté, encore peu commenté.
-Réponds par un seul objet JSON : {{"ticker": "symbole Yahoo", "phrase": "pourquoi elle"}}"""), "ticker")
+Choisis jusqu'à 3 entreprises cotées citées dans ces données, de la meilleure à la moins bonne : celles qui méritent le plus une réunion (un événement proche et daté, encore peu commenté).
+Réponds par un seul objet JSON, la meilleure d'abord : {{"ticker": "symbole Yahoo", "phrase": "pourquoi elle", "autres": [{{"ticker": "...", "phrase": "..."}}]}}"""), "ticker")
         self.j("repos", "decideur")
-        self.j("parole", "decideur", str(d.get("phrase", ""))[:220])
-        return verifier_ticker(str(d["ticker"] or ""))
+        pistes: dict[str, str] = {}
+        autres = d.get("autres")
+        for p in (d, *(autres if isinstance(autres, list) else [])):
+            try:
+                pistes.setdefault(verifier_ticker(str(p.get("ticker") or "")), str(p.get("phrase", ""))[:220])
+            except (ValueError, AttributeError):
+                continue
+        if not pistes:
+            raise ValueError(f"ticker invalide : {d['ticker']!r}")
+        suite, repli = list(pistes)[:3], None
+        for i, ticker in enumerate(suite):
+            dispo = self.disponible(ticker)
+            if dispo["statut"] == "oui":
+                break
+            if dispo["statut"] == "inconnu":
+                repli = repli or (ticker, dispo)
+            else:
+                self.j.dire("parole", "decideur", "tr_introuvable_suivant" if i < len(suite) - 1 else "tr_introuvable", ticker=ticker)
+        else:
+            if not repli:
+                return None
+            ticker, dispo = repli
+        self.dispo = dispo
+        self.j("parole", "decideur", pistes[ticker])
+        return ticker
 
     def tenir(self, question: str, montant: float | None) -> dict:
         self.j("debut", None, question, montant=montant)
@@ -153,10 +183,13 @@ Réponds par un seul objet JSON : {{"ticker": "symbole Yahoo", "phrase": "pourqu
         if compris["type"] != "achat":  # ni vote ni verdict : seulement une réponse
             return reponse.repondre(self, compris["type"], question, compris["ticker"], montant, texte_json, reduire)
         ticker = compris["ticker"] or self.chasser(question)
+        if ticker is None:  # ni avis, ni vote, ni verdict
+            return reponse.publier(self, "aucun_titre", question, question[:60], [("reponse", textes.dire("tr_aucun"), [])])
         self.j("sujet", "decideur", ticker, ticker=ticker, montant=montant)
 
         # 1. Les scripts, tous en même temps.
-        with ThreadPoolExecutor(5) as ex:
+        with ThreadPoolExecutor(6) as ex:
+            t_dispo = None if self.dispo else ex.submit(self.disponible, ticker)  # déjà fait pendant la chasse
             t_prix = ex.submit(self.equipe, "quant", "lit_prix", self.script, "marche", "snapshot", ticker)
             t_mise = ex.submit(self.equipe, "trading", "calcule_mise", self.script, "marche", "mise", str(montant), ticker) if montant else None
             t_news = ex.submit(self.equipe, "veille", "lit_news", self.script, "veille", "news", ticker)
@@ -168,6 +201,8 @@ Réponds par un seul objet JSON : {{"ticker": "symbole Yahoo", "phrase": "pourqu
             else:
                 t_prev = ex.submit(self.equipe, "prevision", "calcule_hausse", self.script, "prevision", "prevoir", ticker, "--horizon", "21")
             prix, mise, news, sante, prev = (t.result() if t else None for t in (t_prix, t_mise, t_news, t_sante, t_prev))
+            if t_dispo:
+                self.dispo = t_dispo.result()
         if montant is None:
             self.j.dire("absent", "trading", "sans_montant")
         elif not mise_valide(mise, montant):
@@ -291,6 +326,8 @@ Réponds aux arguments des autres : garde ton avis s'ils ne t'ont pas convaincu.
              "stop_prix": achat["stop_prix"] if achat else None, "votes": votes, "raison": raison,
              "risque": (avis.get("controle") or {}).get("phrase", ""), "evenement": (avis.get("veille") or {}).get("evenement", ""),
              "sortie": (avis.get("veille") or {}).get("change_avis", ""), "liens": (avis.get("veille") or {}).get("liens", [])}
+        if self.dispo:
+            d["disponible"] = self.dispo
         d["explication"] = expliquer(d, code)
         self.ranger("verdict", d)
         self.j("verdict", "decideur", raison, **{k: v for k, v in d.items() if k != "raison"}, **({"code": code, "params": params} if code else {}))

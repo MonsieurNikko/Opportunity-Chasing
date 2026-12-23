@@ -201,3 +201,23 @@ test('une réponse sans vote n’affiche ni « Acheter » ni mise, et dit que ce
   ids = await lire({ ...reponse, explication: [null, { cle: 'agir', texte: 'x' }] });
   assert.equal(ids.explication.children[0].children[1].textContent, 'Un stop est un seuil.');
 });
+
+test('le panneau dit si le titre est dans la liste de Trade Republic, et rien pour une ancienne réunion', async contexte => {
+  const lire = async v => (await ouvrir(contexte, { [etat()]: lot([debut, { ...verdict, ...v }, fin]) }, id)).ids.disponible;
+  const cas = async statut => (await lire({ disponible: { statut, date: '2026-12-23' } })).textContent;
+  assert.equal(await cas('oui'), 'Disponible sur Trade Republic, liste du 23/12/2026');
+  assert.equal(await cas('introuvable'), 'Introuvable dans la liste de Trade Republic');
+  assert.equal(await cas('inconnu'), 'Disponibilité non vérifiée : regarde dans l’appli');
+  assert.equal((await lire({ disponible: { statut: 'oui', date: null } })).textContent, 'Disponibilité non vérifiée : regarde dans l’appli');
+  assert.equal((await lire({})).hidden, true);
+});
+
+test('la réunion arrêtée faute de titre s’affiche comme une réponse, sans décision', async contexte => {
+  const texte = 'Aucun titre dans la liste.';
+  const arret = { n: 2, t: 1, type: 'reponse', acteur: 'decideur', texte, genre: 'aucun_titre', explication: [{ cle: 'reponse', texte }] };
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, arret, fin]) }, id);
+  assert.equal(ids.resultat.hidden, false);
+  assert.equal(ids.verdict.textContent, 'Réponse du Boss');
+  assert.equal(ids.disponible.hidden, true);
+  assert.equal(ids.explication.children[0].children[1].textContent, texte);
+});

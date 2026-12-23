@@ -130,6 +130,7 @@ strata launch --model compact --family qwen4-35b-a3b --context 32k --vision off 
 | `uv run -m backend.outils.veille contrats` | Contrats publics récents |
 | `uv run -m backend.outils.veille recherche` | Publications scientifiques |
 | `uv run -m backend.outils.veille sante MLYS` | Trésorerie et achats des dirigeants |
+| `uv run -m backend.outils.disponible NVDA` | Titre présent ou non dans la liste publique de Trade Republic |
 | `uv run -m backend.outils.carnet score` | Résultat des conseils passés |
 | `uv run -m backend.outils.moniteur --boucle 30` | Page de suivi refaite toutes les 30 minutes |
 | `uv run --script backend/outils/prevision.py prevoir NVDA --horizon 21` | Prévision de hausse d'un titre |

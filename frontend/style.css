@@ -47,6 +47,7 @@ h2 { font-size: clamp(1.9rem, 2.7vw, 2.75rem); line-height: 1.04; letter-spacing
 #chiffres { display: grid; grid-template-columns: auto 1fr; gap: .15rem 1rem; align-items: baseline; margin-top: 1.25rem; font-size: 1.15rem; }
 #chiffres dd { font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 #resultat.reponse #verdict { font-size: clamp(1.9rem, 10cqi, 3rem); }
+#disponible { margin-top: .75rem; }
 #note { margin-top: 1rem; font-weight: 700; }
 #mise-en-garde { margin-top: .7rem; font-size: .85em; font-weight: 700; }
 #resultat .boss { margin: 1.6rem 0 0; font-size: 1.35rem; font-weight: 700; }
