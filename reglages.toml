@@ -1,9 +1,9 @@
 # TON FICHIER DE CONTRÔLE
 # Change une valeur, enregistre, puis pose une nouvelle question : pas besoin de redémarrer.
-# Une erreur ici ne casse rien : la page te dit quelle ligne corriger.
+# Une erreur ici ne casse rien : la page te dit quoi corriger.
 #
 # Une IA s'écrit « nom » ou « nom/modèle ». Noms possibles :
-#   qwen         sur ton PC, gratuit, ne consomme aucun forfait
+#   qwen         sur ton PC, gratuit, sans modèle à préciser
 #   claude       forfait Claude            (modèles : haiku, sonnet, opus)
 #   antigravity  forfait Google            (exemple : gemini-4-neon-medium)
 #   copilot      forfait GitHub Copilot
@@ -14,7 +14,7 @@
 langue = "fr"              # fichier frontend/langues/fr.json
 
 [local]
-adresse = "http://127.0.0.1:8081"   # là où Strata sert Qwen, toujours sur ce PC
+adresse = "http://127.0.0.1:8081"   # là où Strata sert Qwen, toujours sur ce PC (8080 est souvent pris)
 
 [outils]
 delai = 180                # secondes laissées aux scripts de prix et de news
@@ -23,7 +23,7 @@ delai = 180                # secondes laissées aux scripts de prix et de news
 [equipes.decideur]
 ia = "qwen"
 relais = "claude/sonnet"   # prend la suite si la première IA est éteinte ou répond mal
-delai = 180                # secondes laissées à chaque IA
+delai = 420                # secondes laissées à chaque IA
 
 # Radar : cherche les news. Claude seulement : il lit le web sans accès aux fichiers du PC.
 [equipes.veille]

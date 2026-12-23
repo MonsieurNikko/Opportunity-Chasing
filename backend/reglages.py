@@ -53,6 +53,8 @@ def _ia(v, role: str, cle: str) -> tuple[str, str]:
     m = re.fullmatch(r"([a-z]+)(?:/([A-Za-z0-9][A-Za-z0-9._-]*))?", v) if isinstance(v, str) else None
     if not m or m[1] not in PERMISES[role]:
         raise ValueError(f"reglages.toml, equipes.{role}, {cle} : « {v} » n'est pas possible ici. Choix : {', '.join(PERMISES[role])}")
+    if m[1] == "qwen" and m[2]:
+        raise ValueError(f"reglages.toml, equipes.{role}, {cle} : écris « qwen » seul, le modèle se choisit au lancement de Strata")
     return m[1], m[2] or ""
 
 
@@ -61,7 +63,9 @@ def charger(chemin: Path = REGLAGES) -> Reglages:
         d = tomllib.loads(chemin.read_text(encoding="utf-8-sig"))
     except FileNotFoundError:
         raise ValueError("Le fichier reglages.toml manque") from None
-    except tomllib.TOMLDecodeError as e:
+    except OSError as e:
+        raise ValueError(f"reglages.toml ne peut pas être lu : {e.strerror}") from None
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
         raise ValueError(f"reglages.toml est mal écrit : {e}") from None
     _table(d, "début du fichier", {"langue", "local", "outils", "equipes"})
     if not isinstance(d["langue"], str) or not re.fullmatch(r"[a-z]{2}", d["langue"]) or not (FRONTEND / "langues" / f"{d['langue']}.json").exists():

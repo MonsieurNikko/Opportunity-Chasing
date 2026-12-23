@@ -136,7 +136,7 @@ function montrerVerdict(ev, raison) {
   for (const [r, v] of Object.entries(ev.votes)) bloc(`${NOMS[r]} : ${v ? t(v.vote) : t('pas_de_vote')}`, v?.phrase || (v ? '' : t('aucun_vote')));
   bloc(t('risque'), ev.risque);
   bloc(t('evenement'), ev.evenement);
-  if (ev.stop_prix) bloc('Prix de sortie', t('stop', { prix: `${ev.stop_prix.toLocaleString(langue)} ${ev.devise ?? ''}` }));
+  if (ev.stop_prix) bloc(t('prix_sortie'), t('stop', { prix: `${ev.stop_prix.toLocaleString(langue)} ${ev.devise ?? ''}` }));
   bloc(t('annule'), ev.sortie);
   if (ev.liens?.length) {
     element('h3', t('sources'), d);

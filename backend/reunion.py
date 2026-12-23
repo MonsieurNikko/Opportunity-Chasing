@@ -40,10 +40,10 @@ FORMAT_VOTE = """Réponds par un seul objet JSON, sans texte autour :
 {"vote": "oui|non", "phrase": "la raison du vote", "defaut_grave": true|false}"""
 
 ROLES = {
-    "quant": "Tu es l'équipe Quant. Tu juges la tendance, le volume, la volatilité, la liquidité et les frais. Cite les champs du dossier.",
-    "veille": "Tu es l'équipe Recherche. Cherche sur le web le prochain événement daté (essai, FDA, résultats, contrat, géopolitique), "
+    "quant": "Tu es Alpha, l'équipe quant. Tu juges la tendance, le volume, la volatilité, la liquidité et les frais. Cite les champs du dossier.",
+    "veille": "Tu es Radar, l'équipe recherche. Cherche sur le web le prochain événement daté (essai, FDA, résultats, contrat, géopolitique), "
               "ce que le marché sait déjà, et les risques : dilution, trésorerie, dette, procès. Chaque fait a une URL et une date.",
-    "controle": "Tu es l'équipe Contrôle. Cherche la faille : chiffre sans source, news déjà dans le prix, titre gonflé puis vendu, "
+    "controle": "Tu es Veto, l'équipe contrôle. Cherche la faille : chiffre sans source, news déjà dans le prix, titre gonflé puis vendu, "
                 "faible liquidité, événement tout ou rien, frais. Donne tes objections par gravité dans « arguments ».",
 }
 
@@ -211,6 +211,8 @@ Réponds aux arguments des autres : garde ton avis s'ils ne t'ont pas convaincu.
                 pass
             elif manquants:
                 code, params = "vote_manquant", {"equipes": manquants}
+            elif verdict != "acheter":
+                code = "vote_contre"
         raison = textes.dire(code, **params) if code else raison
         achat = mise if verdict == "acheter" else None
         d = {"verdict": verdict, "nom": prix.get("nom") or ticker, "ticker": ticker, "prix": prix.get("prix"), "devise": prix.get("devise"),

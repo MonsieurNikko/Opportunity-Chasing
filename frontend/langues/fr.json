@@ -27,6 +27,7 @@
     "mise_calculee": "Mise {mise} €. Perte possible : {perte} €.",
     "prix_introuvable": "Prix introuvable : impossible de juger.",
     "prix_perime": "Prix trop ancien pour décider.",
+    "vote_contre": "Une équipe a voté non.",
     "vote_manquant": "Il manque un vote : {equipes}.",
     "carnet_en_panne": "Conseil non noté dans le carnet : {erreur}",
     "interrompue": "Réunion interrompue.",

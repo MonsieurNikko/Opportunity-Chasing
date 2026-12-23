@@ -25,9 +25,12 @@ from backend.processus import WINDOWS, tuer
 PORT = 8765
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".woff2": "font/woff2", ".json": "application/json; charset=utf-8", ".jsonl": "application/x-ndjson; charset=utf-8", ".svg": "image/svg+xml"}
-FICHIERS = {"/" + f.relative_to(FRONTEND).as_posix(): f for f in FRONTEND.rglob("*") if f.suffix in TYPES}
-FICHIERS["/"] = FRONTEND / "index.html"
 ID = re.compile(r"\d{8}-\d{6}")
+
+
+def fichiers() -> dict:
+    """Seuls fichiers servis. Relu à chaque demande : une langue ajoutée marche sans redémarrer."""
+    return {"/" + f.relative_to(FRONTEND).as_posix(): f for f in FRONTEND.rglob("*") if f.suffix in TYPES} | {"/": FRONTEND / "index.html"}
 
 
 class Salle:
@@ -96,7 +99,7 @@ class Page(BaseHTTPRequestHandler):
             return self.repondre(200, {"en_cours": en_cours, "evenements": evenements(id_, int(depuis)) if id_ else []})
         if url.path == "/passees":
             return self.repondre(200, passees())
-        if not (f := FICHIERS.get(url.path)):
+        if not (f := fichiers().get(url.path)):
             return self.repondre(404, {"erreur": "introuvable"})
         corps = f.read_bytes()
         if f.name == "index.html":

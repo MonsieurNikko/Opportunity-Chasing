@@ -24,15 +24,15 @@ La réponse donne la mise, la perte possible, l'événement attendu, la meilleur
 ```mermaid
 flowchart TD
     Q["Vous : « J'ai 150 €, j'achète quoi ? »"] --> S[Scripts : prix, news, santé, mise, prévision]
-    S --> A[Quant<br/>prix, volume, risque]
-    S --> B[Recherche<br/>web, événements, risques]
-    S --> T[Trading<br/>mise et stop, sans vote]
-    S --> P[Prévision<br/>vote seulement si validée]
-    A --> C[Contrôle<br/>cherche les failles]
+    S --> A[Alpha<br/>prix, volume, risque]
+    S --> B[Radar<br/>web, événements, risques]
+    S --> T[Vault<br/>mise et stop, sans vote]
+    S --> P[Oracle<br/>vote seulement si validée]
+    A --> C[Veto<br/>cherche les failles]
     B --> C
     C --> D((Un tour de débat, puis vote))
     P --> D
-    D --> V{Décideur : règles Python}
+    D --> V{Boss : règles Python}
     V --> X[Acheter]
     V --> Y[Attendre]
     V --> Z[Éviter]
@@ -41,7 +41,7 @@ flowchart TD
     Z --> J
 ```
 
-Une réunion ne traite qu'un seul candidat, avec un seul tour de débat. Quant et Recherche donnent leur avis sans voir celui de l'autre. Contrôle lit ensuite leurs avis et cherche les failles.
+Une réunion ne traite qu'un seul candidat, avec un seul tour de débat. Alpha et Radar donnent leur avis sans voir celui de l'autre. Veto lit ensuite leurs avis et cherche les failles.
 
 ### Les équipes
 
@@ -50,19 +50,19 @@ Une réunion ne traite qu'un seul candidat, avec un seul tour de débat. Quant e
 | Radar (recherche) | Claude avec recherche web | Cherche les événements datés, les sources et les risques |
 | Alpha (quant) | Qwen 4 local via Strata, relais Antigravity sur un modèle Gemini | Étudie la tendance, le volume, la volatilité, la liquidité et les frais |
 | Veto (contrôle) | Copilot | Cherche les failles et les chiffres sans source |
-| Trading | Script de mise (`backend.outils.marche mise`) | Calcule la mise et le stop, sans voter |
-| Prévision | Modèles (`backend/outils/prevision.py`) | Calcule une probabilité de hausse, vote seulement s'ils sont validés |
+| Vault (mise) | Script de mise (`backend.outils.marche mise`) | Calcule la mise et le stop, sans voter |
+| Oracle (prévision) | Modèles (`backend/outils/prevision.py`) | Calcule une probabilité de hausse, vote seulement s'ils sont validés |
 | Boss (décideur) | Règles Python (`backend/regles.py`) | Applique la règle du verdict et écrit le carnet |
 
 ### Règle du verdict
 
 | Verdict | Condition |
 |---|---|
-| Acheter | Quant, Recherche et Contrôle votent oui, Prévision ne vote pas non, et le prix n'est pas périmé |
-| Éviter | Contrôle et au moins un autre votent non à cause d'un défaut grave |
+| Acheter | Alpha, Radar et Veto votent oui, Oracle ne vote pas non, et le prix n'est pas périmé |
+| Éviter | Veto et au moins un autre votent non à cause d'un défaut grave |
 | Attendre | Tous les autres cas, y compris si un vote manque |
 
-Prévision ne vote que si ses modèles ont fait mieux que des repères simples sur des données passées.
+Oracle ne vote que si ses modèles ont fait mieux que des repères simples sur des données passées.
 
 ## Où en est le projet
 
@@ -74,7 +74,7 @@ Prévision ne vote que si ses modèles ont fait mieux que des repères simples s
 | News, essais cliniques, contrats publics, recherche, santé des entreprises | Fonctionne, certaines sources refusent parfois de répondre |
 | Carnet des conseils | Testé, encore vide |
 | Moniteur (page de suivi) | Fonctionne |
-| Prévision des prix | Évaluation en cours, sans résultat |
+| Prévision des prix | Testée le 23 décembre 2026 : pas mieux que des repères simples, donc Oracle ne vote pas |
 
 ## Ce que dit le test sur le passé
 
@@ -105,11 +105,11 @@ World Monitor fournit la liste des flux de news. Son code n'est ni copié ni ex�
 
 ## Réglages
 
-`reglages.toml` choisit l'IA de chaque équipe, son relais, son délai, l'adresse du modèle local et la langue. Le fichier est relu à chaque nouvelle réunion. Une valeur invalide bloque le lancement, et la page affiche la ligne à corriger. Les règles du vote n'y sont pas : elles restent dans `backend/regles.py`.
+`reglages.toml` choisit l'IA de chaque équipe, son relais, son délai, l'adresse du modèle local et la langue. Le fichier est relu à chaque nouvelle réunion. Une valeur invalide bloque le lancement, et la page dit quoi corriger. Les règles du vote n'y sont pas : elles restent dans `backend/regles.py`.
 
 ## Qwen 4 local avec Strata (facultatif)
 
-[Strata](https://github.com/Niko1221/Strata) (licence MIT) permet de faire tourner Qwen 4 sur votre PC pour l'équipe Quant et la lecture de la question. Cette étape est facultative. Si Strata est éteint, Antigravity prend le relais pour Quant et Claude pour la lecture de la question. Le premier lancement télécharge environ 27 Go.
+[Strata](https://github.com/Niko1221/Strata) (licence MIT) permet de faire tourner Qwen 4 sur votre PC pour l'équipe Alpha et la lecture de la question. Cette étape est facultative. Si Strata est éteint, Antigravity prend le relais pour Alpha et Claude pour la lecture de la question. Le premier lancement télécharge environ 27 Go.
 
 ```
 strata launch --model compact --family qwen4-35b-a3b --context 32k --vision off --ple q4 --access local --port 8081
