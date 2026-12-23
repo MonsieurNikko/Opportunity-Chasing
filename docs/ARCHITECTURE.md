@@ -46,6 +46,10 @@ flowchart LR
 
 Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acteur` (identifiant d'équipe ou `null`) et `texte`, complétés selon le type. Une phrase fixe porte aussi `code` et `params` : la page affiche alors la phrase de ce code dans sa langue. Les phrases écrites par les IA n'ont que `texte`.
 
+`frontend/lecture.js` vérifie, ordonne et déduplique les événements. La page avance dans le fichier d’après le nombre de lignes reçues, y compris les lignes écartées. Au rechargement, elle reprend la réunion active ou celle suivie dans l’onglet et applique le premier lot sans animation.
+
+`node --test tests/lecture.test.mjs tests/page.test.mjs` teste le tri, les montants et la page avec des réponses simulées. Utilise Node.js 22 ou plus récent.
+
 | Type | Émetteur | Champs supplémentaires | Effet dans `frontend/app.js` |
 |---|---|---|---|
 | `debut` | `null` | `montant`, `demo` (optionnel) | Affiche la question au mur et fait entrer les équipes |

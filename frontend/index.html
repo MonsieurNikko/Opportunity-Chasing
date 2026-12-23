@@ -14,25 +14,29 @@
 <main>
   <section class="panneau" data-t-aria-label="reunion">
     <form id="demande">
-      <h1 data-t="titre"></h1>
+      <h1 id="titre" tabindex="-1" data-t="titre"></h1>
       <label for="question" data-t="ta_question"></label>
       <textarea id="question" rows="3" maxlength="500" required data-t-placeholder="exemple"></textarea>
       <label for="montant" data-t="montant"></label>
       <div class="montant"><input id="montant" type="number" inputmode="decimal" min="1" max="1000000" step="any" placeholder="150"><span>€</span></div>
-      <button class="principal" type="submit" data-t="reunir"></button>
+      <button id="lancer" class="principal" type="submit" data-t="reunir"></button>
       <p class="erreur" id="erreur" role="alert" hidden></p>
       <div class="autres">
         <button type="button" class="lien" id="demo" data-t="voir_demo"></button>
-        <label class="passees" id="bloc-passees" hidden><span data-t="revoir"></span><select id="passees"></select></label>
+        <div class="passees" id="bloc-passees" hidden>
+          <label for="passees" class="lecteur" data-t="revoir"></label>
+          <select id="passees"></select>
+          <button type="button" class="second" id="ouvrir" disabled data-t="ouvrir_replay"></button>
+        </div>
       </div>
     </form>
 
     <div id="suivi" hidden>
       <p class="drapeau" id="drapeau" hidden data-t="drapeau"></p>
-      <h2 id="sujet"></h2>
+      <h2 id="sujet" tabindex="-1"></h2>
       <p id="phase" aria-live="polite"></p>
       <div id="resultat" hidden>
-        <p id="verdict"></p>
+        <p id="verdict" tabindex="-1"></p>
         <dl id="chiffres"></dl>
         <p id="raison"></p>
         <details><summary data-t="voir_detail"></summary><div id="detail"></div></details>
@@ -41,16 +45,18 @@
       <div class="actions">
         <button type="button" class="second" id="arreter" data-t="arreter"></button>
         <button type="button" class="second" id="passer" hidden data-t="aller_verdict"></button>
+        <button type="button" class="second" id="quitter" hidden data-t="quitter_replay"></button>
         <button type="button" class="principal" id="nouvelle" hidden data-t="nouvelle"></button>
         <button type="button" class="lien" id="revoir" hidden data-t="revoir_reunion"></button>
       </div>
     </div>
+    <p id="annonce" class="lecteur" aria-live="polite" aria-atomic="true"></p>
   </section>
 
   <section class="scene" data-t-aria-label="salle">
     <canvas id="toile" aria-hidden="true"></canvas>
-    <div id="etiquettes"></div>
-    <p id="bulle" hidden><b></b><span></span></p>
+    <div id="etiquettes" aria-hidden="true"></div>
+    <p id="bulle" hidden aria-hidden="true"><b></b><span></span></p>
     <p id="sans3d" hidden data-t="sans3d"></p>
   </section>
 </main>

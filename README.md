@@ -134,6 +134,7 @@ strata launch --model compact --family qwen4-35b-a3b --context 32k --vision off 
 | `uv run -m backend.outils.moniteur --boucle 30` | Page de suivi refaite toutes les 30 minutes |
 | `uv run --script backend/outils/prevision.py prevoir NVDA --horizon 21` | Prévision de hausse d'un titre |
 | `uv run pytest -q` | Tests hors ligne |
+| `node --test tests/lecture.test.mjs tests/page.test.mjs` | Tests du lecteur de réunion (Node.js 22 ou plus récent) |
 
 Le moniteur écrit sa page dans `data/moniteur.html`.
 

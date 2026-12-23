@@ -8,7 +8,7 @@ body { margin: 0; color: var(--clair); background: var(--fond); font: 500 1.0625
 h1, h2, p, dl, dd, ol { margin: 0; }
 main { display: grid; grid-template-columns: minmax(330px, 25vw) minmax(0, 1fr); height: 100dvh; min-height: 560px; }
 
-.panneau { grid-area: 1 / 1; padding: clamp(1.75rem, 3.2vw, 3.25rem) 0 1.75rem clamp(1.5rem, 2.6vw, 2.75rem); overflow-y: auto; scrollbar-color: #6f8bf0 transparent; scrollbar-width: thin; z-index: 2; }
+.panneau { grid-area: 1 / 1; padding: clamp(1.75rem, 3.2vw, 3.25rem) .5rem 1.75rem clamp(1.5rem, 2.6vw, 2.75rem); overflow-y: auto; scroll-padding: .5rem; scrollbar-color: #6f8bf0 transparent; scrollbar-width: thin; z-index: 2; }
 form { display: grid; }
 h1 { font-size: clamp(2.6rem, 3.9vw, 4rem); line-height: .98; font-weight: 800; letter-spacing: -.03em; text-wrap: balance; margin-bottom: 2.25rem; }
 label { color: var(--doux); }
@@ -29,17 +29,19 @@ button { font: inherit; cursor: pointer; border: 0; }
 .lien { background: none; color: var(--clair); padding: .7rem 0; text-decoration: underline; text-decoration-color: var(--soleil); text-decoration-thickness: 2px; text-underline-offset: .28em; }
 .lien:hover { text-decoration-thickness: 4px; }
 :focus-visible { outline: 3px solid var(--soleil); outline-offset: 3px; border-radius: 12px; }
+.lecteur { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .autres { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; margin-top: 1rem; }
-.passees { display: flex; align-items: center; gap: .6rem; }
-.passees select { padding: .5rem .7rem; max-width: 12rem; }
+.passees { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.passees select { padding: .5rem .7rem; min-width: 0; max-width: 12rem; }
+.passees button:disabled { opacity: .6; cursor: default; }
 .erreur { margin-top: 1rem; background: #ffe0dc; color: #8a1a0f; padding: .75rem 1rem; border-radius: 12px; }
 
-#suivi { display: flex; flex-direction: column; min-height: 100%; }
+#suivi { display: flex; flex-direction: column; min-height: 100%; container-type: inline-size; }
 .drapeau { align-self: flex-start; background: var(--clair); color: var(--encre); font-weight: 700; padding: .35rem .8rem; border-radius: 8px; margin-bottom: 1.25rem; }
 h2 { font-size: clamp(1.9rem, 2.7vw, 2.75rem); line-height: 1.04; letter-spacing: -.025em; font-weight: 800; text-wrap: balance; overflow-wrap: anywhere; }
 #phase { color: var(--doux); font-size: 1.2rem; margin-top: .6rem; }
-#verdict { font-size: clamp(3.6rem, 5.6vw, 5.75rem); line-height: .95; font-weight: 800; letter-spacing: -.035em; color: var(--soleil); margin-top: 1.75rem; transform-origin: 0 100%; animation: arrive .7s var(--doux-sortie) both; }
-@keyframes arrive { from { transform: scale(.72); opacity: 0; clip-path: inset(100% 0 0 0); } to { clip-path: inset(-20% -20% -20% 0); } }
+#verdict { font-size: clamp(2rem, 18cqi, 4.5rem); line-height: 1.05; font-weight: 800; letter-spacing: -.035em; color: var(--soleil); margin-top: 1.75rem; overflow-wrap: anywhere; transform-origin: 0 100%; animation: arrive .7s var(--doux-sortie) both; }
+@keyframes arrive { from { transform: scale(.72); opacity: 0; } }
 #chiffres { display: grid; grid-template-columns: auto 1fr; gap: .15rem 1rem; align-items: baseline; margin-top: 1.25rem; font-size: 1.15rem; }
 #chiffres dd { font-size: 1.9rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 #raison { margin-top: 1.1rem; max-width: 26ch; }
@@ -58,7 +60,7 @@ summary::marker { color: var(--soleil); }
 #journal b { font-weight: 700; }
 #journal span { grid-column: 2; color: var(--doux); line-height: 1.35; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; margin-top: auto; padding-top: .5rem; }
-body[data-etat="verdict"] #journal, body[data-etat="verdict"] .etiquette:last-child, body[data-etat="verdict"] .etiquette small { display: none; }
+body[data-etat="verdict"]:has(#sans3d[hidden]) #journal, body[data-etat="verdict"] .etiquette:last-child, body[data-etat="verdict"] .etiquette small { display: none; }
 
 .scene { position: relative; grid-area: 1 / 1 / 2 / -1; min-width: 0; overflow: hidden; }
 canvas { width: 100%; height: 100%; display: block; }
@@ -78,7 +80,7 @@ canvas { width: 100%; height: 100%; display: block; }
   .scene { grid-area: 1 / 1; position: sticky; top: 0; z-index: 1; background: var(--fond); }
   .panneau { grid-area: 2 / 1; padding: 1.25rem 1.25rem 2rem; overflow: visible; background: var(--fond); }
   h1 { font-size: 2.5rem; margin-bottom: 1.25rem; }
-  #verdict { font-size: 3.9rem; margin-top: 1rem; }
+  #verdict { margin-top: 1rem; }
   .etiquette { font-size: .8125rem; padding: .22rem .5rem; border-radius: 8px; }
   .etiquette small, .etiquette:last-child { display: none; }
   .etiquette i { width: .65rem; height: .65rem; }
@@ -89,3 +91,5 @@ canvas { width: 100%; height: 100%; display: block; }
   #verdict, #journal li { animation: apparait .3s both; }
   @keyframes apparait { from { opacity: 0; } }
 }
+#verdict.sans-animation, .instantane #journal li { animation: none; }
+body:has(.instantane) #etiquettes { transition: none; }

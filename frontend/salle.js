@@ -303,19 +303,23 @@ export function creerSalle(toile, { calme = false, image, marge = () => 0 } = {}
 
   const api = {
     /** Les équipes entrent et s'assoient. La promesse est tenue quand tout le monde est assis. */
-    entrer() {
+    entrer(instantane = false) {
+      if (instantane) {
+        presents = true; gens.forEach(asseoir); finirEntree(); relancer();
+        return Promise.resolve();
+      }
       if (presents) return finEntree ?? Promise.resolve();
       presents = true;
       if (calme) { gens.forEach(asseoir); relancer(); return Promise.resolve(); }
       const ordre = [chef, ...['prevision', 'quant', 'controle', 'veille', 'trading'].flatMap(c => parEquipe[c])];
       ordre.forEach((p, i) => { p.chemin = chemin(p); p.g.position.copy(p.chemin.shift()); p.attente = .25 + i * .42; p.assis = 0; p.cap = PI / 2; p.g.visible = true; });
-      finEntree = new Promise(r => { api._assis = r; }).then(() => { finEntree = null; });
+      finEntree = new Promise(r => { api._assis = r; });
       relancer();
       return finEntree;
     },
     vider() {
       gens.forEach(p => { p.g.visible = false; p.assis = 0; });
-      presents = false; finEntree = null; api.nettoyer();
+      presents = false; finirEntree(); api.nettoyer();
     },
     nettoyer() {
       for (const cle of Object.keys(EQUIPES)) { etats[cle] = 'eteint'; dessiner(cle, 'eteint'); }
@@ -325,15 +329,19 @@ export function creerSalle(toile, { calme = false, image, marge = () => 0 } = {}
     },
     etat(cle, e) { etats[cle] = e; if (EQUIPES[cle]) dessiner(cle, e === 'absent' ? 'eteint' : e); relancer(); },
     parler(cle) { orateur = cle; relancer(); },
-    voter(cle, vote) {
+    voter(cle, vote, instantane = false) {
       const p = parEquipe[cle]?.[0];
       if (!p) return;
       if (pancartes[cle]) scene.remove(pancartes[cle]);
       const s = new T.Sprite(new T.SpriteMaterial({ map: textures[vote].t, depthTest: false, toneMapped: false }));
-      s.position.copy(p.place).setY(2.5); s.renderOrder = 5; s.scale.setScalar(.01);
+      s.position.copy(p.place).setY(2.5); s.renderOrder = 5; s.scale.setScalar(instantane ? .92 : .01);
       pancartes[cle] = s; p.vote = true; scene.add(s); relancer();
     },
-    verdict() { verdictVu = true; orateur = 'decideur'; camCible.d = marge() ? .97 : .9; camCible.y = 1.2; relancer(); },
+    verdict(instantane = false) {
+      verdictVu = true; orateur = 'decideur'; camCible.d = marge() ? .97 : .9; camCible.y = 1.2;
+      if (instantane) { chef.assis = 0; Object.assign(cam, camCible); }
+      relancer();
+    },
     mur: ecrireMur,
     /** Position à l'écran d'une équipe, au-dessus des têtes. */
     point(cle, hauteur = 2.2) {
@@ -345,6 +353,11 @@ export function creerSalle(toile, { calme = false, image, marge = () => 0 } = {}
     mesurer: () => ({ appels: rendu.info.render.calls, triangles: rendu.info.render.triangles, msParImage: +moyenne.toFixed(2), densite }),
     renduUnique: () => { besoin = true; relancer(); },
   };
+  function finirEntree() {
+    api._assis?.();
+    api._assis = null;
+    finEntree = null;
+  }
 
   // ---------- Animation ----------
   const V = new T.Vector3();
@@ -417,7 +430,7 @@ export function creerSalle(toile, { calme = false, image, marge = () => 0 } = {}
       let dehors = false;
       for (const p of gens) { bouger(p, dt, t); if (p.chemin.length > 1 && p.g.position.x < -5.4) dehors = true; }
       porte.rotation.y = vers(porte.rotation.y, dehors ? 1.75 : 0, dt, 5);
-      if (api._assis && gens.every(p => !p.chemin.length && p.assis > .92)) { api._assis(); api._assis = null; }
+      if (api._assis && gens.every(p => !p.chemin.length && p.assis > .92)) finirEntree();
       if ((horlogeEcran += dt) > .11) {
         for (const cle of Object.keys(EQUIPES)) if (etats[cle] === 'travaille') dessiner(cle, calme ? 'repos' : 'travaille', horlogeEcran);
         horlogeEcran = 0;

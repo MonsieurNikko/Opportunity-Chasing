@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const page = readFileSync(new URL('../frontend/index.html', import.meta.url), 'utf8');
+const langue = JSON.parse(readFileSync(new URL('../frontend/langues/fr.json', import.meta.url), 'utf8'));
+const id = '20260101-000001';
+const debut = { n: 1, t: 0, type: 'debut', acteur: null, texte: 'Question test' };
+const verdict = { n: 4, t: 200, type: 'verdict', acteur: 'decideur', texte: 'Raison test',
+  nom: 'Société test', verdict: 'acheter', montant_donne: true, mise_eur: .3, votes: {} };
+const fin = { n: 5, t: 201, type: 'fin', acteur: null, texte: 'Fin test' };
+const lot = (evenements, en_cours = null) => ({ evenements, en_cours });
+const etat = (depuis = 0) => `/etat?id=${id}&depuis=${depuis}`;
+const laisserRepondre = () => new Promise(setImmediate);
+let chargements = 0;
+
+async function ouvrir(contexte, reponses = {}, memoire = null) {
+  const ids = {}, appels = [], minuteries = new Map(), alertes = [];
+  let prochain = 0;
+  const classe = () => ({ add() {}, remove() {}, toggle() {} });
+  class Element {
+    children = [];
+    dataset = {};
+    style = { setProperty() {} };
+    classList = classe();
+    ecouteurs = {};
+    hidden = false;
+    value = '';
+    textContent = '';
+    get lastChild() { return this.children.at(-1); }
+    append(e) { this.children.push(e); e.parent = this; }
+    prepend(e) { this.children.unshift(e); e.parent = this; }
+    replaceChildren(...e) { this.children = []; e.forEach(x => this.append(x)); }
+    remove() { this.parent.children.splice(this.parent.children.indexOf(this), 1); }
+    add(e) { this.append(e); }
+    setAttribute() {}
+    focus() { document.activeElement = this; }
+    addEventListener(type, fn) { this.ecouteurs[type] = fn; }
+    cliquer(type = 'click') { if (!this.disabled) return this.ecouteurs[type]?.({ target: this, preventDefault() {} }); }
+  }
+  for (const [, id, attributs] of page.matchAll(/\bid="([^"]+)"([^>]*?)>/g)) {
+    ids[id] = new Element();
+    ids[id].hidden = /\bhidden\b/.test(attributs);
+  }
+  ids.bulle.replaceChildren(new Element(), new Element());
+  const fonts = Promise.withResolvers();
+  const globals = {
+    document: {
+      getElementById: id => ids[id], documentElement: { lang: 'fr' }, body: new Element(),
+      createElement: () => new Element(), querySelectorAll: () => [],
+      querySelector: () => ({ content: 'jeton' }),
+      fonts: { ready: fonts.promise }
+    },
+    Option: class extends Element { constructor(texte, valeur) { super(); this.textContent = texte; this.value = valeur; } },
+    window: {}, matchMedia: () => ({ matches: false }), scrollTo() {},
+    sessionStorage: { getItem: () => memoire, setItem: (_, valeur) => { memoire = valeur; }, removeItem: () => { memoire = null; } },
+    setTimeout: fn => { minuteries.set(++prochain, fn); return prochain; },
+    clearTimeout: id => minuteries.delete(id),
+    fetch: async url => {
+      appels.push(url);
+      const defaut = { 'langues/fr.json': langue, '/passees': [], '/etat': lot([]) };
+      const reponse = await (reponses[url] ?? defaut[url] ?? lot([]));
+      return reponse instanceof Response ? reponse : Response.json(reponse);
+    }
+  };
+  for (const [cle, valeur] of Object.entries(globals)) {
+    const avant = Object.getOwnPropertyDescriptor(globalThis, cle);
+    Object.defineProperty(globalThis, cle, { value: valeur, configurable: true, writable: true });
+    contexte.after(() => avant ? Object.defineProperty(globalThis, cle, avant) : delete globalThis[cle]);
+  }
+  contexte.mock.method(console, 'warn', (...args) => alertes.push(args));
+  await import(`../frontend/app.js?test=${++chargements}`);
+  await laisserRepondre();
+  return { ids, appels, alertes, fonts, horloge: async () => {
+    const taches = [...minuteries.values()];
+    minuteries.clear();
+    taches.forEach(fn => fn());
+    await laisserRepondre();
+  } };
+}
+
+test('reprend le résultat déjà fini dès le premier lot', async contexte => {
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, verdict, fin]) }, id);
+  assert.equal(ids.resultat.hidden, false);
+  assert.equal(ids.verdict.textContent, 'Acheter');
+  assert.equal(document.activeElement, ids.verdict);
+  assert.match(ids.chiffres.children[1].textContent, /0,30\s€/);
+  assert.equal(ids.chiffres.children[3].textContent, 'toute ta mise');
+});
+
+test('reprend le direct après une ligne ignorée et garde le prix sans 3D', async contexte => {
+  const invalide = { n: 2, t: 1, type: 'parole', acteur: 'inconnu', texte: 'À ignorer' };
+  const entreprise = { n: 3, t: 2, type: 'entreprise', acteur: 'quant', texte: 'Société test', ticker: 'TEST', prix: 2.45, devise: 'EUR' };
+  const { ids, alertes, horloge } = await ouvrir(contexte, {
+    '/etat': lot([debut, invalide, entreprise, verdict], id), [etat(4)]: lot([entreprise, fin])
+  });
+  assert.equal(ids.resultat.hidden, false);
+  assert.equal(ids.etiquettes.hidden, true);
+  assert.equal(ids.bulle.hidden, true);
+  assert.ok(ids.journal.children.some(li => li.children[2].textContent.includes('2,45 EUR')));
+  assert.ok(alertes.some(args => args.some(ev => ev?.acteur === 'inconnu')));
+  await horloge();
+  assert.equal(ids.phase.textContent, 'Fin test');
+  assert.equal(ids.journal.children.filter(li => li.children[2].textContent.includes('2,45 EUR')).length, 1);
+});
+
+test('un replay quitté ne remplace jamais le direct lancé ensuite', async contexte => {
+  const passe = '20260101-000002', enAttente = Promise.withResolvers();
+  const { ids, appels } = await ouvrir(contexte, {
+    '/passees': [{ id: passe, nom: 'Ancienne réunion', verdict: 'acheter' }],
+    [`/etat?id=${passe}&depuis=0`]: enAttente.promise, '/lancer': { id },
+    [etat()]: lot([{ ...debut, texte: 'Nouveau sujet' }], id)
+  });
+  ids.passees.value = passe;
+  ids.passees.cliquer('change');
+  assert.ok(!appels.some(url => url.includes(passe)));
+  ids.ouvrir.cliquer();
+  ids.ouvrir.cliquer();
+  assert.equal(appels.filter(url => url.includes(passe)).length, 1);
+  assert.equal(ids.quitter.hidden, false);
+  ids.quitter.cliquer();
+  ids.question.value = 'Question';
+  await ids.demande.cliquer('submit');
+  enAttente.resolve(lot([debut, verdict, fin]));
+  await laisserRepondre();
+  assert.equal(ids.sujet.textContent, 'Nouveau sujet');
+});
+
+test('un replay inaccessible affiche une erreur et peut être quitté', async contexte => {
+  const { ids } = await ouvrir(contexte, { 'demo.jsonl': new Response('', { status: 503 }) });
+  await ids.demo.cliquer();
+  assert.equal(ids.phase.textContent, 'Impossible de charger la réunion. Réessaie.');
+  assert.equal(ids.quitter.hidden, false);
+  ids.quitter.cliquer();
+  assert.equal(ids.demande.hidden, false);
+  assert.equal(document.activeElement, ids.titre);
+});
+
+test('arrêter écarte les réponses du direct dès le clic', async contexte => {
+  const prochain = Promise.withResolvers(), arret = Promise.withResolvers();
+  const { ids, horloge } = await ouvrir(contexte, {
+    '/etat': lot([debut], id), [etat(1)]: prochain.promise, '/arreter': arret.promise
+  });
+  await horloge();
+  const clic = ids.arreter.cliquer();
+  assert.equal(ids.phase.textContent, 'Réunion arrêtée.');
+  prochain.resolve(lot([verdict, fin]));
+  arret.resolve({ ok: true });
+  await clic;
+  await laisserRepondre();
+  assert.equal(ids.resultat.hidden, true);
+  assert.equal(ids.phase.textContent, 'Réunion arrêtée.');
+});

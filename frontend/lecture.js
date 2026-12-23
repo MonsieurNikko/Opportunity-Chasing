@@ -1,0 +1,63 @@
+const DECISIONS = ['acheter', 'attendre', 'eviter'];
+const VOTES = ['oui', 'non'];
+const objet = valeur => valeur && typeof valeur === 'object' && !Array.isArray(valeur);
+const texte = valeur => typeof valeur === 'string';
+const montant = valeur => Number.isFinite(valeur) && valeur >= 0;
+const numero = ev => Number.isSafeInteger(ev?.n) && ev.n > 0;
+
+function complet(ev, acteurs) {
+  if (!numero(ev) || !Number.isFinite(ev.t) || !texte(ev.texte)) return false;
+  if (ev.type === 'debut' || ev.type === 'fin') return ev.acteur === null;
+  if (!acteurs.includes(ev.acteur)) return false;
+  switch (ev.type) {
+    case 'travaille': case 'repos': case 'panne': case 'absent': case 'parole':
+      return true;
+    case 'sujet':
+      return texte(ev.ticker) && Boolean(ev.ticker);
+    case 'entreprise':
+      return texte(ev.ticker) && Boolean(ev.ticker)
+        && (ev.prix == null || montant(ev.prix))
+        && (ev.courbe == null || (Array.isArray(ev.courbe) && ev.courbe.every(Number.isFinite)));
+    case 'avis':
+      return DECISIONS.includes(ev.position);
+    case 'vote':
+      return VOTES.includes(ev.vote);
+    case 'verdict':
+      return DECISIONS.includes(ev.verdict) && texte(ev.nom) && Boolean(ev.nom) && objet(ev.votes)
+        && Object.entries(ev.votes).every(([acteur, vote]) =>
+          acteurs.includes(acteur) && (vote === null || (objet(vote) && VOTES.includes(vote.vote))));
+    default:
+      return false;
+  }
+}
+
+export function lireLot(evenements, dernier, acteurs) {
+  const valides = [], ignores = [], numeros = new Set();
+  for (const ev of evenements) {
+    if (numero(ev) && (ev.n <= dernier || numeros.has(ev.n))) continue;
+    if (!complet(ev, acteurs)) { ignores.push(ev); continue; }
+    numeros.add(ev.n);
+    valides.push(ev);
+  }
+  for (const ev of evenements) if (numero(ev)) dernier = Math.max(dernier, ev.n);
+  valides.sort((a, b) => a.n - b.n);
+  return { valides, ignores, dernier };
+}
+
+export function euros(valeur, langue) {
+  const sousCentime = valeur > 0 && valeur < .01;
+  const decimales = valeur > 0 && valeur < 10 ? 2 : 0;
+  const format = new Intl.NumberFormat(langue, {
+    style: 'currency', currency: 'EUR', minimumFractionDigits: decimales, maximumFractionDigits: decimales
+  });
+  return (sousCentime ? '< ' : '') + format.format(sousCentime ? .01 : valeur);
+}
+
+export function montantsVerdict(ev) {
+  if (ev.verdict !== 'acheter') return { mise: 0, perte: null };
+  if (ev.montant_donne !== true) return { mise: null, perte: null };
+  return {
+    mise: montant(ev.mise_eur) ? ev.mise_eur : null,
+    perte: montant(ev.perte_max_eur) ? ev.perte_max_eur : null
+  };
+}
