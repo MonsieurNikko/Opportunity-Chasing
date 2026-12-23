@@ -198,3 +198,12 @@ def test_une_reponse_se_revoit_dans_la_liste(tmp_path, monkeypatch):
         (tmp_path / id_ / f"{nom}.json").write_text(json.dumps(d), encoding="utf-8")
     assert journal.passees() == [{"id": "20260101-000002", "nom": "B", "genre": "marche"},
                                  {"id": "20260101-000001", "nom": "A", "verdict": "attendre"}]
+
+
+@pytest.mark.parametrize("question, genre, attendu", [
+    ("Je mets 150 € sur Nvidia", "montant", "achat"), ("Je prends du Bitcoin ?", "marche", "achat"), ("je peux placer 200 € sur Airbus ?", "montant", "achat"),
+    ("Combien je mets sur Nvidia avec 150 € ?", "montant", "montant"), ("g 100 euro je mise combien", "montant", "montant"),
+    ("C'est quoi un investissement ?", "definition", "definition"), ("Nvidia est un bon investissement ?", "marche", "achat"),
+])
+def test_engagement_ou_calcul(question, genre, attendu):
+    assert regles.type_question(question, {"type": genre, "ticker": None}) == attendu

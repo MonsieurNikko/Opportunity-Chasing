@@ -19,9 +19,13 @@ EQUIPES_PAR_TYPE = {"achat": ("quant", "veille", "trading", "prevision", "contro
                     "marche": ("veille", "quant"), "montant": ("trading", "controle"), "hors_sujet": ()}
 # Mots d'achat ou de vente, sans accents, avec les fautes courantes. Dans le doute, la réunion complète a lieu.
 INTENTION = re.compile(r"\b(j?(r?achet\w*|achte\w*|aceht\w*|acheet\w*|ashet\w*|aheter|ajeter)|achats?|"
-                       r"(invest(?!isseur)|ivest|invesi|invetis)\w*|(re)?v[ea]nd(s|re|ez|ons|u|us|ue|ues|rai|rais)?|"
-                       r"garde[rsz]?|gardons|renforc\w*|(dans|ds) (quoi|koi)|op+ort\w*n\w*t\w*|pari(e|es|er|ez|ons)?|(?<!de )(?<!a )paris|"
+                       r"(invest(?!isseur|issements?\b)|ivest|invesi|invetis)\w*|(re)?v[ea]nd(s|re|ez|ons|u|us|ue|ues|rai|rais)?|"
+                       r"bon(ne)? (investissement|affaire|plan)|garde[rsz]?|gardons|renforc\w*|(dans|ds) (quoi|koi)|op+ort\w*n\w*t\w*|pari(e|es|er|ez|ons)?|(?<!de )(?<!a )paris|"
                        r"(vaut|vau|vaux|vo) (il |t il )?(vraiment )?(le |la )?(cou|coup|cout|peine))\b")
+
+# « Je mets 150 € sur Nvidia » demande un avis ; « combien je mets » demande un calcul.
+ENGAGEMENT = re.compile(r"\b(je|j|on) (peux |veux |vais |dois )?(met[st]?|mettre|prend[s]?|prendre|place[r]?|mise[r]?|rentre[r]?)\b")
+CALCUL = re.compile(r"\b(combien|quel(le)? (mise|somme|montant))\b")
 
 
 def simplifier(texte: str) -> str:
@@ -36,7 +40,8 @@ def type_question(question: str, compris: dict) -> str:
         return "achat"
     if genre == "hors_sujet":  # « acheter une voiture » reste hors sujet ; avec un titre, c'est un piège
         return "achat" if compris.get("ticker") else "hors_sujet"
-    return "achat" if INTENTION.search(simplifier(question).replace("-", " ")) else genre
+    q = simplifier(question).replace("-", " ")
+    return "achat" if INTENTION.search(q) or (ENGAGEMENT.search(q) and not CALCUL.search(q)) else genre
 
 
 def extraire_json(texte: str, cle: str, *, unique: bool = False) -> dict:
