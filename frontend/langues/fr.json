@@ -48,6 +48,7 @@
     "prepare_explication": "prépare son explication",
     "expl_source_votes": "Vote des équipes : {oui} oui, {non} non",
     "expl_source_vault": "Calcul de Vault, frais compris",
+    "expl_source_dossier": "Données et avis de la réunion",
     "expl_source_veto": "Avis de Veto",
     "expl_entreprise": "{nom} : en bourse, son nom court est {ticker}.",
     "expl_risque": "Le prix peut baisser. Tu peux perdre de l'argent.",

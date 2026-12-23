@@ -79,7 +79,7 @@ def test_ia_en_panne_phrases_fixes(tmp_path, reponse):
     "", "a" * 241, "Le titre a gagné 37 % en un an.", "N'attends pas, achète vite.", "Il faut vendre.",
     "Gain garanti.", "Voir https://exemple.test/b",
     "Le titre a perdu la moitié de sa valeur.", "Il a gagné dix pour cent.", "Le chiffre d'affaires a doublé.", "La dette est de 999,0 millions.",
-    "Tu gagneras vite.", "Le prix montera.", "Le cours va grimper.", "Gain assuré.", "Prends ta part.",
+    "Tu gagneras vite.", "Le prix montera.", "Le cours va grimper.", "Gain assuré.", "Prends ta part.", "Il reste 3 mois de trésorerie.",
 ])
 def test_phrase_refusee_les_autres_restent(tmp_path, phrase):
     _, e, _ = jouer(tmp_path, {**BONNE, "risque": {"texte": phrase, "sources": [1]}})
@@ -89,7 +89,7 @@ def test_phrase_refusee_les_autres_restent(tmp_path, phrase):
 
 @pytest.mark.parametrize("phrase", [
     "Le prix a baissé de 12,50 % en un mois.", "Il a perdu -12.5%.", "La dette est de 450 millions.",
-    "Le prix peut monter ou baisser sur un an.", "La société vend des puces à des acheteurs.",
+    "Le prix peut monter ou baisser sur un an.", "Il a perdu 12,5 % en 3 mois.", "La société vend des puces à des acheteurs.",
 ])
 def test_phrase_acceptee(tmp_path, phrase):
     _, e, _ = jouer(tmp_path, {**BONNE, "risque": {"texte": phrase}})
@@ -116,7 +116,9 @@ def test_sources_des_phrases_de_python(tmp_path):
     titres = {k: [s["titre"] for s in x["sources"]] for k, x in e.items()}
     assert titres["decision"] == ["Vote des équipes : 3 oui, 0 non"]
     assert titres["argent"] == titres["agir"] == ["Calcul de Vault, frais compris"]
-    assert titres["risque"] == ["Avis de Veto"]
+    assert titres["risque"] == ["Données et avis de la réunion"]
+    _, e, _ = jouer(tmp_path, TimeoutError(), faits={"prix": PRIX, "dette": 999})
+    assert [s["titre"] for s in e["risque"]["sources"]] == ["Avis de Veto"]
     _, e, _ = jouer(tmp_path, montant=None, mise=None)
     assert e["argent"]["sources"] == e["agir"]["sources"] == []
 
