@@ -108,6 +108,15 @@ def test_droit_de_vote_d_oracle(monkeypatch, tmp_path, contenu, attendu):
     assert reunion.refus_prevision() == attendu
 
 
+def test_oracle_sans_avis_clair_le_dit(monkeypatch, tmp_path):
+    monkeypatch.setattr(reunion, "refus_prevision", lambda: None)
+    f = faux(carnet=[])
+    script = f["script"]
+    f["script"] = lambda nom, *a: {"ok": True, "modeles": {"a": {"probabilite_hausse_pct": 50, "peut_voter": True}}} if nom == "prevision" else script(nom, *a)
+    reunion.Reunion(tmp_path, **f).tenir("question", None)
+    assert any(e["type"] == "absent" and e.get("code") == "modeles_partages" for e in evenements(tmp_path))
+
+
 def test_demo_suit_les_vraies_regles():
     evs = [json.loads(x) for x in (FRONTEND / "demo.jsonl").read_text(encoding="utf-8").splitlines()]
     v = next(e for e in evs if e["type"] == "verdict")

@@ -23,6 +23,7 @@
     "cherche_faille": "cherche la faille",
     "debat": "répond aux autres et vote",
     "modeles_ecartes": "Modèles testés : pas mieux que des repères simples. Pas de vote.",
+    "modeles_partages": "Les modèles ne donnent pas de sens clair. Pas de vote.",
     "modeles_non_valides": "Modèles pas encore validés : pas de vote.",
     "sans_montant": "Pas de montant donné : pas de mise calculée.",
     "mise_calculee": "Mise {mise} €. Perte possible : {perte} €.",

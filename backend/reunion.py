@@ -200,6 +200,8 @@ Réponds aux arguments des autres : garde ton avis s'ils ne t'ont pas convaincu.
         votes["prevision"] = vote_prevision(prev) if prev else None
         if votes["prevision"]:
             self.j("vote", "prevision", votes["prevision"]["phrase"], vote=votes["prevision"]["vote"])
+        elif prev:
+            self.j.dire("absent", "prevision", "modeles_partages")
         return self.annoncer(ticker, prix, mise, votes, avis)
 
     def annoncer(self, ticker, prix, mise, votes, avis, code="") -> dict:
