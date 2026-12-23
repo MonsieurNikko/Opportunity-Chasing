@@ -19,7 +19,7 @@ ADAPTATEURS = {"qwen": qwen, "claude": claude, "antigravity": agent_run, "copilo
 
 def interroger(role: str, prompt: str, verifier, *, consigne: Path | None = None, outils: str = "", total: float | None = None) -> str:
     """`total` : secondes pour toutes les IA de l'équipe ensemble, sinon chacune a son délai."""
-    equipe, erreur = reglages.actuels().equipes[role], None
+    equipe, erreur = reglages.actuels().equipes[role], TimeoutError("temps écoulé")
     fin = time.monotonic() + (total or 0)
     for nom, modele in equipe.ias:
         delai = equipe.delai if total is None else min(equipe.delai, int(fin - time.monotonic()))
