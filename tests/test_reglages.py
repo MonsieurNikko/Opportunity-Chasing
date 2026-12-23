@@ -20,21 +20,23 @@ VRAI = REGLAGES.read_text(encoding="utf-8")
 
 def test_reglages_livres_valides():
     r = reglages.charger()
-    assert r.equipes["quant"].ias == (("qwen", ""), ("antigravity", "gemini-4-neon-medium"))
-    assert r.equipes["veille"].ias == (("claude", "sonnet"),)
+    assert r.equipes["decideur"].ias == (("claude", "opus"), ("claude", "sonnet"))
+    assert r.equipes["veille"].ias == (("claude", "opus"), ("claude", "sonnet"))
+    assert r.equipes["quant"].ias == (("codex", "gpt-6.3-astra-high"), ("antigravity", "gemini-4-neon-medium"))
+    assert r.equipes["controle"].ias == (("antigravity", "gemini-4-carbon-high"),)
 
 
 @pytest.mark.parametrize("avant, apres, attendu", [
-    ('ia = "antigravity/gemini-4-carbon-medium"', 'ia = "copilote"', "equipes.controle, ia"),
-    ('ia = "claude/sonnet"', 'ia = "antigravity"', "equipes.veille, ia"),  # le web ne va jamais à une IA qui lit le PC
-    ('ia = "qwen"', 'ia = "qwen/gros"', "« qwen » seul"),
+    ('ia = "antigravity/gemini-4-carbon-high"', 'ia = "copilote"', "equipes.controle, ia"),
+    ('[equipes.veille]\nia = "claude/opus"', '[equipes.veille]\nia = "antigravity"', "equipes.veille, ia"),  # le web ne va jamais à une IA qui lit le PC
+    ('ia = "claude/opus"', 'ia = "qwen/gros"', "« qwen » seul"),
     ("delai = 420", "delai = 5", "delai"),
     ("127.0.0.1:8081", "exemple.com:8081", "rester sur ce PC"),
     ("127.0.0.1:8081", "127.0.0.1:8081@exemple.com:80", "rester sur ce PC"),
     ('langue = "fr"', 'langue = "xx"', "langue"),
     ('langue = "fr"', "langue = fr", "mal écrit"),
     ("[outils]", "[regles]\nvotes_requis = 0\n[outils]", "« regles » est inconnu"),
-    ('ia = "antigravity/gemini-4-carbon-medium"', 'ia = "antigravity/gemini-4-carbon-medium"\nvote_facultatif = true', "« vote_facultatif » est inconnu"),
+    ('ia = "antigravity/gemini-4-carbon-high"', 'ia = "antigravity/gemini-4-carbon-high"\nvote_facultatif = true', "« vote_facultatif » est inconnu"),
 ])
 def test_erreur_claire(tmp_path, avant, apres, attendu):
     assert avant in VRAI

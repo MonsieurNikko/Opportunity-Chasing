@@ -10,7 +10,7 @@
 # url = "https://download.pytorch.org/whl/cu126"
 # explicit = true
 # ///
-"""Prévision de hausse à 5 et 21 séances avec Kronos-small et Chronos-3 évalués contre deux repères simples.
+"""Prévision de hausse à 5 et 21 séances avec Kronos-base et Chronos-3-large évalués contre deux repères simples.
 
 Lancé de façon autonome via `uv run --script backend/outils/prevision.py` par backend.processus ou en CLI.
 N'importe rien de backend et ne vote en réunion que si son évaluation hors échantillon l'y autorise."""
@@ -51,12 +51,12 @@ MOIS_SEANCES, MOIS_JOURS_CRYPTO = 21, 30
 
 KRONOS_COMMIT = "67b630e67f6a18c9e9be918d9b4337c960db1e9a"
 POIDS = {
-    "kronos": ("NeoQuasar/Kronos-small", "901c26c1332695a2a8f243eb2f37243a37bea320"),
+    "kronos": ("NeoQuasar/Kronos-base", "2b554741eca47781b64468546e77fef3e85130e6"),
     "tokenizer": ("NeoQuasar/Kronos-Tokenizer-base", "0e0117387f39004a9016484a186a908917e22426"),
-    "chronos": ("amazon/chronos-3-base", "b65dbfd2bd25406babf520e5da5a13a5e94beca2"),
+    "chronos": ("amazon/chronos-3-large", "712f5c0eb6bb6a182ae2a6e2c74a13f5e9698b66"),
 }
-MODELES = ("chronos-3-base", "kronos-small")  # le plus rapide d'abord
-LOT_KRONOS = 101  # séries par passe GPU : 2,5 Go de VRAM ; 404 débordait des 12 Go
+MODELES = ("chronos-3-large", "kronos-base")  # le plus rapide d'abord
+LOT_KRONOS = 101  # séries par passe GPU (1 titre x 101 trajectoires) : tient dans 12 Go de VRAM
 
 RACINE = Path(__file__).resolve().parents[2]
 CACHE = RACINE / "data" / "cache"
@@ -223,7 +223,7 @@ def charger(nom: str):
     import torch
 
     appareil = _appareil()
-    if nom == "kronos-small":
+    if nom == "kronos-base":
         chemin_tok, chemin_modele = _telecharger("tokenizer"), _telecharger("kronos")
         _code_kronos()
         from model import Kronos, KronosPredictor, KronosTokenizer
@@ -277,7 +277,7 @@ def charger(nom: str):
             quantile_levels=niveaux,
             cross_learning=False,
             trend_differencing=True,
-            batch_size=64,
+            batch_size=32,  # réduit de 64 à 32 pour chronos-3-large sur 12 Go de VRAM
         )
         sorties = []
         for u, q in zip(unites, quantiles):
@@ -361,6 +361,7 @@ def evaluer() -> dict:
             "Titres choisis aujourd'hui : biais du survivant.",
             f"Peu de dates à 21 séances ({len(plan[21])}) : intervalle large et fragile.",
             "Quatre tests (2 modèles x 2 horizons) sans correction de comparaisons multiples.",
+            "Deuxième série de modèles essayée sur les mêmes dates : risque accru de réussite par chance.",
             "Chronos-3 : sa fiche déclare une coupure au 2025-01-15, non vérifiable ; indépendance des données d'entraînement non garantie.",
             "Une seule période (depuis septembre 2025) : un seul régime de marché.",
         ],
@@ -379,6 +380,14 @@ def prevoir(ticker: str, horizon: int) -> dict:
     if u is None:
         raise ValueError(f"moins de {CONTEXTE} barres d'historique pour {ticker}")
     evaluation = json.loads(EVALUATION.read_text(encoding="utf-8")) if EVALUATION.exists() else None
+    if evaluation:
+        resultats = evaluation.get("resultats")
+        manquants = [nom for nom in MODELES if not isinstance(resultats, dict) or str(horizon) not in resultats.get(nom, {})]
+        if manquants:
+            raise ValueError(
+                f"l'évaluation ({EVALUATION.name}) ne contient pas {', '.join(manquants)} "
+                f"pour l'horizon {horizon} : lance d'abord « evaluer »"
+            )
 
     modeles = {}
     for nom in MODELES:

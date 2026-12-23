@@ -156,5 +156,17 @@ def test_trouve_le_bash_de_git(monkeypatch, tmp_path, git):
     assert Path(agent_run.trouver_bash()) == tmp_path / "Git/bin/bash.exe"
 
 
+@pytest.mark.parametrize("agent, modele, attendu", [
+    ("antigravity", "gemini-4-carbon-high", ["--antigravity", "--ro", "-l", "2", "-m", "gemini-4-carbon-high", "-e", "high"]),
+    ("codex", "gpt-6.3-astra-high", ["--ro", "-l", "2", "-m", "gpt-6.3-astra", "-e", "high"]),
+    ("codex", "gpt-6.3-astra", ["--ro", "-l", "2", "-m", "gpt-6.3-astra"]),
+    ("copilot", "", ["--copilot", "--ro", "-l", "2"])])
+def test_options_de_agent_run(monkeypatch, agent, modele, attendu):
+    vu = []
+    monkeypatch.setattr(agent_run, "executer", lambda cmd, **_: vu.extend(cmd) or "{}")
+    agent_run.repondre("x", agent=agent, modele=modele)
+    assert vu[2:-1] == attendu
+
+
 def test_le_serveur_reconnait_sa_page():
     assert serveur.MARQUE in (FRONTEND / "index.html").read_text(encoding="utf-8")

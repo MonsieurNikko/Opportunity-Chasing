@@ -18,11 +18,13 @@ from backend.chemins import FRONTEND, REGLAGES
 # Radar lit des pages web non fiables : seulement une IA lancée sans accès aux fichiers.
 # Le Boss n'a pas de fichier de consigne, dont agent-run a besoin.
 PERMISES = {"decideur": ("qwen", "claude"), "veille": ("claude",),
-            "quant": ("qwen", "claude", "antigravity", "copilot"), "controle": ("qwen", "claude", "antigravity", "copilot")}
+            "quant": ("qwen", "claude", "antigravity", "codex", "copilot"), "controle": ("qwen", "claude", "antigravity", "codex", "copilot")}
 
 # Proposées dans la page. Le fichier accepte aussi d'autres modèles.
 PROPOSEES = ("qwen", "claude/haiku", "claude/sonnet", "claude/opus",
-             "antigravity/gemini-4-hydrogen-medium", "antigravity/gemini-4-neon-medium", "antigravity/gemini-4-carbon-medium")
+             "antigravity/gemini-4-hydrogen-medium", "antigravity/gemini-4-neon-medium",
+             "antigravity/gemini-4-carbon-medium", "antigravity/gemini-4-carbon-high",
+             "codex/gpt-6.2-sol-medium", "codex/gpt-6.3-astra-high")
 
 
 @dataclass(frozen=True)

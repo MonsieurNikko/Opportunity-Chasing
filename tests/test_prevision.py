@@ -3,10 +3,12 @@
 Exécutés par pytest dans l'environnement principal du projet.
 Ne télécharge aucun modèle et n'appelle pas Yahoo Finance."""
 
+import json
 import sys
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from backend.outils import prevision as p
 
@@ -90,3 +92,15 @@ def test_metriques_et_vote():
     assert parfait["precision_sens_pct"] == 100 and parfait["precision_toujours_monter_pct"] == 50
     assert parfait["brier_reference"] == 0.25 and parfait["peut_voter"]
     assert not p.metriques([{**ligne, "p": 0.9} for ligne in base])["peut_voter"]
+
+
+def test_prevoir_erreur_claire_si_evaluation_obsolete(tmp_path, monkeypatch):
+    eval_f = tmp_path / "evaluation_modeles.json"
+    eval_f.write_text(json.dumps({"date": "2026-12-23", "resultats": {"chronos-3-base": {"21": {"peut_voter": False}}}}), encoding="utf-8")
+    df = _histo(500)
+    df.index = pd.date_range(end=pd.Timestamp.today().normalize() - pd.Timedelta(days=1), periods=len(df), freq="B")
+    monkeypatch.setattr(p, "EVALUATION", eval_f)
+    monkeypatch.setattr(p, "historique", lambda ticker, rafraichir=False: df)
+    monkeypatch.setattr(p, "charger", lambda nom: pytest.fail("ne doit pas charger les modèles"))
+    with pytest.raises(ValueError, match="chronos-3-large, kronos-base"):
+        p.prevoir("NVDA", 21)

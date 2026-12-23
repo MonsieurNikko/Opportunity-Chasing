@@ -58,28 +58,29 @@ Les IA donnent des avis et des votes. La décision, la mise et le prix de sortie
 
 | Équipe | Son travail | Modèle principal | Remplaçant en cas de panne |
 |---|---|---|---|
-| Boss | Trie la question, choisit une piste, explique la décision | Qwen 4 35B A3B, sur votre PC | Claude Sonnet |
-| Alpha | Tendance, volume, risque et frais | Qwen 4 35B A3B, sur votre PC | Gemini 4 Neon (moyen) |
-| Radar | Événements datés, news et risques, avec le web | Claude Sonnet | Aucun |
-| Veto | Failles, chiffres sans source, pièges | Gemini 4 Carbon (moyen) | Aucun |
+| Boss | Trie la question, choisit une piste, explique la décision | Claude Opus | Claude Sonnet |
+| Alpha | Tendance, volume, risque et frais | GPT-6.3 Astra (élevé) | Gemini 4 Neon (moyen) |
+| Radar | Événements datés, news et risques, avec le web | Claude Opus | Claude Sonnet |
+| Veto | Failles, chiffres sans source, pièges | Gemini 4 Carbon (élevé) | Aucun |
 | Vault | Mise, frais et prix de sortie | Aucune IA : un calcul Python | Sans objet |
-| Oracle | Probabilité de hausse | Chronos 3 et Kronos, sur votre PC | Aucun, et il ne vote pas pour l'instant |
+| Oracle | Probabilité de hausse | Chronos 3 Large et Kronos Base, sur votre PC | Aucun, et il ne vote pas pour l'instant |
 
-Si une équipe n'a pas de remplaçant et tombe en panne, son vote manque : le programme ne peut alors pas répondre « acheter ».
+Les trois équipes qui votent utilisent chacune une autre famille d'IA, pour ne pas faire les mêmes erreurs. Si Alpha passe sur son remplaçant, il partage la famille de Veto (Gemini). Si une équipe n'a pas de remplaçant et tombe en panne, son vote manque : le programme ne peut alors pas répondre « acheter ».
 
-Oracle n'a pas le droit de vote : le 23 décembre 2026, ses modèles n'ont pas fait mieux que des repères simples sur des cours passés.
+Oracle n'a pas le droit de vote : le 23 décembre 2026, les anciens modèles (`chronos-3-base` et `kronos-small`) n'ont pas fait mieux que des repères de base sur des cours passés ; `chronos-3-large` et `kronos-base` ne sont pas encore évalués.
 
 ### Par où passent les modèles
 
 ```mermaid
 flowchart LR
-    R["Réunion"] --> S["Strata<br/>sur votre PC"] --> QW["Qwen 4"]
-    R --> CC["Claude Code<br/>votre forfait"] --> CL["Claude Sonnet"]
-    R --> AR["agent-run et Antigravity<br/>votre forfait Google"] --> GE["Gemini 4 Neon et Carbon"]
+    R["Réunion"] --> CC["Claude Code<br/>votre forfait"] --> CL["Claude Opus et Sonnet"]
+    R --> AR["agent-run et Antigravity<br/>votre forfait Google"] --> GE["Gemini 4 Carbon et Neon"]
+    R --> CO["agent-run et Codex<br/>votre forfait ChatGPT"] --> GP["GPT-6.3 Astra"]
+    R -.->|"optionnel"| S["Strata<br/>sur votre PC"] --> QW["Qwen 4"]
     R --> PY["Scripts Python<br/>gratuits"] --> YF["Yahoo Finance, flux de news,<br/>essais cliniques, SEC"]
 ```
 
-Aucune clé d'API payante n'est nécessaire : Claude et Gemini utilisent vos forfaits, avec leurs limites. Avec Qwen, le texte reste sur votre PC. Avec Claude et Gemini, votre question et le dossier de la réunion partent chez Anthropic et Google.
+Aucune clé d'API payante n'est nécessaire : Claude, Gemini et GPT utilisent vos forfaits, avec leurs limites. Par défaut, votre question et le dossier de la réunion partent chez Anthropic, Google et OpenAI. Si vous choisissez Qwen dans « Réglages », le texte de ces équipes reste sur votre PC.
 
 ### Choisir les modèles
 
@@ -87,7 +88,7 @@ Dans la page, cliquez sur « Réglages » et choisissez une IA et un remplaçant
 
 ```toml
 [equipes.controle]
-ia = "antigravity/gemini-4-carbon-medium"
+ia = "antigravity/gemini-4-carbon-high"
 relais = ""
 delai = 420
 ```
@@ -96,9 +97,9 @@ delai = 420
 |---|---|
 | Boss | `qwen`, `claude/haiku`, `claude/sonnet`, `claude/opus` |
 | Radar | `claude/haiku`, `claude/sonnet`, `claude/opus` |
-| Alpha et Veto | Les mêmes que le Boss, `antigravity/<modèle>` et `copilot` |
+| Alpha et Veto | Les mêmes que le Boss, `antigravity/<modèle>`, `codex/<modèle>` et `copilot` |
 
-Le changement compte dès la réunion suivante, sans redémarrer. Si une valeur est fausse, la page dit quoi corriger. Gardez des modèles différents pour Alpha, Radar et Veto : ils ne feront pas les mêmes erreurs.
+Le changement compte dès la réunion suivante, sans redémarrer. Si une valeur est fausse, la page dit quoi corriger. Gardez une famille différente pour Alpha, Radar et Veto : ils ne feront pas les mêmes erreurs.
 
 ### Règle du verdict
 
@@ -115,13 +116,13 @@ Cette règle n'est pas dans les réglages. Elle se trouve dans `backend/regles.p
 | Partie | État |
 |---|---|
 | Salle 3D, démo et explication du Boss | Faites |
-| Tri des questions | 53 questions d'essai, 0 erreur avec Claude Sonnet ; pas encore mesuré avec Qwen |
+| Tri des questions | 53 questions d'essai, 0 erreur avec Claude Sonnet ; pas encore mesuré avec Claude Opus |
 | Réunion complète avec vote | Une vraie réunion lancée : Alpha et Veto y sont tombés en panne. Cause corrigée, réunion à refaire |
 | Actions au volume inhabituel, news, essais cliniques, contrats publics | Fonctionnent ; certaines sources refusent parfois de répondre |
 | Présence du titre dans la liste publique de Trade Republic | Fonctionne sur 17 titres essayés sur 18 ; les cryptos n'y figurent pas, et une absence ne prouve pas tout |
 | Choix de l'IA de chaque équipe dans la page | Fait |
 | Carnet, qui compare les conseils à un tri automatique | Testé, encore vide |
-| Prévision des prix | Testée, pas assez bonne pour voter |
+| Prévision des prix | Anciens modèles (`chronos-3-base` et `kronos-small`) écartés le 23 décembre 2026 ; `chronos-3-large` et `kronos-base` pas encore évalués (Oracle ne vote pas) |
 
 Le travail en cours est dans les [tickets GitHub](https://github.com/MonsieurNikko/Opportunity-Chasing/issues).
 
@@ -154,7 +155,7 @@ World Monitor fournit la liste des flux de news. Son code n'est ni copié ni ex�
 
 ## Qwen 4 local avec Strata (facultatif)
 
-[Strata](https://github.com/Niko1221/Strata) (licence MIT) permet de faire tourner Qwen 4 sur votre PC pour l'équipe Alpha et la lecture de la question. Si Strata est éteint, les remplaçants du tableau ci-dessus travaillent. Le premier lancement télécharge environ 27 Go. Le modèle occupe ensuite 10 à 11 Go de mémoire sur la carte graphique, et beaucoup de mémoire vive pendant son chargement : fermez les jeux avant.
+[Strata](https://github.com/Niko1221/Strata) (licence MIT) permet de faire tourner Qwen 4 sur votre PC pour Boss, Alpha ou Veto si vous le choisissez dans « Réglages » (ou `reglages.toml`). Il n'est plus utilisé par défaut. Le premier lancement télécharge environ 27 Go. Le modèle occupe ensuite 10 à 11 Go de mémoire sur la carte graphique, et beaucoup de mémoire vive pendant son chargement : fermez les jeux avant.
 
 ```
 strata launch --model compact --family qwen4-35b-a3b --context 32k --vision off --ple q4 --access local --port 8081

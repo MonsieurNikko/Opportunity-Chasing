@@ -298,6 +298,11 @@ def test_serveur_refuse_les_autres_sites(monkeypatch, tmp_path):
 
 def test_qwen_eteint_ou_illisible_passe_le_relais(monkeypatch, tmp_path):
     bon = '{"vote": "non", "phrase": "p", "defaut_grave": false}'
+    r = ia.reglages.Reglages("fr", "http://127.0.0.1:8081", 60, {
+        "decideur": ia.reglages.Equipe((("qwen", ""), ("claude", "sonnet")), 60),
+        "quant": ia.reglages.Equipe((("qwen", ""), ("antigravity", "gemini-4-neon-medium")), 60),
+    })
+    monkeypatch.setattr(ia.reglages, "actuels", lambda: r)
     monkeypatch.setattr(ia.claude, "repondre", lambda prompt, **_: '{"ticker": "RELAIS"}')
     monkeypatch.setattr(ia.agent_run, "repondre", lambda prompt, *, agent="", **_: json.dumps({**json.loads(bon), "phrase": agent}))
 

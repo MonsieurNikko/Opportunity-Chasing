@@ -14,7 +14,10 @@
     "claude/opus": "Claude Opus, le plus poussé",
     "antigravity/gemini-4-hydrogen-medium": "Gemini Hydrogen, le plus rapide",
     "antigravity/gemini-4-neon-medium": "Gemini Neon, équilibré",
-    "antigravity/gemini-4-carbon-medium": "Gemini Carbon, le plus poussé"
+    "antigravity/gemini-4-carbon-medium": "Gemini Carbon (moyen), poussé",
+    "antigravity/gemini-4-carbon-high": "Gemini Carbon (élevé), le plus poussé",
+    "codex/gpt-6.2-sol-medium": "GPT Sol, équilibré",
+    "codex/gpt-6.3-astra-high": "GPT Astra, le plus poussé"
   },
   "journal": {
     "lit_question": "lit la question",

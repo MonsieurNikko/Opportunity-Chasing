@@ -14,7 +14,7 @@ from backend.ia import agent_run, claude, qwen
 from backend.regles import extraire_json, lire_avis, lire_vote
 
 # Un module par IA, tous avec la même fonction `repondre`.
-ADAPTATEURS = {"qwen": qwen, "claude": claude, "antigravity": agent_run, "copilot": agent_run}
+ADAPTATEURS = {"qwen": qwen, "claude": claude, "antigravity": agent_run, "codex": agent_run, "copilot": agent_run}
 
 
 def interroger(role: str, prompt: str, verifier, *, consigne: Path | None = None, outils: str = "", total: float | None = None) -> str:
