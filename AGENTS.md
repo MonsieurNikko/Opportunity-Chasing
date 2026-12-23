@@ -20,3 +20,13 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/
 - Une étape correspond à un ticket. Claude l'annonce en une phrase, attend l'accord, puis montre le résultat.
 - Un ticket est fini quand tous ses critères sont vérifiés, que les tests passent et qu'une autre IA a relu. Claude le fusionne alors dans `main`, pousse, ferme le ticket avec les preuves, puis supprime la branche et la copie de travail.
 - Après chaque fusion, un petit modèle peu coûteux (`agent-run -k explore -l 1 --ro`) liste les fichiers inutiles. Il ne supprime rien. Claude vérifie que chaque fichier ne sert plus et ne contient rien d'unique, puis le supprime. Jamais `data/`, ni un fichier que personne n'a su expliquer : dans ce cas, demander.
+
+## Design : ce qui fait « site généré par IA »
+
+À vérifier à l'œil et dans le code avant de finir un ticket qui touche la page :
+
+- Décor : flèches, étincelles, trame de petits points, fond crème, halo flou, dégradé décoratif, effet pixel, bordure colorée à gauche.
+- Mise en page : tout en cartes, trois blocs côte à côte, sections numérotées, petit titre au-dessus du grand, pastilles, rond vert d'état, apparition au défilement.
+- Texte : un mot en italique dans un titre, police Instrument Serif, phrases de deux mots, les mots « simple » et « vrai » comme arguments, chiffres inventés.
+
+Exceptions voulues : la bulle de pensée d'une équipe et les pancartes de vote dans la salle 3D. La démo contient des chiffres inventés et le dit à l'écran.
