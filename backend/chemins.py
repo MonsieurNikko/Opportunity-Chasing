@@ -14,6 +14,7 @@ REUNIONS = DATA / "reunions"
 EVALUATION = DATA / "evaluation_modeles.json"
 CARNET = DATA / "carnet.jsonl"
 CACHE = DATA / "cache"
+# Cloné à part, jamais copié dans le dépôt (AGPL) : lu comme des données, jamais exécuté.
 CATALOGUE = DATA / "worldmonitor" / "shared" / "news-catalog.server.generated.ts"
 MONITEUR = DATA / "moniteur.html"
 PREVISION = RACINE / "backend" / "outils" / "prevision.py"

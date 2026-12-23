@@ -4,7 +4,7 @@ Le front-end affiche la salle en 3D et rejoue un fichier d'événements. Le back
 
 ```mermaid
 flowchart LR
-    F["frontend/<br/>index.html, app.js, salle.js"] <-->|"HTTP local /etat, /lancer"| S["backend/serveur.py"]
+    F["frontend/<br/>index.html, app.js, salle.js"] <-->|"GET /etat, POST /lancer"| S["backend/serveur.py"]
     S -->|"python -m backend.reunion"| R["backend/reunion.py"]
     R --> G["backend/regles.py"]
     R --> J["backend/journal.py"]

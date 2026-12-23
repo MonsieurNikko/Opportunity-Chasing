@@ -118,7 +118,7 @@ def test_serveur_refuse_les_autres_sites(monkeypatch, tmp_path):
         assert code("/lancer", {**bon, "Origin": "https://mechant.example"}, b"{}") == 403
         assert code("/lancer", {**bon, "X-Jeton": "faux"}, b"{}") == 403
         assert code("/", {"Host": "mechant.example"}) == 403
-        assert code("/../veille.py", {}) == 404
+        assert code("/../backend/serveur.py", {}) == 404
         assert code("/etat?id=../../x", {}) == 400
     finally:
         s.shutdown()
