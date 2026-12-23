@@ -1,80 +1,127 @@
 # Opportunity Chasing
 
-Plusieurs IA cherchent des paris risqués sur des entreprises et des cryptos, en débattent, puis votent. Vous recevez un seul conseil : acheter, attendre ou éviter.
+Vous posez une question sur la bourse. Des équipes d'IA cherchent, se contredisent et votent dans une salle de réunion en 3D. Le Boss vous explique ensuite la décision avec des mots de tous les jours : acheter, attendre ou éviter.
 
-Le programme ne passe aucun ordre et ne demande jamais vos identifiants de courtier. Vous pouvez perdre toute la somme misée.
+![La salle de réunion : cinq équipes autour de la table, le Boss au milieu](docs/images/salle.png)
 
-## Ouvrir la salle de réunion
+Le programme ne passe aucun ordre et ne demande jamais vos identifiants de courtier. Il cherche des paris risqués : vous pouvez perdre toute la somme misée.
 
-Sous Windows, faites un double-clic sur `Ouvrir la salle.cmd`. Vous pouvez aussi lancer `uv run -m backend.serveur` dans un terminal.
+## Ouvrir la salle
 
-La page s'ouvre sur `http://127.0.0.1:8765`. Pour découvrir l'interface sans lancer de vraie réunion, cliquez sur « Voir une démo ».
+1. Sous Windows, double-cliquez sur `Ouvrir la salle.cmd`. Ailleurs, lancez `uv run -m backend.serveur`.
+2. La page s'ouvre sur `http://127.0.0.1:8765`.
+3. Posez votre question, ou cliquez sur « Voir une démo » pour regarder une réunion inventée.
 
-Vous pouvez aussi poser une question dans Claude Code, ouvert dans ce dossier :
+Première fois sur ce PC ? Commencez par [l'installation](#installation).
 
-```
-/conseil nvidia
-/conseil j'ai 150 €
-```
+## Ce que vous pouvez demander
 
-La réponse donne la mise, la perte possible, l'événement attendu, la meilleure objection et le moment où sortir.
+Le Boss lit la question et n'appelle que les équipes utiles.
 
-## Comment se déroule une réunion
+| Exemple | Qui travaille | Ce que vous recevez |
+|---|---|---|
+| « J'achète Nvidia ? », « Trouve-moi une opportunité avec 150 € » | Toutes les équipes, avec vote | Une décision, une mise et un prix de sortie |
+| « C'est quoi un stop ? » | Le Boss seul | Une définition courte |
+| « Pourquoi Bitcoin baisse ? » | Radar et Alpha | Une explication avec ses sources |
+| « Combien je mets sur Nvidia avec 150 € ? » | Vault et Veto | Un calcul, sans conseil d'achat |
+| « Une recette de crêpes ? » | Personne | Un refus : hors sujet |
+
+Dans le doute, la réunion complète a lieu.
+
+## Comment ça marche
 
 ```mermaid
 flowchart TD
-    Q["Vous : « J'ai 150 €, j'achète quoi ? »"] --> S[Scripts : prix, news, santé, mise, prévision]
-    S --> A[Alpha<br/>prix, volume, risque]
-    S --> B[Radar<br/>web, événements, risques]
-    S --> T[Vault<br/>mise et stop, sans vote]
-    S --> P[Oracle<br/>vote seulement si validée]
-    A --> C[Veto<br/>cherche les failles]
-    B --> C
-    C --> D((Un tour de débat, puis vote))
-    P --> D
-    D --> V{Boss : règles Python}
-    V --> X[Acheter]
-    V --> Y[Attendre]
-    V --> Z[Éviter]
-    X --> J[Carnet : noté par backend.reunion]
-    Y --> J
-    Z --> J
+    Q["Votre question"] --> TRI{"Le Boss trie"}
+    TRI -->|"hors sujet"| NON["Refus poli"]
+    TRI -->|"définition, marché, calcul"| REP["Réponse avec sources, sans vote"]
+    TRI -->|"acheter, vendre, chercher"| DATA["Collecte : prix, news, trésorerie, mise"]
+    DATA --> ALPHA["Alpha étudie le prix"]
+    DATA --> RADAR["Radar cherche sur le web"]
+    ALPHA --> VETO["Veto attaque leurs avis"]
+    RADAR --> VETO
+    VETO --> VOTE["Débat, puis vote"]
+    VOTE --> REGLE{"Règles fixes en Python"}
+    REGLE --> A["Acheter"]
+    REGLE --> B["Attendre"]
+    REGLE --> C["Éviter"]
+    A --> EXP["Le Boss explique, le carnet note"]
+    B --> EXP
+    C --> EXP
 ```
 
-Une réunion ne traite qu'un seul candidat, avec un seul tour de débat. Alpha et Radar donnent leur avis sans voir celui de l'autre. Veto lit ensuite leurs avis et cherche les failles.
+Une réunion traite un seul titre, avec un seul tour de débat. Alpha et Radar donnent leur avis sans voir celui de l'autre. Veto lit ensuite les deux et cherche les failles.
 
-### Les équipes
+Les IA donnent des avis et des votes. La décision, la mise et le prix de sortie sont calculés par des règles Python qu'aucune IA ne peut changer.
 
-| Équipe | Programme | Rôle |
-|---|---|---|
-| Radar (recherche) | Claude avec recherche web | Cherche les événements datés, les sources et les risques |
-| Alpha (quant) | Qwen 4 local via Strata, relais Antigravity sur un modèle Gemini | Étudie la tendance, le volume, la volatilité, la liquidité et les frais |
-| Veto (contrôle) | Antigravity, grand modèle Gemini | Cherche les failles et les chiffres sans source |
-| Vault (mise) | Script de mise (`backend.outils.marche mise`) | Calcule la mise et le stop, sans voter |
-| Oracle (prévision) | Modèles (`backend/outils/prevision.py`) | Calcule une probabilité de hausse, vote seulement s'ils sont validés |
-| Boss (décideur) | Règles Python (`backend/regles.py`) | Applique la règle du verdict et écrit le carnet |
+### Qui utilise quel modèle
+
+| Équipe | Son travail | Modèle principal | Remplaçant en cas de panne |
+|---|---|---|---|
+| Boss | Trie la question, choisit une piste, explique la décision | Qwen 4 35B A3B, sur votre PC | Claude Sonnet |
+| Alpha | Tendance, volume, risque et frais | Qwen 4 35B A3B, sur votre PC | Gemini 4 Neon (moyen) |
+| Radar | Événements datés, news et risques, avec le web | Claude Sonnet | Aucun |
+| Veto | Failles, chiffres sans source, pièges | Gemini 4 Carbon (moyen) | Aucun |
+| Vault | Mise, frais et prix de sortie | Aucune IA : un calcul Python | Sans objet |
+| Oracle | Probabilité de hausse | Chronos 3 et Kronos, sur votre PC | Aucun, et il ne vote pas pour l'instant |
+
+Si une équipe n'a pas de remplaçant et tombe en panne, son vote manque : le programme ne peut alors pas répondre « acheter ».
+
+Oracle n'a pas le droit de vote : le 23 décembre 2026, ses modèles n'ont pas fait mieux que des repères simples sur des cours passés.
+
+### Par où passent les modèles
+
+```mermaid
+flowchart LR
+    R["Réunion"] --> S["Strata<br/>sur votre PC"] --> QW["Qwen 4"]
+    R --> CC["Claude Code<br/>votre forfait"] --> CL["Claude Sonnet"]
+    R --> AR["agent-run et Antigravity<br/>votre forfait Google"] --> GE["Gemini 4 Neon et Carbon"]
+    R --> PY["Scripts Python<br/>gratuits"] --> YF["Yahoo Finance, flux de news,<br/>essais cliniques, SEC"]
+```
+
+Aucune clé d'API payante n'est nécessaire : Claude et Gemini utilisent vos forfaits, avec leurs limites. Avec Qwen, le texte reste sur votre PC. Avec Claude et Gemini, votre question et le dossier de la réunion partent chez Anthropic et Google.
+
+### Choisir les modèles
+
+Ouvrez `reglages.toml` et changez la ligne de l'équipe :
+
+```toml
+[equipes.controle]
+ia = "antigravity/gemini-4-carbon-medium"
+relais = ""
+delai = 420
+```
+
+| Équipe | Noms acceptés |
+|---|---|
+| Boss | `qwen`, `claude/haiku`, `claude/sonnet`, `claude/opus` |
+| Radar | `claude/haiku`, `claude/sonnet`, `claude/opus` |
+| Alpha et Veto | Les mêmes que le Boss, `antigravity/<modèle>` et `copilot` |
+
+Le changement compte dès la réunion suivante, sans redémarrer. Si une valeur est fausse, la page dit quoi corriger. Gardez des modèles différents pour Alpha, Radar et Veto : ils ne feront pas les mêmes erreurs.
 
 ### Règle du verdict
 
 | Verdict | Condition |
 |---|---|
-| Acheter | Alpha, Radar et Veto votent oui, Oracle ne vote pas non, et le prix n'est pas périmé |
+| Acheter | Alpha, Radar et Veto votent oui, Oracle ne vote pas non, et le prix est à jour |
 | Éviter | Veto et au moins un autre votent non à cause d'un défaut grave |
 | Attendre | Tous les autres cas, y compris si un vote manque |
 
-Oracle ne vote que si ses modèles ont fait mieux que des repères simples sur des données passées.
+Cette règle n'est pas dans les réglages. Elle se trouve dans `backend/regles.py`.
 
 ## Où en est le projet
 
 | Partie | État |
 |---|---|
-| Interface de la salle de réunion | Faite, avec une démo intégrée |
-| Réunion complète (`backend/reunion.py`) | Codée et testée hors ligne, aucune vraie réunion lancée |
-| Recherche d'actions au volume inhabituel | Fonctionne |
-| News, essais cliniques, contrats publics, recherche, santé des entreprises | Fonctionne, certaines sources refusent parfois de répondre |
-| Carnet des conseils | Testé, encore vide |
-| Moniteur (page de suivi) | Fonctionne |
-| Prévision des prix | Testée le 23 décembre 2026 : pas mieux que des repères simples, donc Oracle ne vote pas |
+| Salle 3D, démo et explication du Boss | Faites |
+| Tri des questions | 53 questions d'essai, 0 erreur avec Claude Sonnet ; pas encore mesuré avec Qwen |
+| Réunion complète avec vote | Codée et testée hors ligne, aucune vraie réunion lancée |
+| Actions au volume inhabituel, news, essais cliniques, contrats publics | Fonctionnent ; certaines sources refusent parfois de répondre |
+| Carnet, qui compare les conseils à un tri automatique | Testé, encore vide |
+| Prévision des prix | Testée, pas assez bonne pour voter |
+
+Le travail en cours est dans les [tickets GitHub](https://github.com/MonsieurNikko/Opportunity-Chasing/issues).
 
 ## Ce que dit le test sur le passé
 
@@ -103,16 +150,21 @@ git -C data/worldmonitor checkout 6a684da7f7104be1b76cceb623419b9b587a855f
 
 World Monitor fournit la liste des flux de news. Son code n'est ni copié ni exécuté. Le dossier `data/` reste sur votre PC.
 
-## Réglages
-
-`reglages.toml` choisit l'IA de chaque équipe, son relais, son délai, l'adresse du modèle local et la langue. Le fichier est relu à chaque nouvelle réunion. Une valeur invalide bloque le lancement, et la page dit quoi corriger. Les règles du vote n'y sont pas : elles restent dans `backend/regles.py`.
-
 ## Qwen 4 local avec Strata (facultatif)
 
-[Strata](https://github.com/Niko1221/Strata) (licence MIT) permet de faire tourner Qwen 4 sur votre PC pour l'équipe Alpha et la lecture de la question. Cette étape est facultative. Si Strata est éteint, Antigravity prend le relais pour Alpha et Claude pour la lecture de la question. Le premier lancement télécharge environ 27 Go.
+[Strata](https://github.com/Niko1221/Strata) (licence MIT) permet de faire tourner Qwen 4 sur votre PC pour l'équipe Alpha et la lecture de la question. Si Strata est éteint, les remplaçants du tableau ci-dessus travaillent. Le premier lancement télécharge environ 27 Go. Le modèle occupe ensuite 10 à 11 Go de mémoire sur la carte graphique, et beaucoup de mémoire vive pendant son chargement : fermez les jeux avant.
 
 ```
 strata launch --model compact --family qwen4-35b-a3b --context 32k --vision off --ple q4 --access local --port 8081
+```
+
+## Poser une question depuis Claude Code
+
+Ouvrez Claude Code dans ce dossier, puis :
+
+```
+/conseil nvidia
+/conseil j'ai 150 €
 ```
 
 ## Commandes
