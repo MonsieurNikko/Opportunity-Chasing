@@ -1,5 +1,13 @@
 """Carnet des conseils en ajout seul (data/carnet.jsonl) et notation après coup à 7, 30 et 90 jours contre l'ETF Monde.
 
+Bilan des réunions contre le tri automatique seul, qui achète toujours son premier candidat :
+- mêmes séances que le titre retenu, rendements en EUR, et la même part de frais des deux côtés
+  (2 € aller-retour sur le montant du conseil, sinon sur 150 €) ;
+- « acheter » rapporte le titre retenu net de frais, « attendre » et « eviter » rapportent 0 ;
+- par équipe, « oui » vaut acheter, « non » vaut 0, « absent » ne compte pas ;
+- sous SEUIL cas, aucune conclusion. Les lignes sans candidats (anciennes, ou titre demandé par son nom) sont exclues.
+Règle d'un conseil : « attendre » est bon si le titre n'a pas battu l'ETF Monde de plus de 5 points.
+
 Appelé en sous-processus par backend.reunion après un verdict, par backend.outils.moniteur ou en ligne de commande.
 Ne modifie jamais un conseil passé et ne choisit aucun verdict."""
 import argparse
@@ -12,11 +20,14 @@ import yfinance as yf
 
 from backend.chemins import CARNET
 from backend.outils import marche
+from backend.regles import VOTANTS, jour_iso
 
 MONDE = "IWDA.AS"
 HORIZONS = (7, 30, 90)
 VERDICTS = ("acheter", "attendre", "eviter")
 FRAIS_AR_EUR = 2.0  # aller-retour, comme `backend.outils.marche mise` (--frais 1 par ordre)
+SEUIL = 30  # cas en dessous desquels le bilan ne conclut rien
+SEANCES = (5, 21)  # suite d'un événement daté
 
 
 def snapshot(ticker):
@@ -26,7 +37,7 @@ def snapshot(ticker):
     return s
 
 
-def log(ticker, verdict, confiance, raison, montant=None, sortie=None):
+def log(ticker, verdict, confiance, raison, montant=None, sortie=None, reunion=None):
     if verdict not in VERDICTS:
         raise ValueError(f"verdict attendu : {', '.join(VERDICTS)}")
     if not 0 <= confiance <= 100:
@@ -44,6 +55,8 @@ def log(ticker, verdict, confiance, raison, montant=None, sortie=None):
              "raison": raison, "montant": montant, "sortie": sortie,
              "prix": s["prix"], "devise": s["devise"], "date_prix": s.get("date_prix"),
              "monde_prix": monde["prix"]}
+    if reunion is not None:
+        ligne.update(faits_de_reunion(reunion, ligne["ticker"], ligne["date"]))
     texte = json.dumps(ligne, ensure_ascii=False, allow_nan=False) + "\n"
     CARNET.parent.mkdir(exist_ok=True)
     with CARNET.open("a+b") as f:  # "a" : écrit toujours à la fin, n'écrase jamais
@@ -53,6 +66,15 @@ def log(ticker, verdict, confiance, raison, montant=None, sortie=None):
                 texte = "\n" + texte
         f.write(texte.encode("utf-8"))
     return {"ok": True, "conseil": ligne}
+
+
+def faits_de_reunion(reunion, retenu, appris_le):
+    """Ce que la réunion savait à ce moment-là. Rien n'est ajouté ici plus tard."""
+    candidats, texte = reunion.get("candidats"), reunion.get("evenement")
+    evenement = {"texte": texte, "type": reunion.get("evenement_type"), "date": jour_iso(reunion.get("evenement_date")),
+                 "source": reunion.get("source"), "appris_le": appris_le} if texte else None
+    return {"candidats": candidats, "essais": reunion.get("essais"), "premier": candidats[0]["ticker"] if candidats else None,
+            "retenu": retenu, "votes": reunion.get("votes"), "evenement": evenement}
 
 
 def lire_carnet():
@@ -124,6 +146,16 @@ def juger(verdict, ecart):
     return {"acheter": ecart > 0, "eviter": ecart < 0, "attendre": ecart <= 5}[verdict]
 
 
+def suite(cours, change, evenement, aujourdhui=None):
+    """Rendement EUR 5 et 21 séances après l'événement, ou après le jour où on l'a appris s'il était déjà passé."""
+    aujourdhui = aujourdhui or datetime.now(cours.index.tz).date()
+    appris = datetime.fromisoformat(evenement["appris_le"]).astimezone(cours.index.tz).date()
+    depuis = max(date.fromisoformat(evenement["date"]), appris)
+    seances = [d.date() for d in cours.index if depuis < d.date() < aujourdhui]
+    return {str(n): arrondi(rendement(cours, change, seances[0], seances[n - 1], aujourdhui)) if len(seances) >= n else None
+            for n in SEANCES}
+
+
 def score():
     conseils, erreurs = lire_carnet()
     cache, debuts = {}, {}
@@ -133,9 +165,17 @@ def score():
         devise = "GBP" if c["devise"] in ("GBp", "GBX") else c["devise"]
         return None if devise == "EUR" else f"{devise}EUR=X", str(c["ticker"])
 
+    def premier(c):
+        """(change ou None, titre) du premier candidat du tri, ou None si la ligne ne le dit pas."""
+        try:
+            x = c["candidats"][0]
+            return besoins(x) if x["devise"] and x["ticker"] else None
+        except (KeyError, IndexError, TypeError):
+            return None
+
     for c in conseils:  # un seul téléchargement par symbole : depuis le conseil le plus ancien
         debut = datetime.fromisoformat(c["date"]).date() - timedelta(days=10)  # marge pour le taux de change
-        for symbole in (*besoins(c), MONDE):
+        for symbole in (*besoins(c), MONDE, *(premier(c) or ())):
             debuts[symbole] = min(debut, debuts.get(symbole, debut))
 
     def cours(symbole):
@@ -150,7 +190,7 @@ def score():
 
     notes = []
     for c in conseils:
-        note = {k: c.get(k) for k in ("date", "ticker", "verdict", "confiance", "raison")}
+        note = {k: c.get(k) for k in ("date", "ticker", "verdict", "confiance", "raison", "votes")}
         notes.append(note)
         try:
             le = datetime.fromisoformat(c["date"])
@@ -175,14 +215,57 @@ def score():
                                     "rendement_net_pct": arrondi(net), "monde_pct": arrondi(m),
                                     "ecart_pct": arrondi(ecart), "bon": juger(c["verdict"], ecart)}
             note["horizons"] = horizons
+            if (c.get("evenement") or {}).get("date"):
+                note["suite_evenement"] = suite(titre, change, c["evenement"])
         except Exception as e:
             note["erreur"] = str(e)
             erreurs.append(f"{c['ticker']} ({c['date']}) : {e}")
-    return {"ok": True, "conseils": notes, **resumer(notes), "sources_en_erreur": erreurs}
+        if "erreur" not in note and (tri := premier(c)):  # à part : sa panne n'efface pas la note du conseil
+            try:
+                part = FRAIS_AR_EUR / c["montant"] * 100 if c.get("montant") else marche.FRAIS_BACKTEST_AR_PCT
+                autre = cours(tri[1])
+                autre_change = None if tri[0] is None else cours(tri[0])
+                contre = {}
+                for j in HORIZONS:
+                    f = fenetre(titre, le, j)
+                    r, t = (rendement(titre, change, *f), rendement(autre, autre_change, *f)) if f else (None, None)
+                    if r is not None and t is not None and not pd.isna(r) and not pd.isna(t):
+                        contre[str(j)] = (r - part, t - part)
+                note["contre_tri"] = contre
+            except Exception as e:
+                erreurs.append(f"premier du tri {tri[1]} ({c['date']}) : {e}")
+    return {"ok": True, "conseils": notes, **resumer(notes), "bilan": comparer(notes), "sources_en_erreur": erreurs}
 
 
 def arrondi(x):
     return None if x is None or pd.isna(x) else round(x, 2)
+
+
+def comparer(notes):
+    """Réunions, puis chaque équipe, contre le premier du tri seul (règle en tête de module)."""
+    def bilan(achete):
+        par_horizon = {}
+        for j in map(str, HORIZONS):
+            cas = []
+            for n in notes:
+                rendements, oui = n.get("contre_tri", {}).get(j), achete(n)
+                if rendements and oui is not None:
+                    cas.append((rendements[0] if oui else 0.0, rendements[1]))
+            nb = len(cas)
+            moyen = [sum(x) / nb for x in zip(*cas)] if cas else [None, None]
+            ecart = moyen[0] - moyen[1] if cas else None
+            par_horizon[j] = {
+                "nb": nb, "reunion_moyen_pct": arrondi(moyen[0]), "tri_moyen_pct": arrondi(moyen[1]),
+                "ecart_moyen_pct": arrondi(ecart),
+                "conclusion": None if nb < SEUIL else "reunions" if ecart > 0 else "tri" if ecart < 0 else "egalite"}
+        return par_horizon
+
+    def vote(equipe):
+        return lambda n: {"oui": True, "non": False}.get(str(n["votes"].get(equipe))) \
+            if isinstance(n.get("votes"), dict) else None
+
+    return {"reunions": bilan(lambda n: n["verdict"] == "acheter"),
+            "equipes": {e: bilan(vote(e)) for e in (*VOTANTS, "prevision")}}
 
 
 def resumer(notes):
@@ -196,7 +279,7 @@ def resumer(notes):
                 "ecart_moyen_pct": arrondi(sum(x["ecart_pct"] for x in cas) / len(cas)) if cas else None}
     echus = sum(any(h["bon"] is not None for h in n.get("horizons", {}).values()) for n in notes)
     return {"resume": resume, "conseils_echus": echus,
-            "avertissement": "moins de 20 conseils : aucune conclusion" if echus < 20 else None}
+            "avertissement": f"moins de {SEUIL} conseils : aucune conclusion" if echus < SEUIL else None}
 
 
 def main():
@@ -211,6 +294,7 @@ def main():
         a_log.add_argument("--raison", required=True)
         a_log.add_argument("--montant", type=float)
         a_log.add_argument("--sortie")
+        a_log.add_argument("--reunion", type=json.loads)
         sous.add_parser("score")
         a = vars(p.parse_args())
         sortie = log(**a) if a.pop("cmd") == "log" else score()

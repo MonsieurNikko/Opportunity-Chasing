@@ -283,3 +283,110 @@ def test_requete_news_ticker(monkeypatch, ticker, longname, requete, erreur):
     r = veille.news(ticker)
     assert vues == [requete]
     assert any("introuvable" in e for e in r["sources_en_erreur"]) is erreur
+
+
+def lancer_cli(monkeypatch, capsys, *args):
+    monkeypatch.setattr(carnet.sys, "argv", ["carnet", *args])
+    monkeypatch.setattr(carnet.sys.stdout, "reconfigure", lambda **_: None, raising=False)
+    carnet.main()
+    return json.loads(capsys.readouterr().out)
+
+
+def conseil(**champs):
+    return {"date": "2026-01-05T10:00:00+00:00", "ticker": "AAA", "verdict": "acheter", "confiance": 50,
+            "raison": "r", "devise": "EUR", **champs}
+
+
+def ecrire_carnet(tmp_path, monkeypatch, lignes, fins=None):
+    """Cours : ouverture 100 le 6, clôture du 12 selon le titre (100 par défaut)."""
+    monkeypatch.setattr(carnet, "CARNET", tmp_path / "c.jsonl")
+    carnet.CARNET.write_text("".join(json.dumps(x) + "\n" for x in lignes), encoding="utf-8")
+
+    def historique(symbole, debut):
+        if symbole.endswith("=X"):
+            return cours([("2026-01-02", 2, 2), ("2026-01-06", 2, 2), ("2026-01-12", 2, 2.2)])
+        if symbole == "PANNE":
+            raise ValueError("panne")
+        return cours([("2026-01-06", 100, 100), ("2026-01-12", 100, (fins or {}).get(symbole, 100))])
+
+    monkeypatch.setattr(carnet, "historique", historique)
+
+
+@pytest.mark.parametrize("jour, attendu", [("2026-03-12", "2026-03-12"), ("début mars 2026", None), ("2026-02-30", None), (None, None)])
+def test_log_enregistre_candidats_votes_et_evenement(tmp_path, monkeypatch, capsys, jour, attendu):
+    monkeypatch.setattr(carnet, "CARNET", tmp_path / "c.jsonl")
+    faux_marche(monkeypatch)
+    candidats = [{"rang": 1, "ticker": "BBB", "devise": "USD"}, {"rang": 2, "ticker": "AAA", "devise": "EUR"}]
+    votes = {"quant": "oui", "veille": "non", "controle": "absent", "prevision": "absent"}
+    info = {"candidats": candidats, "votes": votes, "essais": ["ESSAI"], "evenement": 'Résultats « "é" »', "evenement_date": jour,
+            "evenement_type": "resultats", "source": "https://x.test/a"}
+    c = lancer_cli(monkeypatch, capsys, "log", "AAA", "attendre", "--confiance=50", "--raison=r",
+                   f"--reunion={json.dumps(info)}")["conseil"]
+    assert (c["candidats"], c["premier"], c["retenu"], c["votes"]) == (candidats, "BBB", "AAA", votes)
+    assert c["essais"] == ["ESSAI"]
+    assert c["evenement"] == {"texte": info["evenement"], "type": "resultats", "date": attendu,
+                              "source": "https://x.test/a", "appris_le": c["date"]}
+
+
+def test_log_sans_reunion_ni_evenement(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(carnet, "CARNET", tmp_path / "c.jsonl")
+    faux_marche(monkeypatch)
+    assert "votes" not in carnet.log("AAA", "attendre", 60, "test")["conseil"]
+    c = carnet.log("AAA", "attendre", 60, "test", reunion={"candidats": None, "votes": {}, "evenement": ""})["conseil"]
+    assert (c["candidats"], c["premier"], c["evenement"]) == (None, None, None)
+
+
+def test_reunion_contre_tri_apres_frais(tmp_path, monkeypatch):
+    tri = [{"rang": 1, "ticker": "BBB", "devise": "USD"}]
+    lignes = [conseil(montant=100, candidats=tri, premier="BBB", votes={"quant": "oui", "veille": "non", "controle": "absent"}),
+              conseil(verdict="attendre", candidats=tri, premier="BBB"),
+              conseil(),  # ancienne ligne : pas de comparaison, pas d'égalité inventée
+              conseil(candidats="abîmé", premier="BBB")]
+    ecrire_carnet(tmp_path, monkeypatch, lignes, {"AAA": 110})
+    avant = carnet.CARNET.read_bytes()
+    r = carnet.score()
+    assert carnet.CARNET.read_bytes() == avant
+    b = r["bilan"]["reunions"]["7"]
+    frais_ref = marche.FRAIS_BACKTEST_AR_PCT
+    # tri : BBB en USD, 100*2 -> 100*2,2 = +10 %, moins les frais
+    tri_1, tri_2 = 10 - 2, 10 - frais_ref
+    assert (b["nb"], b["conclusion"]) == (2, None)
+    assert b["reunion_moyen_pct"] == pytest.approx((10 - 2 + 0) / 2, abs=.01)
+    assert b["tri_moyen_pct"] == pytest.approx((tri_1 + tri_2) / 2, abs=.01)
+    assert b["ecart_moyen_pct"] == pytest.approx((0 - tri_2) / 2, abs=.01)
+    equipes = r["bilan"]["equipes"]
+    assert equipes["quant"]["7"]["reunion_moyen_pct"] == 8.0
+    assert equipes["veille"]["7"]["reunion_moyen_pct"] == 0
+    assert equipes["controle"]["7"]["nb"] == 0
+
+
+def test_premier_du_tri_en_panne_garde_la_note_du_conseil(tmp_path, monkeypatch):
+    tri = [{"rang": 1, "ticker": "PANNE", "devise": "EUR"}]
+    ecrire_carnet(tmp_path, monkeypatch, [conseil(candidats=tri, premier="PANNE")])
+    r = carnet.score()
+    assert r["conseils"][0]["horizons"]["7"]["bon"] is not None and r["bilan"]["reunions"]["7"]["nb"] == 0
+    assert "PANNE" in r["sources_en_erreur"][0]
+
+
+def test_pas_de_conclusion_sous_trente_cas():
+    note = lambda: {"verdict": "acheter", "horizons": {}, "votes": {}, "contre_tri": {"7": (3.0, 1.0)}}
+    assert carnet.SEUIL == 30
+    assert carnet.comparer([note() for _ in range(29)])["reunions"]["7"]["conclusion"] is None
+    b = carnet.comparer([note() for _ in range(30)])["reunions"]["7"]
+    assert (b["nb"], b["conclusion"]) == (30, "reunions")
+
+
+@pytest.mark.parametrize("ecart, bon", [(5, True), (5.01, False)])
+def test_regle_attendre(ecart, bon):
+    assert carnet.juger("attendre", ecart) is bon
+
+
+def test_suite_de_l_evenement_a_5_et_21_seances():
+    jours = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2026-01-05", periods=12)]
+    h = cours([(j, 100, 100 + i) for i, j in enumerate(jours)])
+    ev = {"date": "2026-01-07", "appris_le": "2026-01-05T15:00:00+00:00"}
+    # 1re séance après le 7 : le 8 ; la 5e : le 14, clôture 107
+    assert carnet.suite(h, None, ev, date(2026, 1, 20)) == {"5": 7.0, "21": None}
+    assert carnet.suite(h, None, ev, date(2026, 1, 14)) == {"5": None, "21": None}  # 5e séance en cours
+    # événement déjà passé quand on l'apprend : on suit à partir du jour appris
+    assert carnet.suite(h, None, {**ev, "date": "2025-12-01"}, date(2026, 1, 20))["5"] == 5.0

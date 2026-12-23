@@ -5,10 +5,13 @@ Ne fait aucune entrée-sortie, aucun appel réseau et ne lit aucun fichier."""
 
 from __future__ import annotations
 
+from datetime import date
 import json
+import re
 import sys
 
 VOTANTS = ("quant", "veille", "controle")
+EVENEMENTS = ("essai", "autorisation", "resultats", "contrat", "geopolitique", "autre")
 
 
 def extraire_json(texte: str, cle: str, *, unique: bool = False) -> dict:
@@ -31,6 +34,14 @@ def extraire_json(texte: str, cle: str, *, unique: bool = False) -> dict:
     return trouve
 
 
+def jour_iso(x) -> str | None:
+    """Une date AAAA-MM-JJ qui existe, sinon None : une date vague n'est jamais devinée."""
+    try:
+        return date.fromisoformat(x).isoformat() if re.fullmatch(r"\d{4}-\d\d-\d\d", x) else None
+    except (TypeError, ValueError):
+        return None
+
+
 def lire_avis(texte: str) -> dict:
     d = extraire_json(texte, "position", unique=True)
     confiance = d.get("confiance")
@@ -41,7 +52,8 @@ def lire_avis(texte: str) -> dict:
              if isinstance(x, dict) and str(x.get("url", "")).startswith("https://")]
     return {"position": d["position"], "confiance": round(confiance), "phrase": str(d.get("phrase", ""))[:220],
             "arguments": [str(a)[:400] for a in (d.get("arguments") or [])[:5]], "change_avis": str(d.get("change_avis", ""))[:400],
-            "evenement": str(d.get("evenement") or "")[:200], "defaut_grave": d["defaut_grave"], "liens": liens[:6]}
+            "evenement": str(d.get("evenement") or "")[:200], "evenement_date": jour_iso(d.get("evenement_date")),
+            "evenement_type": d["evenement_type"] if d.get("evenement_type") in EVENEMENTS else None, "defaut_grave": d["defaut_grave"], "liens": liens[:6]}
 
 
 def lire_vote(texte: str) -> dict:

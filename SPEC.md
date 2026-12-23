@@ -28,7 +28,7 @@ Règles communes
 
 ## backend/outils/carnet.py (data/carnet.jsonl, une ligne par conseil, ajout seul)
 - `log TICKER VERDICT --confiance 0-100 --raison TEXTE [--montant X] [--sortie TEXTE]` ; VERDICT = acheter|attendre|eviter. Le prix vient de `marche.snapshot`, jamais d'un argument. Un `acheter` sur prix périmé est refusé. Enregistre aussi le prix d'IWDA.AS.
-- `score` -> pour chaque conseil, à 7, 30 et 90 jours : rendement_pct en EUR, monde_pct, ecart_pct, bon (true/false/null si pas encore échu). Entrée = première ouverture APRÈS le conseil, historique ajusté relu au moment de noter. bon : acheter si écart > 0 ; eviter si écart < 0 ; attendre si écart <= 5. Résumé par verdict et par horizon avec le nombre de cas, et l'avertissement « moins de 20 conseils : aucune conclusion ».
+- `score` -> pour chaque conseil, à 7, 30 et 90 jours : rendement_pct en EUR, monde_pct, ecart_pct, bon (true/false/null si pas encore échu). Entrée = première ouverture APRÈS le conseil, historique ajusté relu au moment de noter. bon : acheter si écart > 0 ; eviter si écart < 0 ; attendre si écart <= 5. Résumé par verdict et par horizon avec le nombre de cas, et l'avertissement « moins de 30 conseils : aucune conclusion ».
 
 ## backend/outils/moniteur.py
 - `[--boucle MINUTES]` : écrit data/moniteur.html (statique, français, lisible sur téléphone, clair et sombre, aucun script ni ressource externe) : date de mise à jour, candidats du scan, essais à venir, news par thème, résumé du carnet, sources en erreur. Recharge automatique par meta refresh. Tout texte externe est échappé et seuls les liens http(s) sont acceptés.

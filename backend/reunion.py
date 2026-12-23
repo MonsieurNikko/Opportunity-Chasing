@@ -34,7 +34,9 @@ sérieux de l'entreprise ou du titre (fraude, faillite proche, titre invendable,
 
 FORMAT_AVIS = """Réponds par un seul objet JSON, sans texte autour :
 {"position": "acheter|attendre|eviter", "confiance": 0 à 100, "phrase": "...", "arguments": ["...", "...", "..."],
- "change_avis": "...", "evenement": "événement et date, ou vide", "defaut_grave": true|false, "liens": [{"titre": "...", "url": "https://..."}]}"""
+ "change_avis": "...", "evenement": "événement et date, ou vide",
+ "evenement_date": "AAAA-MM-JJ si le jour exact est publié, sinon null", "evenement_type": "essai|autorisation|resultats|contrat|geopolitique|autre, ou null",
+ "defaut_grave": true|false, "liens": [{"titre": "...", "url": "https://..."}]}"""
 
 FORMAT_VOTE = """Réponds par un seul objet JSON, sans texte autour :
 {"vote": "oui|non", "phrase": "la raison du vote", "defaut_grave": true|false}"""
@@ -116,6 +118,9 @@ Réponds par un seul objet JSON : {{"ticker": "..."|null, "montant": nombre|null
         if not any(trouve.values()):
             raise RuntimeError("aucune source n'a répondu")
         self.ranger("chasse", trouve)
+        self.candidats = [{"rang": i, "ticker": c.get("ticker"), "devise": c.get("devise")}
+                          for i, c in enumerate((trouve["scan"] or {}).get("candidats") or [], 1)]
+        self.essais = sorted({e["ticker"] for e in (trouve["essais"] or {}).get("essais") or [] if e.get("ticker")})
         self.j.dire("travaille", "decideur", "choisit_piste")
         d = extraire_json(self.claude(f"""{REGLES}
 
@@ -269,6 +274,12 @@ Réponds aux arguments des autres : garde ton avis s'ils ne t'ont pas convaincu.
             args = ["log", ticker, verdict, f"--confiance={confiance}", f"--raison={raison}", f"--sortie={d['sortie']}"]
             if achat:
                 args.append(f"--montant={achat['mise_eur']}")
+            url = next((x["url"] for x in d["liens"]), None)
+            args.append("--reunion=" + json.dumps({  # court et en ASCII : limite de ligne de commande de Windows
+                "essais": getattr(self, "essais", None), "candidats": getattr(self, "candidats", None),  # None : titre demandé par son nom, pas de tri
+                "votes": {r: (v or {}).get("vote", "absent") for r, v in votes.items()},
+                **{k: (avis.get("veille") or {}).get(k) for k in ("evenement", "evenement_date", "evenement_type")},
+                "source": url if url and len(url) <= 2000 else None}))
             try:
                 self.script("carnet", *args)
             except Exception as e:

@@ -4,6 +4,7 @@ Exécutés par pytest sur port éphémère et dossiers temporaires.
 Ne lance aucune vraie IA et n'utilise jamais le port 8765."""
 
 import json
+import subprocess
 import sys
 import threading
 import urllib.error
@@ -301,3 +302,47 @@ def test_question_refusee(monkeypatch, tmp_path):
     for q, m in (("  ", None), ("ok", -5), ("ok", float("nan")), ("ok", "150"), ("ok", True)):
         with pytest.raises(ValueError):
             reunion.creer(q, m)
+
+
+def test_carnet_recoit_candidats_votes_et_evenement(tmp_path):
+    carnet = []
+    scan = {"ok": True, "candidats": [{"ticker": "PREM", "devise": "USD"}, {"ticker": "TEST", "devise": "EUR"}]}
+    f = faux(carnet=carnet, controle_muet=True, marche={"scan": iter([scan])})
+    f["claude"] = lambda prompt, *_: '{"ticker": null}' if "symbole Yahoo Finance" in prompt else '{"ticker": "TEST"}'
+    demander = f["demander"]
+    url = "https://x.test/a"
+    f["demander"] = lambda role, p, d, etape: json.dumps(
+        {"position": "attendre", "confiance": 50, "phrase": "p", "defaut_grave": False, "evenement": "Résultats « T1 »",
+         "evenement_date": "2026-03-12", "evenement_type": "resultats",
+         "liens": [{"titre": "t", "url": url}]}) if (role, etape) == ("veille", "avis") else demander(role, p, d, etape)
+    reunion.Reunion(tmp_path, **f).tenir("question", None)
+    info = json.loads(carnet[0][-1].removeprefix("--reunion="))
+    assert info["candidats"] == [{"rang": 1, "ticker": "PREM", "devise": "USD"}, {"rang": 2, "ticker": "TEST", "devise": "EUR"}]
+    assert info["votes"] == {"quant": "oui", "veille": "oui", "controle": "absent", "prevision": "absent"}
+    assert (info["evenement"], info["evenement_date"], info["evenement_type"], info["source"]) == ("Résultats « T1 »", "2026-03-12", "resultats", url)
+    assert list2cmdline_court(carnet[0])
+
+
+def test_date_ou_type_d_evenement_douteux_ecarte():
+    avis = {"position": "attendre", "confiance": 50, "defaut_grave": False}
+    for jour, genre in (("12 mars 2026", "rumeur"), (20260312, ["essai"]), ("2026-13-01", None)):
+        a = regles.lire_avis(json.dumps({**avis, "evenement_date": jour, "evenement_type": genre}))
+        assert (a["evenement_date"], a["evenement_type"]) == (None, None)
+
+
+def list2cmdline_court(args):
+    return len(subprocess.list2cmdline(args)) < 30_000
+
+
+def test_ligne_de_commande_du_carnet_reste_courte(tmp_path):
+    carnet = []
+    f = faux(carnet=carnet)
+    demander = f["demander"]
+    f["demander"] = lambda role, p, d, etape: json.dumps(
+        {"position": "acheter", "confiance": 50, "phrase": "\"" * 500, "defaut_grave": False, "evenement": "é" * 500,
+         "change_avis": "\\\"" * 500, "liens": [{"titre": "t", "url": "https://x.test/" + "a" * 40_000}]}) \
+        if etape == "avis" else demander(role, p, d, etape)
+    reunion.Reunion(tmp_path, **f).tenir("question", None)
+    info = json.loads(carnet[0][-1].removeprefix("--reunion="))
+    assert info["source"] is None and info["candidats"] is None
+    assert list2cmdline_court(carnet[0])

@@ -65,6 +65,21 @@ Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acte
 | `verdict` | `decideur` | `verdict`, `nom`, `ticker`, `prix`, `devise`, `mise_eur`, `perte_max_eur`, `montant_donne`, `stop_prix`, `votes`, `risque`, `evenement`, `sortie`, `liens` | Lève le décideur et ouvre le panneau de décision |
 | `fin` | `null` | aucun | Remet la salle au repos et réactive les boutons |
 
+## Contrat du carnet
+
+`data/carnet.jsonl` est en ajout seul : une ligne par conseil, jamais modifiée. Champs de base : `date`, `ticker`, `verdict`, `confiance`, `raison`, `montant`, `sortie`, `prix`, `devise`, `date_prix`, `monde_prix`. Une réunion ajoute les champs suivants par l'option `--reunion=<JSON>`. Les anciennes lignes ne les ont pas et restent lisibles.
+
+| Champ | Contenu |
+|---|---|
+| `candidats` | Liste `{rang, ticker, devise}` du scan, ou `null` si le titre a été demandé par son nom |
+| `premier` | Ticker que le tri automatique aurait pris seul (rang 1), ou `null` |
+| `retenu` | Ticker retenu par la réunion |
+| `votes` | `oui`, `non` ou `absent` pour chaque équipe |
+| `evenement` | `{texte, type, date, source, appris_le}` ou `null`. Radar donne `type` dans une liste fixe et `date` seulement si le jour exact est publié ; sinon `null` |
+| `essais` | Tickers des essais cliniques vus pendant la recherche, ou `null` |
+
+`score` calcule sans rien écrire : `bilan.reunions` et `bilan.equipes` (contre le premier du tri, règle en tête de `carnet.py`, aucune conclusion sous 30 cas) et `suite_evenement` (rendement à 5 et 21 séances après la date de l'événement, ou après le jour où on l'a appris s'il était déjà passé).
+
 ## Comment étendre le projet
 
 ### Changer l'IA d'une équipe
