@@ -234,7 +234,7 @@ async function derouler(l, evenements, instantane = false) {
     if (ev.type === 'fin') return true;
   }
 }
-async function suivre(id, { premierLot, reprise = false } = {}) {
+async function suivre(id, { premierLot, reprise = false, message } = {}) {
   const l = remplacer('direct', id);
   sessionStorage.setItem('reunion', id);
   preparer(l);
@@ -257,6 +257,7 @@ async function suivre(id, { premierLot, reprise = false } = {}) {
     const fini = await derouler(l, d.evenements, reprise);
     if (!active(l) || fini) return;
     reprise = false;
+    if (message) { $('phase').textContent = message; $('arreter').focus(); message = null; }
     // Le processus peut s'arrêter juste avant l'écriture de la dernière ligne.
     const sansSuite = d.en_cours !== id && d.evenements.length === 0;
     if (inactive && sansSuite) { terminer(phrase({ code: 'interrompue' })); return; }
@@ -338,9 +339,7 @@ $('arreter').addEventListener('click', async () => {
     terminer(t('reunion_arretee'));
   } catch {
     if (!active(l)) return;
-    $('phase').textContent = t('arret_echoue');
-    $('arreter').disabled = false;
-    $('arreter').focus();
+    suivre(l.source, { reprise: true, message: t('arret_echoue') });   // la réunion continue : on la relit
   }
 });
 const accueil = () => salle?.mur({ haut: t('salle_prete'), gros: t('a_toi'), bas: t('pose_question') });

@@ -136,6 +136,19 @@ test('un replay inaccessible affiche une erreur et peut être quitté', async co
   assert.equal(document.activeElement, ids.titre);
 });
 
+test('un arrêt qui échoue laisse la réunion continuer à l’écran', async contexte => {
+  const { ids, horloge } = await ouvrir(contexte, {
+    '/etat': lot([debut], id), [etat(0)]: lot([debut], id), [etat(1)]: lot([verdict, fin]), '/arreter': new Response('{"erreur":"x"}', { status: 500 })
+  });
+  await ids.arreter.cliquer();
+  await laisserRepondre();
+  assert.equal(ids.phase.textContent, 'Impossible d’arrêter la réunion. Réessaie.');
+  assert.equal(ids.arreter.hidden || ids.arreter.disabled, false);
+  await horloge();
+  await laisserRepondre();
+  assert.equal(ids.resultat.hidden, false);
+});
+
 test('arrêter écarte les réponses du direct dès le clic', async contexte => {
   const prochain = Promise.withResolvers(), arret = Promise.withResolvers();
   const { ids, horloge } = await ouvrir(contexte, {
