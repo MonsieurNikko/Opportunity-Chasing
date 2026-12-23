@@ -119,6 +119,8 @@ Réponds par un seul objet JSON, « sources » contenant des numéros de <liens>
             agir = textes.dire("expl_agir_acheter_stop", prix=f"{montant(d['stop_prix'])} {devise}".strip())
         else:
             agir = textes.dire(f"expl_agir_{verdict}", nom=nom)
+        if d.get("disponible", {}).get("statut") == "introuvable":
+            agir += " " + textes.dire("expl_agir_introuvable")
         achat = verdict == "acheter"
         etapes["argent"] = argent, vault if achat and d["montant_donne"] else []
         etapes["agir"] = agir, vault if achat and d["stop_prix"] else []

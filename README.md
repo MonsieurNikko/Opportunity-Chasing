@@ -118,6 +118,8 @@ Cette règle n'est pas dans les réglages. Elle se trouve dans `backend/regles.p
 | Tri des questions | 53 questions d'essai, 0 erreur avec Claude Sonnet ; pas encore mesuré avec Qwen |
 | Réunion complète avec vote | Codée et testée hors ligne, aucune vraie réunion lancée |
 | Actions au volume inhabituel, news, essais cliniques, contrats publics | Fonctionnent ; certaines sources refusent parfois de répondre |
+| Présence du titre dans la liste publique de Trade Republic | Fonctionne sur 16 titres essayés sur 17 ; les cryptos n'y figurent pas, et une absence ne prouve pas tout |
+| Choix de l'IA de chaque équipe dans la page | Fait |
 | Carnet, qui compare les conseils à un tri automatique | Testé, encore vide |
 | Prévision des prix | Testée, pas assez bonne pour voter |
 
@@ -182,6 +184,7 @@ Ouvrez Claude Code dans ce dossier, puis :
 | `uv run -m backend.outils.veille contrats` | Contrats publics récents |
 | `uv run -m backend.outils.veille recherche` | Publications scientifiques |
 | `uv run -m backend.outils.veille sante MLYS` | Trésorerie et achats des dirigeants |
+| `uv run -m backend.outils.disponible NVDA` | Titre présent ou non dans la liste publique de Trade Republic |
 | `uv run -m backend.outils.carnet score` | Résultat des conseils passés |
 | `uv run -m backend.outils.moniteur --boucle 30` | Page de suivi refaite toutes les 30 minutes |
 | `uv run --script backend/outils/prevision.py prevoir NVDA --horizon 21` | Prévision de hausse d'un titre |

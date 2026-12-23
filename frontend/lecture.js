@@ -1,6 +1,6 @@
 const DECISIONS = ['acheter', 'attendre', 'eviter'];
 const VOTES = ['oui', 'non'];
-const GENRES = ['definition', 'marche', 'montant', 'hors_sujet'];
+const GENRES = ['definition', 'marche', 'montant', 'hors_sujet', 'aucun_titre'];
 const objet = valeur => valeur && typeof valeur === 'object' && !Array.isArray(valeur);
 const texte = valeur => typeof valeur === 'string';
 const montant = valeur => Number.isFinite(valeur) && valeur >= 0;
