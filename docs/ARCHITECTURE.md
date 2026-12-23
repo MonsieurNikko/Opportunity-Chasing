@@ -101,4 +101,4 @@ Créer `backend/outils/<nom>.py` exécutable via `python -m backend.outils.<nom>
 | Qwen | Aucun fichier : elle reçoit seulement du texte |
 | Antigravity, Copilot | Lancées par `agent-run --ro` dans un dossier temporaire qui ne contient que la consigne |
 
-Pour la dernière ligne, le dossier vide n'est pas une prison. `--ro` demande la lecture seule, il n'interdit pas de lire ailleurs. Une IA trompée par une news pourrait ouvrir un fichier dont elle connaît le chemin complet, et elle charge aussi les instructions personnelles de l'utilisateur. Pour fermer cet accès, choisir `qwen` ou `claude` dans `reglages.toml`.
+Pour la dernière ligne, le dossier vide n'est pas une prison. `--ro` demande la lecture seule. Nous n'avons pas vérifié qu'il empêche de lire ailleurs, donc il faut supposer que non : une IA trompée par une news pourrait ouvrir un fichier dont elle connaît le chemin complet. Pour fermer cet accès, choisir `qwen` ou `claude` dans `reglages.toml`.

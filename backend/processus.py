@@ -49,15 +49,16 @@ def ouvrir(cmd: list[str], **options) -> subprocess.Popen:
         return subprocess.Popen(cmd, start_new_session=True, **options)
     job = k32.CreateJobObjectW(None, None)
     limites = Limites(drapeaux=FERMER_TUE)
-    if not job or not k32.SetInformationJobObject(job, LIMITES, ctypes.byref(limites), ctypes.sizeof(limites)):
-        raise ctypes.WinError(ctypes.get_last_error())
     try:
+        if not job or not k32.SetInformationJobObject(job, LIMITES, ctypes.byref(limites), ctypes.sizeof(limites)):
+            raise ctypes.WinError(ctypes.get_last_error())
         p = subprocess.Popen(cmd, creationflags=subprocess.CREATE_NO_WINDOW | SUSPENDU, **options)
         if not k32.AssignProcessToJobObject(job, int(p._handle)) or ntdll.NtResumeProcess(int(p._handle)):
             p.kill()
             raise OSError("programme impossible à surveiller")
     except BaseException:
-        k32.CloseHandle(job)
+        if job:
+            k32.CloseHandle(job)
         raise
     p.job = job
     return p

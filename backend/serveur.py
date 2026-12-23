@@ -47,8 +47,8 @@ class Salle:
         with self.verrou:
             if self.en_cours():
                 raise RuntimeError(textes.dire("deja_en_cours"))
-            if self.processus:
-                arreter(self.processus)  # ferme le groupe de la réunion d'avant
+            if self.processus and not arreter(self.processus):  # reste de la réunion d'avant
+                raise RuntimeError(textes.dire("arret_impossible"))
             reglages.actuels.cache_clear()
             reglages.actuels()  # une erreur dans reglages.toml s'affiche dans la page, avant de lancer
             id_ = reunion.creer(question, montant)
