@@ -10,7 +10,7 @@ import threading
 
 import pytest
 
-from backend import reglages, textes
+from backend import reglages, serveur, textes
 from backend.chemins import FRONTEND, RACINE, REGLAGES
 from backend.ia import qwen
 
@@ -63,7 +63,7 @@ def test_langues_completes():
     champs = lambda x: {c for _, c, _, _ in string.Formatter().parse(x) if c}
     for f in (FRONTEND / "langues").glob("*.json"):
         d = json.loads(f.read_text(encoding="utf-8"))
-        for partie in ("equipes", "journal", "page"):
+        for partie in ("equipes", "ias", "journal", "page"):
             assert d[partie].keys() == FR[partie].keys(), f.name
         for partie in ("journal", "page"):
             assert all(champs(d[partie][k]) == champs(v) for k, v in FR[partie].items()), f.name
@@ -95,3 +95,51 @@ def test_autre_programme_sur_le_port_local(monkeypatch):
         s.shutdown()
         s.server_close()
     assert recus == []
+
+
+def copie(tmp_path, texte=VRAI):
+    f = tmp_path / "reglages.toml"
+    f.write_bytes(texte.encode("utf-8"))
+    return f
+
+
+def demande(f, **change):
+    d = {r: {"ia": e["ia"], "relais": e["relais"]} for r, e in reglages.choix(f).items()}
+    return {r: {**e, **change.get(r, {})} for r, e in d.items()}
+
+
+@pytest.mark.parametrize("texte", [VRAI, VRAI.replace("\n", "\r\n")])
+def test_enregistrer_ne_change_que_les_ia(tmp_path, texte):
+    f = copie(tmp_path, texte)
+    reglages.enregistrer(demande(f, controle={"ia": "claude/opus", "relais": "qwen"}), f)
+    avant, apres = texte.splitlines(keepends=True), f.read_bytes().decode("utf-8").splitlines(keepends=True)
+    changees = [b for a, b in zip(avant, apres, strict=True) if a != b]
+    assert [x.split("#")[0].strip() for x in changees] == ['ia = "claude/opus"', 'relais = "qwen"']
+    assert reglages.charger(f).equipes["controle"].ias == (("claude", "opus"), ("qwen", ""))
+    assert [x.name for x in tmp_path.iterdir()] == ["reglages.toml"]
+
+
+@pytest.mark.parametrize("change", [
+    {"veille": {"ia": "antigravity/gemini-4-neon-medium"}},  # Radar lit le web : jamais une IA qui lit le PC
+    {"controle": {"ia": 'claude"\nvote = 0'}}, {"controle": {"ia": ""}}, {"controle": {"ia": None}},
+    {"controle": {"ia": "qwen", "relais": "qwen"}}, {"controle": {"delai": 1}},
+])
+def test_reglage_refuse_ne_touche_pas_au_fichier(tmp_path, change):
+    f = copie(tmp_path)
+    with pytest.raises(ValueError):
+        reglages.enregistrer(demande(f, **change), f)
+    assert f.read_bytes() == VRAI.encode("utf-8")
+
+
+def test_choix_proposes_permis_et_nommes(tmp_path):
+    for role, e in reglages.choix(copie(tmp_path)).items():
+        assert {x.split("/")[0] for x in e["choix"]} <= set(reglages.PERMISES[role]) and e["ia"] in e["choix"]
+    assert set(reglages.PROPOSEES) == FR["ias"].keys()
+
+
+def test_pas_de_reglage_pendant_une_reunion(monkeypatch):
+    salle = serveur.Salle()
+    monkeypatch.setattr(salle, "en_cours", lambda: "20260101-000000")
+    monkeypatch.setattr(reglages, "enregistrer", lambda d: pytest.fail("fichier modifié"))
+    with pytest.raises(RuntimeError):
+        salle.regler({})

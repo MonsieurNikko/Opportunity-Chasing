@@ -59,6 +59,12 @@ class Salle:
             self.id = id_
             return id_
 
+    def regler(self, demande: dict) -> None:
+        with self.verrou:
+            if self.en_cours():
+                raise RuntimeError(textes.dire("reglages_occupes"))
+            reglages.enregistrer(demande)
+
     def arreter(self) -> None:
         with self.verrou:
             if id_ := self.en_cours():
@@ -102,6 +108,11 @@ class Page(BaseHTTPRequestHandler):
             return self.repondre(200, {"en_cours": en_cours, "evenements": evenements(id_, int(depuis)) if id_ else []})
         if url.path == "/passees":
             return self.repondre(200, passees())
+        if url.path == "/reglages":
+            try:
+                return self.repondre(200, reglages.choix())
+            except ValueError as e:
+                return self.repondre(400, {"erreur": str(e)})
         if not (f := fichiers().get(url.path)):
             return self.repondre(404, {"erreur": "introuvable"})
         corps = f.read_bytes()
@@ -121,10 +132,13 @@ class Page(BaseHTTPRequestHandler):
             d = json.loads(self.rfile.read(taille) or b"{}")
             if self.path == "/lancer":
                 return self.repondre(200, {"id": self.salle.lancer(str(d.get("question", "")), d.get("montant"))})
+            if self.path == "/reglages":
+                self.salle.regler(d)
+                return self.repondre(200, {"ok": True})
             if self.path == "/arreter":
                 self.salle.arreter()
                 return self.repondre(200, {"ok": True})
-        except (ValueError, AttributeError, RuntimeError) as e:
+        except (ValueError, AttributeError, RuntimeError, OSError) as e:
             return self.repondre(400, {"erreur": str(e)})
         self.repondre(404, {"erreur": "introuvable"})
 

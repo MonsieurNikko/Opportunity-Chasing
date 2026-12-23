@@ -14,6 +14,24 @@ const etat = (depuis = 0) => `/etat?id=${id}&depuis=${depuis}`;
 const laisserRepondre = () => new Promise(setImmediate);
 let chargements = 0;
 
+test('les réglages envoient le choix de chaque équipe', async contexte => {
+  const choix = ['qwen', 'claude/sonnet', 'claude/opus'], equipe = (ia, relais) => ({ ia, relais, choix });
+  const equipes = { decideur: equipe('qwen', 'claude/sonnet'), quant: equipe('qwen', ''), veille: equipe('claude/sonnet', ''), controle: equipe('claude/opus', '') };
+  const { ids, appels } = await ouvrir(contexte, { '/reglages': equipes });
+  let ouvert = false;
+  ids.reglages.showModal = () => { ouvert = true; };
+  ids.reglages.close = () => { ouvert = false; };
+  await ids.regler.cliquer();
+  assert.ok(ouvert);
+  assert.match(ids.famille.textContent, /Radar et Veto/);
+  const [ia, relais] = ids.equipes.children[0].children.slice(1).map(label => label.children[0]);
+  ia.value = 'claude/sonnet'; ia.cliquer('change');
+  assert.equal(relais.value, '');   // une IA ne se remplace pas elle-même
+  await ids.choix.cliquer('submit');
+  assert.ok(!ouvert && !ids.regle.hidden);
+  assert.equal(appels.filter(url => url === '/reglages').length, 2);
+});
+
 async function ouvrir(contexte, reponses = {}, memoire = null) {
   const ids = {}, appels = [], minuteries = new Map(), alertes = [];
   let prochain = 0;

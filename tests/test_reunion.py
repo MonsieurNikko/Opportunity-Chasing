@@ -286,6 +286,8 @@ def test_serveur_refuse_les_autres_sites(monkeypatch, tmp_path):
         assert code("/lancer", bon, b'{"question": "x"}') == 200
         assert code("/lancer", {**bon, "Origin": "https://mechant.example"}, b"{}") == 403
         assert code("/lancer", {**bon, "X-Jeton": "faux"}, b"{}") == 403
+        assert code("/reglages", {**bon, "X-Jeton": "faux"}, b"{}") == 403
+        assert code("/reglages", {}) == 200 and code("/reglages", bon, b"{}") == 400
         assert code("/", {"Host": "mechant.example"}) == 403
         assert code("/../backend/serveur.py", {}) == 404
         assert code("/etat?id=../../x", {}) == 400

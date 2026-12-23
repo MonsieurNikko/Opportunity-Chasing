@@ -4,7 +4,7 @@ Le front-end affiche la salle en 3D et rejoue un fichier d'événements. Le back
 
 ```mermaid
 flowchart LR
-    F["frontend/<br/>index.html, app.js, salle.js"] <-->|"GET /etat, POST /lancer"| S["backend/serveur.py"]
+    F["frontend/<br/>index.html, app.js, salle.js"] <-->|"GET /etat, POST /lancer, /reglages"| S["backend/serveur.py"]
     S -->|"python -m backend.reunion"| R["backend/reunion.py"]
     R --> G["backend/regles.py"]
     R --> E["backend/explication.py"]
@@ -91,7 +91,7 @@ Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acte
 
 ### Changer l'IA d'une équipe
 
-Modifier `ia` ou `relais` dans `reglages.toml`. Aucun code à toucher.
+Dans la page, bouton « Réglages ». Ou modifier `ia` et `relais` dans `reglages.toml`. Aucun code à toucher. Pour proposer un modèle de plus dans la page : l'ajouter à `PROPOSEES` (`backend/reglages.py`) et lui donner un nom dans `ias` de chaque fichier de `frontend/langues/`.
 
 ### Ajouter une langue
 

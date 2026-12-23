@@ -83,7 +83,7 @@ Aucune clé d'API payante n'est nécessaire : Claude et Gemini utilisent vos for
 
 ### Choisir les modèles
 
-Ouvrez `reglages.toml` et changez la ligne de l'équipe :
+Dans la page, cliquez sur « Réglages » et choisissez une IA et un remplaçant pour chaque équipe. Vous pouvez aussi modifier `reglages.toml` à la main :
 
 ```toml
 [equipes.controle]

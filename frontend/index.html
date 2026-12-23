@@ -22,9 +22,11 @@
       <div class="montant"><input id="montant" type="number" inputmode="decimal" min="1" max="1000000" step="any" placeholder="150"><span>€</span></div>
       <button id="lancer" class="principal" type="submit" data-t="reunir"></button>
       <p class="erreur" id="erreur" role="alert" hidden></p>
+      <p id="regle" role="status" hidden></p>
       <div class="autres">
         <button type="button" class="lien" id="demo" data-t="voir_demo"></button>
         <button type="button" class="lien" id="animer" hidden></button>
+        <button type="button" class="lien" id="regler" data-t="reglages"></button>
         <div class="passees" id="bloc-passees" hidden>
           <label for="passees" class="lecteur" data-t="revoir"></label>
           <select id="passees"></select>
@@ -74,6 +76,20 @@
     <p id="sans3d" hidden data-t="sans3d"></p>
   </section>
 </main>
+<dialog id="reglages" aria-labelledby="reglages-titre">
+  <form id="choix">
+    <h2 id="reglages-titre" data-t="reglages_titre"></h2>
+    <p data-t="reglages_aide"></p>
+    <div id="equipes"></div>
+    <p id="famille" role="status" hidden></p>
+    <p class="fixe" data-t="reglages_fixe"></p>
+    <p class="erreur" id="erreur-reglages" role="alert" hidden></p>
+    <div class="actions">
+      <button type="submit" class="principal" id="enregistrer" data-t="enregistrer"></button>
+      <button type="button" class="second" id="fermer" data-t="annuler"></button>
+    </div>
+  </form>
+</dialog>
 <script type="module" src="app.js"></script>
 </body>
 </html>

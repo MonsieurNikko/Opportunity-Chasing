@@ -38,6 +38,17 @@ button { font: inherit; cursor: pointer; border: 0; }
 .passees button:disabled { opacity: .6; cursor: default; }
 .erreur { margin-top: 1rem; background: #f3dcd3; color: #8a1a0f; padding: .75rem 1rem; border-radius: 6px; }
 
+#regle { margin-top: 1rem; color: var(--doux); }
+dialog { width: min(44rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 2rem; border: 0; border-radius: 10px; background: var(--fond); color: var(--clair); overflow-y: auto; }
+dialog::backdrop { background: rgb(6 18 15 / .7); }
+dialog p { margin-top: .8rem; color: var(--doux); }
+dialog .erreur { color: #8a1a0f; }
+dialog .actions { margin-top: 1.5rem; }
+fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1.4rem 0 0; padding: 0; border: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: .5rem; font-weight: 700; }
+fieldset select { margin-top: .3rem; padding: .65rem .8rem; }
+#famille { color: var(--soleil); }
+
 #suivi { display: flex; flex-direction: column; min-height: 100%; container-type: inline-size; }
 .drapeau { align-self: flex-start; background: var(--clair); color: var(--encre); font-weight: 700; padding: .35rem .8rem; border-radius: 4px; margin-bottom: 1.25rem; }
 h2 { font-size: clamp(1.9rem, 2.7vw, 2.75rem); line-height: 1.04; letter-spacing: -.025em; font-weight: 800; text-wrap: balance; overflow-wrap: anywhere; }
@@ -121,6 +132,8 @@ body[data-etat="boss"] #bulle::after { left: -21px; top: 42%; bottom: auto; bord
   body[data-etat="boss"]:has(#explique[hidden]) :is(#resultat, #sujet, #phase) { display: none; }
   #suite { width: 100%; min-height: 48px; }
   .actions button { min-height: 44px; }
+  dialog { padding: 1.25rem; }
+  fieldset { grid-template-columns: 1fr; gap: .7rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   #verdict, #journal li { animation: apparait .3s both; }

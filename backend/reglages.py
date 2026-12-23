@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import functools
+import os
 from pathlib import Path
 import re
 import tomllib
@@ -18,6 +19,10 @@ from backend.chemins import FRONTEND, REGLAGES
 # Le Boss n'a pas de fichier de consigne, dont agent-run a besoin.
 PERMISES = {"decideur": ("qwen", "claude"), "veille": ("claude",),
             "quant": ("qwen", "claude", "antigravity", "copilot"), "controle": ("qwen", "claude", "antigravity", "copilot")}
+
+# Proposées dans la page. Le fichier accepte aussi d'autres modèles.
+PROPOSEES = ("qwen", "claude/haiku", "claude/sonnet", "claude/opus",
+             "antigravity/gemini-4-hydrogen-medium", "antigravity/gemini-4-neon-medium", "antigravity/gemini-4-carbon-medium")
 
 
 @dataclass(frozen=True)
@@ -91,3 +96,40 @@ def charger(chemin: Path = REGLAGES) -> Reglages:
 def actuels() -> Reglages:
     """Une seule lecture par programme : une réunion garde les mêmes réglages du début à la fin."""
     return charger()
+
+
+def choix(chemin: Path = REGLAGES) -> dict:
+    """Ce que la page montre : l'IA et le remplaçant de chaque équipe, et ce qu'elle peut prendre."""
+    r = {}
+    for role, e in charger(chemin).equipes.items():
+        ias = [f"{nom}/{modele}" if modele else nom for nom, modele in e.ias]
+        permises = [x for x in PROPOSEES if x.split("/")[0] in PERMISES[role]]
+        r[role] = {"ia": ias[0], "relais": ias[1] if len(ias) > 1 else "", "choix": permises + [x for x in ias if x not in permises]}
+    return r
+
+
+def enregistrer(demande: dict, chemin: Path = REGLAGES) -> None:
+    """Change seulement les lignes « ia » et « relais ». Le reste du fichier, commentaires compris, ne bouge pas."""
+    charger(chemin)  # un fichier déjà cassé se corrige à la main : on ne l'aggrave pas
+    _table(demande, "equipes", set(PERMISES))
+    lignes, role = chemin.read_bytes().decode("utf-8").splitlines(keepends=True), None
+    for r, e in demande.items():
+        _table(e, f"equipes.{r}", {"ia", "relais"})
+        _ia(e["ia"], r, "ia")
+        if e["relais"] != "":
+            _ia(e["relais"], r, "relais")
+        if e["ia"] == e["relais"]:
+            raise ValueError(f"reglages.toml, equipes.{r} : le remplaçant doit être une autre IA")
+    for i, ligne in enumerate(lignes):
+        if m := re.match(r"\s*\[(?:equipes\.(\w+))?", ligne):
+            role = m[1]
+        elif role and (m := re.match(r"(\s*(ia|relais)\s*=\s*)(\"[^\"]*\"|'[^']*')", ligne)):
+            lignes[i] = f'{m[1]}"{demande[role][m[2]]}"{ligne[m.end():]}'
+    essai = chemin.with_suffix(".essai")
+    try:
+        essai.write_bytes("".join(lignes).encode("utf-8"))
+        if {k: {"ia": v["ia"], "relais": v["relais"]} for k, v in choix(essai).items()} != demande:
+            raise ValueError("reglages.toml est écrit d'une façon que la page ne sait pas modifier. Change-le à la main")
+        os.replace(essai, chemin)
+    finally:
+        essai.unlink(missing_ok=True)
