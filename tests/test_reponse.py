@@ -10,7 +10,7 @@ import pytest
 from backend import journal, regles, reunion, textes
 
 QUESTIONS = json.loads((Path(__file__).parent / "questions_tri.json").read_text(encoding="utf-8"))
-PRIX = {"ok": True, "nom": "Test SA", "prix": 10, "devise": "EUR", "perime": False, "courbe": [7777, 8888], "alertes": ["Alerte du script."]}
+PRIX = {"ok": True, "nom": "Test SA", "prix": 10, "devise": "EUR", "perime": False, "courbe": [7777, 8888], "alertes": ["Ratio gap."], "volatilite_annuelle_pct": 80}
 MISE = {"ok": True, "mise_eur": 90.0, "perte_max_eur": 92.0, "stop_prix": 8.0, "alertes": []}
 URL = "https://exemple.test/" + "a" * 400
 NEWS = {"ok": True, "articles": [{"titre": "Le marché recule", "source": "S", "url": URL}, {"titre": "t", "url": "javascript:1"}]}
@@ -160,7 +160,7 @@ def test_montant_ecrit_par_python(tmp_path):
     d, _, appels, prompts = jouer(tmp_path, "montant", "TEST", 150, question="Combien je mets avec 150 € sur Test ?")
     assert prompts == [] and sorted(appels) == [("marche", "mise", "150.0", "TEST"), ("marche", "snapshot", "TEST")]
     assert all(x in texte_de(d) for x in ("150 €", "90 €", "92 €", "8 €"))
-    assert d["explication"][1] == {"cle": "a_savoir", "texte": "Alerte du script.", "sources": []}
+    assert d["explication"][1] == {"cle": "a_savoir", "texte": " ".join(textes.dire(c) for c in ("al_bouge", "al_mise_reduite", "al_saut")), "sources": []}
     assert d["explication"][-1]["texte"] == textes.dire("rep_pas_un_conseil")
 
 

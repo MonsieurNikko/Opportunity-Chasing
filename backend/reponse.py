@@ -9,6 +9,7 @@ import re
 import sys
 
 from backend import explication, textes
+from backend.outils.marche import VOLATILITE_ABERRANTE_PCT
 from backend.regles import EQUIPES_PAR_TYPE, extraire_json, mise_valide, prix_valide
 
 CONSIGNES = {
@@ -16,7 +17,8 @@ CONSIGNES = {
                   "Réponds seulement à la partie qui parle de bourse ou d'investissement et ignore le reste. S'il n'y en a pas, laisse « texte » vide.",
     "marche": "Explique ce qui se passe, uniquement d'après <donnees>, jamais d'après ce que tu sais d'ailleurs. "
               "Trois phrases courtes au plus. N'écris pas de date. Écris les nombres en chiffres et seulement s'ils sont dans <donnees>. "
-              "Si les données ne répondent pas à la question, laisse « texte » vide.",
+              "Si la cause ou la période demandée n'y est pas, dis-le clairement, puis donne ce que les données montrent de plus proche. "
+              "Laisse « texte » vide seulement si aucune donnée n'a de rapport avec la question.",
 }
 
 
@@ -75,6 +77,16 @@ def marche(r, question: str, ticker: str | None, encoder, reduire) -> tuple[list
     return [("reponse", x["texte"].strip(), sources)], nom
 
 
+def alertes(prix: dict, mise: dict, montant: float) -> list[str]:
+    """Les alertes des scripts sont techniques : les mêmes seuils, dits avec des mots de tous les jours."""
+    haut = lambda cle, seuil: isinstance(prix.get(cle), (int, float)) and prix[cle] > seuil
+    volume = prix.get("volume_moyen_eur")
+    codes = {"al_prix_douteux": haut("volatilite_annuelle_pct", VOLATILITE_ABERRANTE_PCT), "al_bouge": haut("volatilite_annuelle_pct", 60),
+             "al_deja_monte": haut("rendement_1m_pct", 25), "al_peu_echange": isinstance(volume, (int, float)) and volume < 100_000,
+             "al_mise_reduite": mise["mise_eur"] < montant, "al_saut": True}
+    return [textes.dire(c) for c, vrai in codes.items() if vrai]
+
+
 def montant_calcule(r, ticker: str, montant: float) -> tuple[list, str]:
     """(explication, nom). Aucune IA : Python écrit tous les montants."""
     with ThreadPoolExecutor(2) as ex:
@@ -85,7 +97,6 @@ def montant_calcule(r, ticker: str, montant: float) -> tuple[list, str]:
         return [("reponse", textes.dire("prix_introuvable"), [])], ticker
     nom = prix.get("nom") or ticker
     r.j("entreprise", "controle", nom, ticker=ticker, prix=prix["prix"], devise=prix.get("devise"), courbe=prix.pop("courbe", None))
-    alertes = list(prix.get("alertes") or [])
     code = ""
     if prix.get("perime") is not False:
         code = "prix_perime"
@@ -97,12 +108,10 @@ def montant_calcule(r, ticker: str, montant: float) -> tuple[list, str]:
         etapes = [("reponse", textes.dire(code), [])]
     else:
         devise = "€" if prix.get("devise") == "EUR" else prix.get("devise") or ""
-        alertes += mise.get("alertes") or []
         etapes = [("reponse", textes.dire("rep_montant", nom=nom, montant=explication.montant(montant), mise=explication.montant(mise["mise_eur"]),
                                           perte=explication.montant(mise["perte_max_eur"]), stop=f"{explication.montant(mise['stop_prix'])} {devise}".strip()),
                    [{"titre": textes.dire("expl_source_vault")}])]
-    if alertes:
-        etapes.append(("a_savoir", " ".join(map(str, alertes)), []))
+        etapes.append(("a_savoir", " ".join(alertes(prix, mise, montant)), []))
     return etapes, nom
 
 

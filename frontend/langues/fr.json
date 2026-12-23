@@ -68,6 +68,12 @@
     "rep_manque_titre": "Il me manque le titre. Demande par exemple : combien je mets sur Nvidia avec 150 € ?",
     "rep_manque_montant": "Il me manque le montant. Demande par exemple : combien je mets sur Nvidia avec 150 € ?",
     "rep_manque_tout": "Il me manque le titre et le montant. Demande par exemple : combien je mets sur Nvidia avec 150 € ?",
+    "al_prix_douteux": "Le prix lu semble faux : vérifie-le chez ton courtier avant tout.",
+    "al_bouge": "Son prix bouge très fort.",
+    "al_deja_monte": "Il a déjà beaucoup monté ce mois-ci.",
+    "al_peu_echange": "Peu de gens l'échangent : tu pourrais avoir du mal à revendre.",
+    "al_mise_reduite": "La mise est réduite pour limiter ta perte.",
+    "al_saut": "Si le prix chute d'un coup, tu vendras peut-être plus bas que prévu.",
     "rep_montant": "Pour {nom}, avec {montant} €, le calcul donne une mise de {mise} € au plus. Frais compris, la perte possible est de {perte} €. Prix de sortie calculé : {stop}."
   },
   "page": {

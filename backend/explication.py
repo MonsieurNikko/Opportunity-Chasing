@@ -49,7 +49,7 @@ def phrase_sure(texte, connus: set[float]) -> bool:
 
 
 def montant(x: float) -> str:
-    return f"{x:.4f}".rstrip("0").rstrip(".").replace(".", ",")
+    return f"{x:.{2 if x >= 1 else 4}f}".rstrip("0").rstrip(".").replace(".", ",")
 
 
 def sources_citees(x: dict, liens: list) -> list:
