@@ -226,9 +226,11 @@ def test_controle_en_panne_bloque_l_achat(tmp_path):
     (None, "modeles_non_valides"),
     ("{abîmé", "modeles_non_valides"),
     ('{"resultats": {}}', "modeles_non_valides"),
-    ('{"resultats": {"a": {"21": {"peut_voter": "oui"}}}}', "modeles_ecartes"),
-    ('{"resultats": {"a": {"5": {"peut_voter": true}, "21": {"peut_voter": false}}}}', "modeles_ecartes"),
-    ('{"resultats": {"a": {"21": {"peut_voter": false}}, "b": {"21": {"peut_voter": true}}}}', None),
+    ('{"resultats": {"chronos-3-base": {"21": {"peut_voter": true}}}}', "modeles_non_valides"),  # anciens modèles
+    ('{"resultats": {"chronos-3-large": {"21": {"peut_voter": true}}}}', "modeles_non_valides"),  # test inachevé
+    ('{"resultats": {"chronos-3-large": {"21": {"peut_voter": "oui"}}, "kronos-base": {"21": {"peut_voter": false}}}}', "modeles_ecartes"),
+    ('{"resultats": {"chronos-3-large": {"5": {"peut_voter": true}, "21": {"peut_voter": false}}, "kronos-base": {"21": {"peut_voter": false}}}}', "modeles_ecartes"),
+    ('{"resultats": {"chronos-3-large": {"21": {"peut_voter": false}}, "kronos-base": {"21": {"peut_voter": true}}}}', None),
 ])
 def test_droit_de_vote_d_oracle(monkeypatch, tmp_path, contenu, attendu):
     f = tmp_path / "evaluation.json"

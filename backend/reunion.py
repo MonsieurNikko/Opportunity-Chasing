@@ -51,14 +51,16 @@ ROLES = {
 }
 
 
+# Les mêmes que MODELES dans backend/outils/prevision.py, trop lourd à importer ici : un test compare les deux.
+MODELES_ORACLE = ("chronos-3-large", "kronos-base")
+
+
 def refus_prevision() -> str | None:
     """Pourquoi Oracle ne vote pas, ou None. Seul le résultat enregistré du test donne le droit de vote."""
     try:
         resultats = json.loads(EVALUATION.read_text(encoding="utf-8"))["resultats"]
-        votes = [r["21"]["peut_voter"] is True for r in resultats.values()]
+        votes = [r["21"]["peut_voter"] is True for r in (resultats[m] for m in MODELES_ORACLE)]
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return "modeles_non_valides"
-    if not votes:
         return "modeles_non_valides"
     return None if any(votes) else "modeles_ecartes"
 

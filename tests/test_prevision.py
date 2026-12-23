@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from backend import reunion
 from backend.outils import prevision as p
 
 
@@ -92,6 +93,10 @@ def test_metriques_et_vote():
     assert parfait["precision_sens_pct"] == 100 and parfait["precision_toujours_monter_pct"] == 50
     assert parfait["brier_reference"] == 0.25 and parfait["peut_voter"]
     assert not p.metriques([{**ligne, "p": 0.9} for ligne in base])["peut_voter"]
+
+
+def test_la_reunion_connait_les_modeles_actuels():
+    assert reunion.MODELES_ORACLE == p.MODELES
 
 
 def test_prevoir_erreur_claire_si_evaluation_obsolete(tmp_path, monkeypatch):
