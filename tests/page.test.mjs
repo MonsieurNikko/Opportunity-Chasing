@@ -113,6 +113,7 @@ test('l’explication du Boss s’écrit, même pour une ancienne réunion ou un
   assert.deepEqual(await lire({}), ancienne);
   assert.deepEqual(await lire({ explication: [null, { cle: 'inconnue', texte: 'x' }, { cle: 'agir', texte: 3 }] }), ancienne);
   assert.deepEqual(await lire({ explication: [{ cle: 'agir', texte: 'Tu attends.', sources: 'x' }] }), [['Ce que tu fais', 'Tu attends.']]);
+  assert.deepEqual(await lire({ risque: { a: 1 }, sortie: 12, liens: 'x' }), ancienne.slice(0, 2));
 });
 
 test('un replay quitté ne remplace jamais le direct lancé ensuite', async contexte => {

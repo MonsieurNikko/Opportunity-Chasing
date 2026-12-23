@@ -458,8 +458,7 @@ export function creerSalle(toile, { calme = false, image, marge = () => 0 } = {}
       const but = new T.Vector3(0, 0, 4.35);
       chef.devant = true; orateur = null;
       for (const v of Object.values(pancartes)) v.visible = false;
-      const etroit = !marge();
-      Object.assign(camCible, { d: etroit ? .27 : .235, x: etroit ? 0 : 1.12, y: etroit ? 1.2 : 1.32, z: 4.35, h: .07, a: .05 });
+      cadrerBoss();
       if (calme) { chef.g.position.copy(but); chef.assis = 0; relancer(); return Promise.resolve(); }
       chef.chemin = [new T.Vector3(0, .1, 1.25), new T.Vector3(0, 0, 1.75), but]; chef.attente = .45;
       relancer();
@@ -481,6 +480,10 @@ export function creerSalle(toile, { calme = false, image, marge = () => 0 } = {}
     renduUnique: () => { besoin = true; relancer(); },
   };
 
+  function cadrerBoss() {
+    const etroit = !marge();
+    Object.assign(camCible, { d: etroit ? .27 : .235, x: etroit ? 0 : 1.12, y: etroit ? 1.2 : 1.32, z: 4.35, h: .07, a: .05 });
+  }
   function finirEntree() { api._assis?.(); api._assis = null; finEntree = null; }
 
   // ---------- Fil entre deux équipes : des perles vont de celui qui parle à celui qui écoute ----------
@@ -629,6 +632,7 @@ export function creerSalle(toile, { calme = false, image, marge = () => 0 } = {}
     camera.aspect = l / h;
     camera.setViewOffset(l, h, -m / 2, 0, l, h);
     recul = m ? Math.max(20.5, 27.5 / ((l - m) / h)) : 23 / Math.min(1, l / h);   // téléphone : on se rapproche de la table
+    if (chef.devant) cadrerBoss();
     camera.updateProjectionMatrix(); besoin = true; relancer();
   }
   new ResizeObserver(tailler).observe(toile);

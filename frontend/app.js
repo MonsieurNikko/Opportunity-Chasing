@@ -136,7 +136,7 @@ async function jouer(l, ev, instantane) {
 let entreprise = null;
 function ecranPrix(lignes) {
   const { ticker, texte, prix, devise, courbe } = entreprise ?? {}, montant = prix == null ? '' : prixLocal(prix, devise);
-  if (!(courbe?.length > 1)) return { haut: ticker, gros: texte, bas: montant };
+  if (!(courbe?.length > 1 && courbe[0] > 0)) return { haut: ticker, gros: texte, bas: montant };
   const ecart = courbe.at(-1) / courbe[0] - 1;
   return { haut: t('sur_6_mois', { ticker }), gros: texte, droite: montant, courbe, lignes, montee: ecart >= 0,
     sousDroite: t('ecart_6_mois', { ecart: new Intl.NumberFormat(langue, { style: 'percent', signDisplay: 'always' }).format(ecart) }),
@@ -149,8 +149,8 @@ function etapes(ev, raison) {
   return lues.length ? lues : [
     { cle: 'decision', texte: t(`decision_${ev.verdict}`, { nom: ev.nom }) },
     { cle: 'pourquoi', texte: raison, sources: ev.liens }, { cle: 'risque', texte: ev.risque },
-    { cle: 'agir', texte: ev.sortie && t('change_avis', { sortie: ev.sortie }) },
-  ].filter(e => e.texte);
+    { cle: 'agir', texte: typeof ev.sortie === 'string' && ev.sortie && t('change_avis', { sortie: ev.sortie }) },
+  ].filter(e => typeof e.texte === 'string' && e.texte);
 }
 function ecranEtape(cle, ev) {
   const { mise, perte } = montantsVerdict(ev);
@@ -169,12 +169,16 @@ function ecrireSources(sources, parent) {
     if (/^https:\/\//.test(s.url ?? '')) { const a = element('a', s.titre || s.url, p); a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; } else p.textContent = s.titre ?? '';
   }
 }
+let silence;
 function parlerDevant(titre, texte, bouton) {
   devant = true;
   $('boss').hidden = false; $('bulle').ariaHidden = null;
   $('suite').textContent = bouton;
   dire('decideur', texte);
   $('bulle').children[0].textContent = titre;
+  // Il parle le temps de sa phrase, puis attend : la salle peut alors se reposer.
+  clearTimeout(silence);
+  silence = setTimeout(() => { if (devant) salle.parler(null); }, 1500 + texte.length * 45);
   $('suite').focus({ preventScroll: true });
 }
 async function expliquer(l, ev, raison, instantane, ecranVerdict) {
@@ -253,7 +257,7 @@ async function montrerVerdict(l, ev, raison, instantane) {
 function terminer(texte) {
   if (!lecture.explique) dire(null);
   if (texte) { $('phase').textContent = texte; noter(null, texte); }
-  for (const c of ACTEURS) salle?.etat(c, 'repos');
+  for (const c of ACTEURS) { salle?.etat(c, 'repos'); etiquettes[c].e.classList.remove('pense'); }
   const focus = document.activeElement;
   $('arreter').hidden = $('passer').hidden = $('quitter').hidden = true;
   $('nouvelle').hidden = $('revoir').hidden = false;
