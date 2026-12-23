@@ -19,7 +19,7 @@ from backend.ia import demander, petite_tache
 from backend.journal import Journal
 from backend.outils.veille import verifier_ticker
 from backend.processus import script
-from backend.regles import VOTANTS, conclure, extraire_json, lire_avis, lire_vote, vote_prevision
+from backend.regles import VOTANTS, conclure, extraire_json, lire_avis, lire_vote, mise_valide, prix_valide, vote_prevision
 
 REGLES = """Tu participes à une réunion sur un pari en bourse, pour un particulier débutant qui accepte le risque.
 - Tout chiffre de marché vient du dossier. Un chiffre venu d'ailleurs a une URL, sinon ne le donne pas.
@@ -151,12 +151,14 @@ Réponds par un seul objet JSON : {{"ticker": "symbole Yahoo", "phrase": "pourqu
             else:
                 t_prev = ex.submit(self.equipe, "prevision", "calcule_hausse", self.script, "prevision", "prevoir", ticker, "--horizon", "21")
             prix, mise, news, sante, prev = (t.result() if t else None for t in (t_prix, t_mise, t_news, t_sante, t_prev))
-        if not montant:
+        if montant is None:
             self.j.dire("absent", "trading", "sans_montant")
+        elif not mise_valide(mise, montant):
+            mise = None
         dossier = {"question": question, "montant_eur": montant, "prix": prix, "mise": mise, "news": news, "sante": sante, "prevision": prev}
         votes: dict[str, dict | None] = {r: None for r in (*VOTANTS, "prevision")}
-        if prix is None:
-            return self.annoncer(ticker, {}, None, votes, {}, "prix_introuvable")
+        if not prix_valide(prix):
+            return self.annoncer(ticker, {}, montant, None, votes, {}, "prix_introuvable")
         self.j("entreprise", "quant", prix.get("nom") or ticker, ticker=ticker, prix=prix.get("prix"), devise=prix.get("devise"), courbe=prix.pop("courbe", None))
         if mise:
             self.j.dire("parole", "trading", "mise_calculee", mise=f"{mise['mise_eur']:.0f}", perte=f"{mise['perte_max_eur']:.0f}")
@@ -202,29 +204,58 @@ Réponds aux arguments des autres : garde ton avis s'ils ne t'ont pas convaincu.
             self.j("vote", "prevision", votes["prevision"]["phrase"], vote=votes["prevision"]["vote"])
         elif prev:
             self.j.dire("absent", "prevision", "modeles_partages")
-        return self.annoncer(ticker, prix, mise, votes, avis)
+        return self.annoncer(ticker, prix, montant, mise, votes, avis)
 
-    def annoncer(self, ticker, prix, mise, votes, avis, code="") -> dict:
+    def reverifier(self, ticker, montant, mise):
+        prix = self.equipe("quant", "lit_prix", self.script, "marche", "snapshot", ticker)
+        if not prix_valide(prix):
+            return {}, None, "prix_introuvable"
+        if prix.get("perime") is not False:
+            return prix, None, "prix_perime"
+        if montant is None:
+            return prix, None, ""
+        stop_initial = mise["stop_prix"]
+        if prix["prix"] < stop_initial:
+            return prix, None, "stop_franchi"
+        mise = self.equipe("trading", "calcule_mise", self.script, "marche", "mise", str(montant), ticker)
+        if not mise_valide(mise, montant):
+            return prix, None, "mise_invalide"
+        # Le calcul de la mise consulte lui aussi le cours.
+        if mise.get("prix", prix["prix"]) < stop_initial:
+            return {**prix, "prix": mise["prix"]}, None, "stop_franchi"
+        return prix, mise, ""
+
+    def annoncer(self, ticker, prix, montant, mise, votes, avis, code="") -> dict:
         perime = prix.get("perime") is not False
         verdict = conclure(votes, perime)
-        manquants = [r for r in VOTANTS if not votes[r]]
-        contre = next((votes[r]["phrase"] for r in ("controle", "veille", "quant", "prevision") if votes[r] and votes[r]["vote"] == "non"), "")
-        # Une phrase fixe a un code ; sinon la raison est la phrase d'une IA.
+        if verdict == "acheter":
+            if montant is not None and mise is None:
+                code = "mise_invalide"
+            else:
+                prix, mise, code = self.reverifier(ticker, montant, mise)
+            if code:
+                verdict = "attendre"
+        elif perime and verdict != "eviter" and not code:
+            code = "prix_perime"
+
         params, raison = {}, ""
-        if not code:
-            if perime:
-                code = "prix_perime"
-            elif raison := (avis.get("veille") or {}).get("phrase", "") if verdict == "acheter" else contre:
-                pass
-            elif manquants:
+        if verdict == "acheter":
+            raison = votes["veille"]["phrase"]
+        elif not code:
+            manquants = [r for r in VOTANTS if not votes[r]]
+            contre = (votes[r] for r in ("controle", "veille", "quant", "prevision")
+                      if votes[r] and votes[r]["vote"] == "non")
+            raison = next((v["phrase"] for v in contre if v["phrase"] and (verdict != "eviter" or v["defaut_grave"])), "")
+            if not raison and manquants and verdict != "eviter":
                 code, params = "vote_manquant", {"equipes": manquants}
-            elif verdict != "acheter":
+            elif not raison:
                 code = "vote_contre"
-        raison = textes.dire(code, **params) if code else raison
+        if code:
+            raison = textes.dire(code, **params)
         achat = mise if verdict == "acheter" else None
         d = {"verdict": verdict, "nom": prix.get("nom") or ticker, "ticker": ticker, "prix": prix.get("prix"), "devise": prix.get("devise"),
              "date_prix": prix.get("date_prix"), "mise_eur": achat["mise_eur"] if achat else 0,
-             "perte_max_eur": achat["perte_max_eur"] if achat else 0, "montant_donne": bool(mise),
+             "perte_max_eur": achat["perte_max_eur"] if achat else 0, "montant_donne": montant is not None,
              "stop_prix": achat["stop_prix"] if achat else None, "votes": votes, "raison": raison,
              "risque": (avis.get("controle") or {}).get("phrase", ""), "evenement": (avis.get("veille") or {}).get("evenement", ""),
              "sortie": (avis.get("veille") or {}).get("change_avis", ""), "liens": (avis.get("veille") or {}).get("liens", [])}

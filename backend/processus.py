@@ -25,7 +25,7 @@ def tuer(pid: int) -> None:
         os.kill(pid, 9)
 
 
-def executer(cmd: list[str], entree: str = "", *, delai: int) -> str:
+def executer(cmd: list[str], entree: str = "", *, delai: int, outil: bool = False) -> str:
     # Une IA lancée depuis une session Claude ne doit pas se croire dans cette session.
     env = {k: v for k, v in os.environ.items()
            if k != "CLAUDECODE" and (not k.startswith("CLAUDE_CODE_") or k == "CLAUDE_CODE_OAUTH_TOKEN")}
@@ -41,9 +41,18 @@ def executer(cmd: list[str], entree: str = "", *, delai: int) -> str:
         raise RuntimeError(f"pas de réponse après {delai} s") from None
     if p.returncode == 75:
         raise RuntimeError("quota épuisé")
-    if p.returncode and not sortie.strip():
+    if p.returncode:
+        if outil and p.returncode == 1 and sortie.strip():
+            verifier_outil(sortie)
         raise RuntimeError((erreurs.strip().splitlines() or [f"code {p.returncode}"])[-1][:200])
     return sortie
+
+
+def verifier_outil(sortie: str) -> dict:
+    d = extraire_json(sortie, "ok")
+    if not d["ok"]:
+        raise RuntimeError(str(d.get("erreur", "échec"))[:200])
+    return d
 
 
 def script(nom: str, *args: str) -> dict:
@@ -52,7 +61,4 @@ def script(nom: str, *args: str) -> dict:
         cmd = [shutil.which("uv") or "uv", "run", "--script", str(PREVISION), *args]
     else:
         cmd = [sys.executable, "-m", f"backend.outils.{outil}", *args]
-    d = extraire_json(executer(cmd, delai=actuels().delai_outils), "ok")
-    if not d["ok"]:
-        raise RuntimeError(str(d.get("erreur", "échec"))[:200])
-    return d
+    return verifier_outil(executer(cmd, delai=actuels().delai_outils, outil=True))

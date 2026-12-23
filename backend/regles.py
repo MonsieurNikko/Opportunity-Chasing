@@ -6,12 +6,13 @@ Ne fait aucune entrée-sortie, aucun appel réseau et ne lit aucun fichier."""
 from __future__ import annotations
 
 import json
+import sys
 
 VOTANTS = ("quant", "veille", "controle")
 
 
-def extraire_json(texte: str, cle: str) -> dict:
-    """Dernier objet JSON du texte qui contient la clé attendue."""
+def extraire_json(texte: str, cle: str, *, unique: bool = False) -> dict:
+    """Dernier objet avec la clé attendue. Pour un avis ou un vote, seul un doublon est admis."""
     trouve, i, lecteur = None, 0, json.JSONDecoder()
     while (i := texte.find("{", i)) >= 0:
         try:
@@ -20,6 +21,9 @@ def extraire_json(texte: str, cle: str) -> dict:
             i += 1
             continue
         if isinstance(d, dict) and cle in d:
+            if unique and trouve is not None and d != trouve:
+                trouve = None
+                break
             trouve = d
         i = fin
     if trouve is None:
@@ -28,7 +32,7 @@ def extraire_json(texte: str, cle: str) -> dict:
 
 
 def lire_avis(texte: str) -> dict:
-    d = extraire_json(texte, "position")
+    d = extraire_json(texte, "position", unique=True)
     confiance = d.get("confiance")
     if d["position"] not in ("acheter", "attendre", "eviter") or type(d.get("defaut_grave")) is not bool \
             or type(confiance) not in (int, float) or not 0 <= confiance <= 100:
@@ -41,10 +45,26 @@ def lire_avis(texte: str) -> dict:
 
 
 def lire_vote(texte: str) -> dict:
-    d = extraire_json(texte, "vote")
+    d = extraire_json(texte, "vote", unique=True)
     if d["vote"] not in ("oui", "non") or type(d.get("defaut_grave")) is not bool:
         raise RuntimeError("vote mal formé")
     return {"vote": d["vote"], "phrase": str(d.get("phrase", ""))[:220], "defaut_grave": d["defaut_grave"]}
+
+
+def nombre_fini(x) -> bool:
+    return type(x) in (int, float) and abs(x) <= sys.float_info.max
+
+
+def prix_valide(prix: dict | None) -> bool:
+    return (isinstance(prix, dict) and prix.get("ok", True) is True
+            and nombre_fini(prix.get("prix")) and prix["prix"] > 0)
+
+
+def mise_valide(mise: dict | None, montant: float) -> bool:
+    return (isinstance(mise, dict) and mise.get("ok", True) is True
+            and ("prix" not in mise or prix_valide(mise))
+            and all(nombre_fini(mise.get(k)) for k in ("mise_eur", "perte_max_eur", "stop_prix"))
+            and 0 < mise["mise_eur"] <= montant and mise["perte_max_eur"] > 0 and mise["stop_prix"] >= 0)
 
 
 def conclure(votes: dict[str, dict | None], perime: bool = False) -> str:
@@ -63,7 +83,9 @@ def vote_prevision(d: dict) -> dict | None:
     sens = set()
     for m in d["modeles"].values():
         if m["peut_voter"]:
-            p = m["probabilite_hausse_pct"]
+            p = m.get("probabilite_hausse_pct")
+            if type(p) not in (int, float) or not 0 <= p <= 100:
+                return None
             sens.add("oui" if p >= 55 else "non" if p <= 45 else None)
     return {"vote": sens.pop(), "phrase": "Le modèle suit sa probabilité de hausse.", "defaut_grave": False} \
         if len(sens) == 1 and None not in sens else None

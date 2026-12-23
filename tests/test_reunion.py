@@ -10,11 +10,13 @@ import urllib.request
 
 import pytest
 
-from backend import ia, journal, regles, reunion, serveur
+from backend import ia, journal, processus, regles, reunion, serveur
 from backend.chemins import FRONTEND
 
 OUI, NON = {"vote": "oui", "defaut_grave": False}, {"vote": "non", "defaut_grave": False}
 GRAVE = {"vote": "non", "defaut_grave": True}
+PRIX = {"ok": True, "nom": "Test SA", "prix": 10, "devise": "EUR", "perime": False}
+MISE = {"ok": True, "mise_eur": 90.0, "perte_max_eur": 92.0, "stop_prix": 8.0}
 
 
 @pytest.mark.parametrize("votes, attendu", [
@@ -41,6 +43,7 @@ def test_prevision_vote_seulement_si_autorisee():
     assert regles.vote_prevision({"modeles": {"a": m(50, True)}}) is None
     assert regles.vote_prevision({"modeles": {"a": m(60, True), "b": m(40, True)}}) is None
     assert regles.vote_prevision({"modeles": {"a": m(60, True), "b": m(20, False)}})["vote"] == "oui"
+    assert regles.vote_prevision({"modeles": {"a": m(60, True), "b": {"peut_voter": True}}}) is None
 
 
 @pytest.mark.parametrize("texte", ["", "je refuse", '{"vote": "peut-être", "defaut_grave": false}', '{"vote": "oui"}', '{"vote": "oui", "defaut_grave": "false"}'])
@@ -49,13 +52,49 @@ def test_vote_illisible_refuse(texte):
         regles.lire_vote(texte)
 
 
-def faux(vote_controle="oui", controle_muet=False, carnet=None):
+@pytest.mark.parametrize("p", [None, True, "60", -1, 101, float("inf"), float("nan")])
+def test_prevision_invalide_impose_l_abstention(p):
+    modeles = {"a": {"peut_voter": True, "probabilite_hausse_pct": p}}
+    assert regles.vote_prevision({"modeles": modeles}) is None
+
+
+@pytest.mark.parametrize("lire, premier, dernier", [
+    (regles.lire_vote, NON, OUI),
+    (regles.lire_avis, {"position": "attendre", "confiance": 60, "defaut_grave": False},
+     {"position": "acheter", "confiance": 60, "defaut_grave": False}),
+])
+def test_reponses_contradictoires_refusees(lire, premier, dernier):
+    a, b = json.dumps(premier), json.dumps(dernier)
+    with pytest.raises(RuntimeError):
+        lire(f"{a}\nCitation : {b}")
+    assert lire(f"{a}\n{a}") == lire(a)
+    assert regles.extraire_json(f"{a}\n{b}", next(iter(dernier))) == dernier
+
+
+def test_programme_en_erreur_refuse_meme_avec_un_vote(monkeypatch):
+    class Programme:
+        returncode = 1
+        sortie = json.dumps(OUI)
+
+        def communicate(self, entree, timeout):
+            return self.sortie, "interrompu"
+
+    monkeypatch.setattr(processus.subprocess, "Popen", lambda *a, **k: Programme())
+    with pytest.raises(RuntimeError, match="interrompu"):
+        processus.executer(["ia"], delai=1)
+    Programme.sortie = '{"ok": true}\n{"ok": false, "erreur": "prix absent"}'
+    with pytest.raises(RuntimeError, match="prix absent"):
+        processus.script("marche", "snapshot", "TEST")
+
+
+def faux(vote_controle="oui", controle_muet=False, carnet=None, marche=None):
     def script(nom, *args):
         if nom == "carnet":
             carnet.append(args)
             return {"ok": True}
-        return {"snapshot": {"ok": True, "nom": "Test SA", "prix": 10, "devise": "EUR", "perime": False},
-                "mise": {"ok": True, "mise_eur": 90.0, "perte_max_eur": 92.0, "stop_prix": 8.0}}.get(args[0], {"ok": True})
+        if nom == "marche" and marche and args[0] in marche:
+            return next(marche[args[0]])
+        return {"snapshot": PRIX.copy(), "mise": MISE.copy()}.get(args[0], {"ok": True})
 
     def demander(role, prompt, dossier, etape):
         if role == "controle" and controle_muet:
@@ -80,10 +119,86 @@ def test_reunion_complete(tmp_path):
     d = reunion.Reunion(tmp_path, **faux(carnet=carnet)).tenir("question", None)
     assert (d["verdict"], d["mise_eur"], d["perte_max_eur"], d["liens"]) == ("acheter", 90.0, 92.0, [])
     evs = evenements(tmp_path)
+    assert d["raison"] == evs[-1]["texte"] == "raison"
+    assert "--raison=raison" in carnet[0]
     assert [e["n"] for e in evs] == list(range(1, len(evs) + 1))
     assert {e["acteur"] for e in evs if e["type"] == "vote"} == set(regles.VOTANTS)
     assert any(e["type"] == "absent" and e["acteur"] == "prevision" for e in evs)
     assert carnet[0][:3] == ("log", "TEST", "acheter") and "--montant=90.0" in carnet[0]
+
+
+@pytest.mark.parametrize("mise", [
+    None, {}, {"mise_eur": 0}, {"mise_eur": -1}, {"mise_eur": 101}, {"mise_eur": "90"},
+    {"mise_eur": True}, {"mise_eur": float("nan")}, {"perte_max_eur": 0},
+    {"perte_max_eur": float("inf")}, {"stop_prix": float("nan")}, {"mise_eur": 10**400},
+])
+def test_mise_absente_ou_incoherente_bloque_l_achat(tmp_path, mise):
+    if mise:
+        mise = {**MISE, **mise}
+    f = faux(marche={"mise": iter([mise, MISE])})
+    d = reunion.Reunion(tmp_path, **f, noter=False).tenir("question", None)
+    assert d["montant_donne"] is True
+    assert d["verdict"] == "attendre" and "mise" in d["raison"].lower()
+    assert d["mise_eur"] == d["perte_max_eur"] == 0 and d["stop_prix"] is None
+
+
+@pytest.mark.parametrize("prix", [None, {**PRIX, "prix": float("inf")}, {**PRIX, "prix": 0}])
+def test_prix_inutilisable_nefface_pas_le_montant(tmp_path, prix):
+    f = faux(marche={"snapshot": iter([prix, PRIX])})
+    d = reunion.Reunion(tmp_path, **f, noter=False).tenir("question", 100)
+    assert d["montant_donne"] is True and d["verdict"] == "attendre"
+
+
+def test_achat_annonce_et_note_avec_les_chiffres_relus(tmp_path):
+    carnet = []
+    prix = {**PRIX, "prix": 12, "date_prix": "2026-03-20"}
+    mise = {**MISE, "mise_eur": 80, "perte_max_eur": 82, "stop_prix": 9}
+    f = faux(carnet=carnet, marche={"snapshot": iter([PRIX, prix]), "mise": iter([MISE, mise])})
+    d = reunion.Reunion(tmp_path, **f).tenir("question", 100)
+    assert (d["verdict"], d["prix"], d["date_prix"]) == ("acheter", 12, "2026-03-20")
+    assert (d["mise_eur"], d["perte_max_eur"], d["stop_prix"]) == (80, 82, 9)
+    assert "--montant=80" in carnet[0]
+
+
+@pytest.mark.parametrize("prix, mise, code", [
+    (None, MISE, "prix_introuvable"),
+    ({**PRIX, "prix": float("nan")}, MISE, "prix_introuvable"),
+    ({**PRIX, "perime": True}, MISE, "prix_perime"),
+    ({**PRIX, "prix": 7}, {**MISE, "stop_prix": 6}, "stop_franchi"),
+    (PRIX, {**MISE, "prix": 7, "stop_prix": 6}, "stop_franchi"),
+    (PRIX, None, "mise_invalide"),
+    (PRIX, {**MISE, "mise_eur": 110}, "mise_invalide"),
+])
+def test_relecture_bloque_l_achat(tmp_path, prix, mise, code):
+    f = faux(marche={"snapshot": iter([PRIX, prix]), "mise": iter([MISE, mise])})
+    d = reunion.Reunion(tmp_path, **f, noter=False).tenir("question", 100)
+    assert d["verdict"] == "attendre" and d["mise_eur"] == 0
+    assert evenements(tmp_path)[-1]["code"] == code and d["raison"]
+    if code == "stop_franchi":
+        assert d["prix"] == 7
+
+
+def test_sans_montant_seul_le_prix_est_relu(tmp_path):
+    f = faux(marche={"snapshot": iter([PRIX, {**PRIX, "prix": 11}])})
+    f["claude"] = lambda *_: '{"ticker": "TEST"}'
+    d = reunion.Reunion(tmp_path, **f, noter=False).tenir("question", None)
+    assert d["verdict"] == "acheter" and d["prix"] == 11 and not d["montant_donne"]
+    assert not any(e.get("code") == "calcule_mise" for e in evenements(tmp_path))
+
+
+def test_eviter_garde_la_raison_du_vote_meme_sur_prix_perime(tmp_path):
+    f = faux(marche={"snapshot": iter([{**PRIX, "perime": True}]), "mise": iter([None])})
+    demander = f["demander"]
+
+    def repondre(role, prompt, dossier, etape):
+        if etape == "vote" and role in ("controle", "quant"):
+            return json.dumps({**GRAVE, "phrase": f"Défaut grave selon {role}"})
+        return demander(role, prompt, dossier, etape)
+
+    f["demander"] = repondre
+    d = reunion.Reunion(tmp_path, **f, noter=False).tenir("question", 100)
+    assert d["verdict"] == "eviter"
+    assert d["raison"] == evenements(tmp_path)[-1]["texte"] == "Défaut grave selon controle"
 
 
 def test_controle_en_panne_bloque_l_achat(tmp_path):

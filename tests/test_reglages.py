@@ -49,7 +49,7 @@ def test_codes_et_cles_existent():
     codes = set(re.findall(r'dire\("(?:travaille|repos|panne|absent|parole|fin)", (?:None|"\w+"), "(\w+)"', source))
     codes |= set(re.findall(r'textes\.dire\("(\w+)"', source)) | set(re.findall(r'self\.equipe, "\w+", "(\w+)"', source))
     codes |= {"etudie_graphique", "cherche_web", "cherche_faille", "debat", "prix_perime", "prix_introuvable", "vote_manquant", "vote_contre",
-              "modeles_non_valides", "modeles_ecartes"}
+              "modeles_non_valides", "modeles_ecartes", "mise_invalide", "stop_franchi"}
     assert len(codes) > 20 and codes <= FR["journal"].keys()
     page = (FRONTEND / "app.js").read_text(encoding="utf-8") + (FRONTEND / "index.html").read_text(encoding="utf-8")
     cles = set(re.findall(r"\bt\('(\w+)'", page)) | set(re.findall(r'data-t(?:-[a-z-]+)?="(\w+)"', page))
