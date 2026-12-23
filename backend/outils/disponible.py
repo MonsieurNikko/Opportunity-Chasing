@@ -91,15 +91,15 @@ def chercher(ticker, nom, titres):
     """(isin, nom) du titre reconnu, ou None. Lève une exception si on ne peut pas conclure."""
     cible = normaliser(nom)
     if cible:
-        for isin, n in titres:
-            if normaliser(n) == cible:
-                return isin, n
+        memes = [t for t in titres if normaliser(t[1]) == cible]
+        if memes:
+            return min(memes, key=lambda t: "(" in t[1])  # « NVIDIA » avant « NVIDIA (CDR) »
     voulus = mots(nom)
     if not voulus:
         raise ValueError(f"nom trop vague : {nom!r}")
     proches = [(isin, n, mots(n)) for isin, n in titres]
     sigle = "".join(m[0] for m in re.findall(r"[a-z0-9]+", sans_accents(nom).lower()))  # la liste dit « TSMC », « IBM », « BMW »
-    est_sigle = lambda m: bool(m) and min(len(m[0]), len(sigle)) > 2 and (sigle.startswith(m[0]) or m[0].startswith(sigle))
+    est_sigle = lambda m: bool(m) and min(len(m[0]), len(sigle)) > 2 and abs(len(m[0]) - len(sigle)) < 2 and (sigle.startswith(m[0]) or m[0].startswith(sigle))
     proches = sorted((p for p in proches if p[2][:1] == voulus[:1] or est_sigle(p[2])),
                      key=lambda p: (not est_sigle(p[2]), -len(set(p[2]) & set(voulus)), len(set(p[2]) - set(voulus))))
     fin, panne = time.monotonic() + DUREE_MAX, None

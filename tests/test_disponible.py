@@ -107,6 +107,19 @@ def test_un_sigle_est_cherche_en_premier(monde, monkeypatch):
     assert disponible.verifier("TSM", "Taiwan Semiconductor Manufacturing")["statut"] == "inconnu"
 
 
+def test_un_nom_long_n_est_pas_un_sigle(monde, monkeypatch):
+    autres = "".join(f"JP000000000{i} Pan{i}sonic\n" for i in range(7))
+    monkeypatch.setattr(disponible, "extraire", lambda pdf: TEXTE + autres + "US6974351057 Palo Alto Networks (Reg.) B\n")
+    monkeypatch.setattr(disponible.yf, "Search", Recherche({"US6974351057": ["PANW"]}))
+    assert disponible.verifier("PANW", "Palo Alto Networks Inc")["isin"] == "US6974351057"
+    assert disponible.yf.Search.demandes == ["US6974351057"]
+
+
+def test_la_ligne_ordinaire_avant_le_certificat(monde, monkeypatch):
+    monkeypatch.setattr(disponible, "extraire", lambda pdf: "CA67080A1093 NVIDIA (CDR)\n" + TEXTE)
+    assert disponible.verifier("NVDA", "NVIDIA Corporation")["isin"] == "US67066G1040"
+
+
 def test_cache_vide_refait(monde):
     disponible.verifier("NVDA", "NVIDIA")
     disponible.LISTE_TR.write_text(json.dumps({"date": str(date.today()), "titres": []}), encoding="utf-8")
