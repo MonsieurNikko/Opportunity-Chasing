@@ -20,7 +20,7 @@ from backend.outils import veille
 
 URL = "https://assets.traderepublic.com/assets/files/FR/Instrument_Universe_FR_fr.pdf"
 MAX_OCTETS, MIN_TITRES, AGE_MAX = 10_000_000, 5000, 14  # octets, titres, jours
-MAX_CANDIDATS, DUREE_MAX = 6, 90  # recherches Yahoo par titre, secondes
+MAX_CANDIDATS, DUREE_MAX = 6, 30  # recherches Yahoo par titre, secondes
 # mots qui ne distinguent pas une entreprise d'une autre
 VIDES = frozenset("inc corp corporation company co ltd limited plc sa se ag nv the holdings holding group groupe spa "
                   "asa ab oyj as kgaa and adr ads class cl a b c technologies international incorporated "
@@ -53,6 +53,8 @@ def liste():
         ancienne = json.loads(LISTE_TR.read_text(encoding="utf-8"))
         age = (jour - date.fromisoformat(ancienne["date"])).days
         ancienne["titres"] = [(str(i), str(n)) for i, n in ancienne["titres"]]
+        if len(ancienne["titres"]) < MIN_TITRES:
+            ancienne = None
     except (OSError, ValueError, KeyError, TypeError):
         ancienne = None
     if ancienne and age == 0:
@@ -96,15 +98,20 @@ def chercher(ticker, nom, titres):
     if not voulus:
         raise ValueError(f"nom trop vague : {nom!r}")
     proches = [(isin, n, mots(n)) for isin, n in titres]
-    proches = sorted((p for p in proches if p[2][:1] == voulus[:1]),
-                     key=lambda p: (-len(set(p[2]) & set(voulus)), len(set(p[2]) - set(voulus))))
+    sigle = "".join(m[0] for m in re.findall(r"[a-z0-9]+", sans_accents(nom).lower()))  # la liste dit « TSMC », « IBM », « BMW »
+    est_sigle = lambda m: bool(m) and min(len(m[0]), len(sigle)) > 2 and (sigle.startswith(m[0]) or m[0].startswith(sigle))
+    proches = sorted((p for p in proches if p[2][:1] == voulus[:1] or est_sigle(p[2])),
+                     key=lambda p: (not est_sigle(p[2]), -len(set(p[2]) & set(voulus)), len(set(p[2]) - set(voulus))))
     fin, panne = time.monotonic() + DUREE_MAX, None
-    for isin, n, _ in proches[:MAX_CANDIDATS]:
+    for isin, n, m in proches[:MAX_CANDIDATS]:
         if time.monotonic() > fin:
             raise TimeoutError(f"recherche de plus de {DUREE_MAX} s")
         try:
-            if ticker in (q.get("symbol") for q in yf.Search(isin, max_results=8, news_count=0, timeout=10).quotes):
+            symboles = [q.get("symbol") for q in yf.Search(isin, max_results=8, news_count=0, timeout=10).quotes]
+            if ticker in symboles:
                 return isin, n
+            if not symboles and est_sigle(m):  # Yahoo ne connaît pas l'ISIN de TSMC : on ne peut pas dire « introuvable »
+                panne = ValueError(f"{n} ressemble au titre, mais Yahoo ne le confirme pas")
         except Exception as e:
             panne = e
     if panne:

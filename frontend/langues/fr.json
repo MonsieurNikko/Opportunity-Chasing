@@ -24,7 +24,7 @@
     "verifie_disponibilite": "cherche le titre chez Trade Republic",
     "tr_introuvable_suivant": "{ticker} est introuvable dans la liste de Trade Republic, on passe au suivant.",
     "tr_introuvable": "{ticker} est introuvable dans la liste de Trade Republic.",
-    "tr_aucun": "Aucun des titres trouvés n'est dans la liste de Trade Republic. La réunion s'arrête là, sans vote ni décision. Tu peux reposer ta question.",
+    "tr_aucun": "Aucun des titres trouvés n'est dans la liste de Trade Republic, même si cette liste ne prouve pas tout. La réunion s'arrête là, sans vote ni décision. Tu peux nommer toi-même une entreprise.",
     "expl_agir_introuvable": "Ce titre est introuvable dans la liste de Trade Republic, mais cette liste ne prouve pas tout.",
     "debat": "répond aux autres et vote",
     "modeles_ecartes": "Modèles testés : pas mieux que des repères de base. Pas de vote.",

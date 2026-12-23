@@ -98,6 +98,21 @@ def test_un_article_en_tete_ne_cache_pas_le_titre(monde, monkeypatch, nom):
     assert disponible.verifier("AI.PA", nom)["statut"] == "oui"
 
 
+def test_un_sigle_est_cherche_en_premier(monde, monkeypatch):
+    monkeypatch.setattr(disponible, "extraire", lambda pdf: TEXTE + "US8740391003 TSMC (ADR)\nUS0000000001 Taiwan Fund\n")
+    monkeypatch.setattr(disponible.yf, "Search", Recherche({"US8740391003": ["TSM"]}))
+    assert disponible.verifier("TSM", "Taiwan Semiconductor Manufacturing Company Limited")["nom"] == "TSMC (ADR)"
+    assert disponible.yf.Search.demandes == ["US8740391003"]
+    monkeypatch.setattr(disponible.yf, "Search", Recherche())  # Yahoo ne rend rien pour cet ISIN
+    assert disponible.verifier("TSM", "Taiwan Semiconductor Manufacturing")["statut"] == "inconnu"
+
+
+def test_cache_vide_refait(monde):
+    disponible.verifier("NVDA", "NVIDIA")
+    disponible.LISTE_TR.write_text(json.dumps({"date": str(date.today()), "titres": []}), encoding="utf-8")
+    assert disponible.verifier("NVDA", "NVIDIA")["statut"] == "oui" and len(monde) == 2
+
+
 def test_six_candidats_au_plus_les_plus_proches_d_abord(monde, monkeypatch):
     lignes = [f"US000000000{i} Alpha Produit{i}" for i in range(8)] + ["US0000000009 Alpha Metals Mining"]
     monkeypatch.setattr(disponible, "extraire", lambda pdf: "\n".join(lignes))
