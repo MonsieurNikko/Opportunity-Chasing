@@ -16,6 +16,7 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/
 
 - Claude consulte l'outil `advisor`, s'il est disponible, avant chaque grande étape et avant de la déclarer finie.
 - Claude délègue le code et les relectures avec `agent-run`. Antigravity utilise un modèle Gemini choisi selon la difficulté : Hydrogen (simple), Neon (courant), Carbon (difficile ou relecture).
+- Copilot sert seulement à relire le code. Il n'en écrit pas, sauf demande explicite. Si les autres quotas sont épuisés, Claude code lui-même.
 - Une étape correspond à un ticket. Claude l'annonce en une phrase, attend l'accord, puis montre le résultat.
 - Un ticket est fini quand tous ses critères sont vérifiés, que les tests passent et qu'une autre IA a relu. Claude le fusionne alors dans `main`, pousse, ferme le ticket avec les preuves, puis supprime la branche et la copie de travail.
 - Après chaque fusion, un petit modèle peu coûteux (`agent-run -k explore -l 1 --ro`) liste les fichiers inutiles. Il ne supprime rien. Claude vérifie que chaque fichier ne sert plus et ne contient rien d'unique, puis le supprime. Jamais `data/`, ni un fichier que personne n'a su expliquer : dans ce cas, demander.
