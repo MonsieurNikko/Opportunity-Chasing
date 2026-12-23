@@ -306,10 +306,6 @@ def recherche_yahoo(nom):
     return yf.Search(nom, max_results=6, news_count=0, timeout=10).quotes
 
 
-def chercher_ticker(sponsor):
-    return choisir_ticker(sponsor, recherche_yahoo(sponsor))
-
-
 def chercher_tickers(noms, choisir, duree=DUREE_MAX):
     # une à une (~40 s) : en parallèle, Yahoo refuse les connexions après quelques dizaines
     tickers, echecs, sautes, fin = {}, [], [], time.monotonic() + duree
