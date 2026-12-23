@@ -146,5 +146,15 @@ def test_agent_run_ne_voit_que_sa_consigne(monkeypatch):
     assert not Path(vu["cwd"]).exists() and RACINE not in Path(vu["cwd"]).parents
 
 
+@pytest.mark.parametrize("git", ["cmd/git.exe", "bin/git.exe", "mingw64/bin/git.exe"])
+def test_trouve_le_bash_de_git(monkeypatch, tmp_path, git):
+    for f in ("bin/bash.exe", git):
+        (tmp_path / "Git" / f).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "Git" / f).touch()
+    monkeypatch.setattr(agent_run, "WINDOWS", True)
+    monkeypatch.setattr(agent_run.shutil, "which", lambda _: str(tmp_path / "Git" / git))
+    assert Path(agent_run.trouver_bash()) == tmp_path / "Git/bin/bash.exe"
+
+
 def test_le_serveur_reconnait_sa_page():
     assert serveur.MARQUE in (FRONTEND / "index.html").read_text(encoding="utf-8")

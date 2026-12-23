@@ -12,13 +12,19 @@ import tempfile
 from backend.processus import WINDOWS, executer
 
 
+def trouver_bash() -> str:
+    """Le bash de Git : git.exe est dans Git/cmd après un double-clic, dans Git/mingw64/bin depuis Git Bash."""
+    git = shutil.which("git") if WINDOWS else None
+    candidats = (d / "bin" / "bash.exe" for d in Path(git).parents) if git else ()
+    return next((str(b) for b in candidats if b.exists()), "bash")
+
+
 def repondre(prompt: str, *, consigne: Path | None = None, outils: str = "", agent: str = "", modele: str = "", delai: int = 420) -> str:
-    git = shutil.which("git")
-    bash = Path(git).parents[2] / "bin" / "bash.exe" if WINDOWS and git else None
+    bash = trouver_bash()
     # Dossier vide hors du projet : l'IA n'y trouve que sa consigne. Ce n'est pas une prison (voir docs/ARCHITECTURE.md).
     with tempfile.TemporaryDirectory(prefix="conseil-", ignore_cleanup_errors=True) as cwd:
         (Path(cwd) / "consigne.md").write_text(prompt, encoding="utf-8")
-        return executer([str(bash) if bash and bash.exists() else "bash", (Path.home() / ".agents/bin/agent-run").as_posix(),
+        return executer([bash, (Path.home() / ".agents/bin/agent-run").as_posix(),
                          f"--{agent}", "--ro", "-l", "2",
                          *(["-m", modele] if modele else []),
                          f"Lis le fichier {Path(cwd).as_posix()}/consigne.md et suis ses consignes. Ne lis aucun autre fichier. "

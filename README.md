@@ -116,7 +116,7 @@ Cette règle n'est pas dans les réglages. Elle se trouve dans `backend/regles.p
 |---|---|
 | Salle 3D, démo et explication du Boss | Faites |
 | Tri des questions | 53 questions d'essai, 0 erreur avec Claude Sonnet ; pas encore mesuré avec Qwen |
-| Réunion complète avec vote | Codée et testée hors ligne, aucune vraie réunion lancée |
+| Réunion complète avec vote | Une vraie réunion lancée : Alpha et Veto y sont tombés en panne. Cause corrigée, réunion à refaire |
 | Actions au volume inhabituel, news, essais cliniques, contrats publics | Fonctionnent ; certaines sources refusent parfois de répondre |
 | Présence du titre dans la liste publique de Trade Republic | Fonctionne sur 17 titres essayés sur 18 ; les cryptos n'y figurent pas, et une absence ne prouve pas tout |
 | Choix de l'IA de chaque équipe dans la page | Fait |
