@@ -48,11 +48,16 @@ ROLES = {
 }
 
 
-def prevision_qualifiee() -> bool:
-    if not EVALUATION.exists():
-        return False
-    resultats = json.loads(EVALUATION.read_text(encoding="utf-8"))["resultats"]
-    return any(r.get("21", {}).get("peut_voter") for r in resultats.values())
+def refus_prevision() -> str | None:
+    """Pourquoi Oracle ne vote pas, ou None. Seul le résultat enregistré du test donne le droit de vote."""
+    try:
+        resultats = json.loads(EVALUATION.read_text(encoding="utf-8"))["resultats"]
+        votes = [r["21"]["peut_voter"] is True for r in resultats.values()]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return "modeles_non_valides"
+    if not votes:
+        return "modeles_non_valides"
+    return None if any(votes) else "modeles_ecartes"
 
 
 def reduire(x, maximum: int = 20):
@@ -141,10 +146,10 @@ Réponds par un seul objet JSON : {{"ticker": "symbole Yahoo", "phrase": "pourqu
             t_sante = None if ticker.endswith(("-EUR", "-USD")) else \
                 ex.submit(self.equipe, "controle", "verifie_tresorerie", self.script, "veille", "sante", ticker)
             t_prev = None
-            if prevision_qualifiee():
-                t_prev = ex.submit(self.equipe, "prevision", "calcule_hausse", self.script, "prevision", "prevoir", ticker, "--horizon", "21")
+            if refus := refus_prevision():
+                self.j.dire("absent", "prevision", refus)
             else:
-                self.j.dire("absent", "prevision", "modeles_non_valides")
+                t_prev = ex.submit(self.equipe, "prevision", "calcule_hausse", self.script, "prevision", "prevoir", ticker, "--horizon", "21")
             prix, mise, news, sante, prev = (t.result() if t else None for t in (t_prix, t_mise, t_news, t_sante, t_prev))
         if not montant:
             self.j.dire("absent", "trading", "sans_montant")

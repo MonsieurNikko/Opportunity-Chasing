@@ -92,6 +92,22 @@ def test_controle_en_panne_bloque_l_achat(tmp_path):
     assert any(e["type"] == "panne" and e["acteur"] == "controle" for e in evenements(tmp_path))
 
 
+@pytest.mark.parametrize("contenu, attendu", [
+    (None, "modeles_non_valides"),
+    ("{abîmé", "modeles_non_valides"),
+    ('{"resultats": {}}', "modeles_non_valides"),
+    ('{"resultats": {"a": {"21": {"peut_voter": "oui"}}}}', "modeles_ecartes"),
+    ('{"resultats": {"a": {"5": {"peut_voter": true}, "21": {"peut_voter": false}}}}', "modeles_ecartes"),
+    ('{"resultats": {"a": {"21": {"peut_voter": false}}, "b": {"21": {"peut_voter": true}}}}', None),
+])
+def test_droit_de_vote_d_oracle(monkeypatch, tmp_path, contenu, attendu):
+    f = tmp_path / "evaluation.json"
+    if contenu:
+        f.write_text(contenu, encoding="utf-8")
+    monkeypatch.setattr(reunion, "EVALUATION", f)
+    assert reunion.refus_prevision() == attendu
+
+
 def test_demo_suit_les_vraies_regles():
     evs = [json.loads(x) for x in (FRONTEND / "demo.jsonl").read_text(encoding="utf-8").splitlines()]
     v = next(e for e in evs if e["type"] == "verdict")
