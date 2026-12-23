@@ -80,7 +80,8 @@ def test_programme_en_erreur_refuse_meme_avec_un_vote(monkeypatch):
         def communicate(self, entree, timeout):
             return self.sortie, "interrompu"
 
-    monkeypatch.setattr(processus.subprocess, "Popen", lambda *a, **k: Programme())
+    monkeypatch.setattr(processus, "ouvrir", lambda *a, **k: Programme())
+    monkeypatch.setattr(processus, "arreter", lambda p: True)
     with pytest.raises(RuntimeError, match="interrompu"):
         processus.executer(["ia"], delai=1)
     Programme.sortie = '{"ok": true}\n{"ok": false, "erreur": "prix absent"}'

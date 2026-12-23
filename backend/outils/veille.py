@@ -215,7 +215,7 @@ def trier(articles, maintenant, par_theme=None, maxi=MAX_ARTICLES):
 
 def verifier_ticker(ticker):
     ticker = ticker.upper()
-    if not re.fullmatch(r"[A-Z0-9.\-^=]{1,20}", ticker):
+    if not re.fullmatch(r"[A-Z0-9^][A-Z0-9.\-^=]{0,19}", ticker):
         raise ValueError(f"ticker invalide : {ticker!r}")
     return ticker
 

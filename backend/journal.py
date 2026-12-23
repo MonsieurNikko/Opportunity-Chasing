@@ -7,6 +7,7 @@ Ne décide d'aucun état : il porte le contrat d'événements entre back-end et 
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import threading
 import time
@@ -20,7 +21,12 @@ class Journal:
 
     def __init__(self, dossier: Path):
         self.chemin, self.verrou = dossier / "evenements.jsonl", threading.Lock()
-        self.n = len(self.chemin.read_text(encoding="utf-8").splitlines()) if self.chemin.exists() else 0
+        contenu = self.chemin.read_bytes() if self.chemin.exists() else b""
+        if contenu and not contenu.endswith(b"\n"):  # programme arrêté au milieu d'une ligne
+            contenu += b"\n"
+            with self.chemin.open("ab") as f:
+                f.write(b"\n")
+        self.n = contenu.count(b"\n")
 
     def __call__(self, type_: str, acteur: str | None = None, texte: str = "", **plus) -> None:
         with self.verrou, self.chemin.open("a", encoding="utf-8") as f:
@@ -33,18 +39,37 @@ class Journal:
         self(type_, acteur, textes.dire(code, **params), code=code, params=params)
 
 
+def lire(texte: str) -> dict | None:
+    try:
+        d = json.loads(texte)
+    except ValueError:
+        return None
+    return d if isinstance(d, dict) else None
+
+
+def ecrire(chemin: Path, texte: str) -> None:
+    """Le fichier apparaît complet ou pas du tout."""
+    tmp = chemin.with_suffix(".tmp")
+    tmp.write_text(texte, encoding="utf-8")
+    os.replace(tmp, chemin)
+
+
 def evenements(id_: str, depuis: int) -> list[dict]:
     chemin = REUNIONS / id_ / "evenements.jsonl"
     if not chemin.exists():
         return []
     # La dernière ligne peut être en cours d'écriture : elle viendra au prochain appel.
     lignes = chemin.read_text(encoding="utf-8", errors="replace").split("\n")[:-1]
-    return [json.loads(x) for x in lignes[depuis:]]
+    # La page compte les événements reçus : écarter les lignes abîmées avant de couper.
+    return [e for e in map(lire, lignes) if e][depuis:]
 
 
 def passees() -> list[dict]:
     r = []
-    for d in sorted(REUNIONS.glob("*/verdict.json"), reverse=True)[:30]:
-        v = json.loads(d.read_text(encoding="utf-8"))
-        r.append({"id": d.parent.name, "nom": v["nom"], "verdict": v["verdict"]})
+    for d in sorted(REUNIONS.glob("*/verdict.json"), reverse=True):
+        v = lire(d.read_text(encoding="utf-8", errors="replace"))
+        if v and "nom" in v and "verdict" in v:
+            r.append({"id": d.parent.name, "nom": v["nom"], "verdict": v["verdict"]})
+        if len(r) == 30:
+            break
     return r

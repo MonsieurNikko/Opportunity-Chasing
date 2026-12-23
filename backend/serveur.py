@@ -20,9 +20,10 @@ import webbrowser
 from backend import reglages, reunion, textes
 from backend.chemins import FRONTEND, RACINE, REUNIONS
 from backend.journal import Journal, evenements, passees
-from backend.processus import WINDOWS, tuer
+from backend.processus import arreter, ouvrir
 
 PORT = 8765
+MARQUE = 'name="application-name" content="Opportunity Chasing"'  # dans index.html : reconnaît une salle déjà ouverte
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".woff2": "font/woff2", ".json": "application/json; charset=utf-8", ".jsonl": "application/x-ndjson; charset=utf-8", ".svg": "image/svg+xml"}
 ID = re.compile(r"\d{8}-\d{6}")
@@ -46,21 +47,23 @@ class Salle:
         with self.verrou:
             if self.en_cours():
                 raise RuntimeError(textes.dire("deja_en_cours"))
+            if self.processus:
+                arreter(self.processus)  # ferme le groupe de la réunion d'avant
             reglages.actuels.cache_clear()
             reglages.actuels()  # une erreur dans reglages.toml s'affiche dans la page, avant de lancer
             id_ = reunion.creer(question, montant)
             with (REUNIONS / id_ / "erreurs.txt").open("w", encoding="utf-8") as erreurs:
-                self.processus = subprocess.Popen(
+                self.processus = ouvrir(
                     [sys.executable, "-X", "utf8", "-m", "backend.reunion", "lancer", id_], cwd=RACINE, stdin=subprocess.DEVNULL,
-                    stdout=subprocess.DEVNULL, stderr=erreurs, creationflags=subprocess.CREATE_NO_WINDOW if WINDOWS else 0)
+                    stdout=subprocess.DEVNULL, stderr=erreurs)
             self.id = id_
             return id_
 
     def arreter(self) -> None:
         with self.verrou:
             if id_ := self.en_cours():
-                tuer(self.processus.pid)
-                self.processus.wait(10)
+                if not arreter(self.processus):
+                    raise RuntimeError(textes.dire("arret_impossible"))
                 Journal(REUNIONS / id_).dire("fin", None, "arretee")
 
 
@@ -137,7 +140,7 @@ def main() -> int:
         s = Serveur(("127.0.0.1", PORT), Page)
     except OSError:
         with urllib.request.urlopen(url, timeout=5) as r:
-            if "Opportunity Chasing" not in r.read().decode("utf-8", "replace"):
+            if MARQUE not in r.read().decode("utf-8", "replace"):
                 print(f"Le port {PORT} est pris par un autre programme.")
                 return 1
         webbrowser.open(url)  # déjà ouverte : on y retourne

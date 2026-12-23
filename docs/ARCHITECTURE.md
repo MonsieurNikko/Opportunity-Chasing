@@ -86,3 +86,19 @@ Créer `backend/ia/<nom>.py` avec la fonction `repondre(prompt, *, consigne=None
 ### Ajouter un outil
 
 Créer `backend/outils/<nom>.py` exécutable via `python -m backend.outils.<nom>` et écrivant un seul objet JSON `{"ok": true, ...}` (ou `{"ok": false, "erreur": "..."}` avec code de sortie 1) sur `stdout`. Importer tout chemin de fichier depuis `backend/chemins.py`. Appeler l'outil depuis `Reunion` avec `self.script("<nom>", *args)` et ajouter ses tests hors ligne dans `tests/`.
+
+## Ce qui protège le PC
+
+**Arrêt des programmes.** Chaque programme lancé entre dans un groupe Windows (Job Object) avant de démarrer. Un arrêt, un délai dépassé ou la fin du programme termine tout le groupe. Si le serveur est tué ou sa fenêtre fermée, Windows ferme les groupes lui-même. Hors Windows, un arrêt termine le groupe, mais la mort brutale du serveur peut laisser des programmes en marche.
+
+**Textes venus d'internet.** Dans les consignes, la question, les news et les avis sont du JSON où `<` est écrit `\u003c` : un texte ne peut pas fermer la balise qui l'entoure. Il peut encore essayer d'influencer une IA avec des mots. Les règles de vote et les montants restent calculés par Python.
+
+**Accès aux fichiers.**
+
+| IA | Ce qu'elle peut lire |
+|---|---|
+| Claude | Aucun fichier : ses outils sont coupés, sauf la recherche web de Radar |
+| Qwen | Aucun fichier : elle reçoit seulement du texte |
+| Antigravity, Copilot | Lancées par `agent-run --ro` dans un dossier temporaire qui ne contient que la consigne |
+
+Pour la dernière ligne, le dossier vide n'est pas une prison. `--ro` demande la lecture seule, il n'interdit pas de lire ailleurs. Une IA trompée par une news pourrait ouvrir un fichier dont elle connaît le chemin complet, et elle charge aussi les instructions personnelles de l'utilisateur. Pour fermer cet accès, choisir `qwen` ou `claude` dans `reglages.toml`.

@@ -7,19 +7,19 @@ from __future__ import annotations
 
 from pathlib import Path
 import shutil
+import tempfile
 
 from backend.processus import WINDOWS, executer
 
 
 def repondre(prompt: str, *, consigne: Path | None = None, outils: str = "", agent: str = "", modele: str = "", delai: int = 420) -> str:
-    if consigne is None:
-        raise ValueError("fichier de consigne requis pour agent-run")
-    if not consigne.exists():
-        consigne.write_text(prompt, encoding="utf-8")
     git = shutil.which("git")
     bash = Path(git).parents[2] / "bin" / "bash.exe" if WINDOWS and git else None
-    return executer([str(bash) if bash and bash.exists() else "bash", (Path.home() / ".agents/bin/agent-run").as_posix(),
-                     f"--{agent}", "--ro", "-l", "2",
-                     *(["-m", modele] if modele else []),
-                     f"Lis le fichier {consigne.as_posix()} et suis ses consignes. Ne lis aucun autre fichier. "
-                     "Réponds seulement par l'objet JSON demandé."], delai=delai)
+    # Dossier vide hors du projet : l'IA n'y trouve que sa consigne. Ce n'est pas une prison (voir docs/ARCHITECTURE.md).
+    with tempfile.TemporaryDirectory(prefix="conseil-", ignore_cleanup_errors=True) as cwd:
+        (Path(cwd) / "consigne.md").write_text(prompt, encoding="utf-8")
+        return executer([str(bash) if bash and bash.exists() else "bash", (Path.home() / ".agents/bin/agent-run").as_posix(),
+                         f"--{agent}", "--ro", "-l", "2",
+                         *(["-m", modele] if modele else []),
+                         f"Lis le fichier {Path(cwd).as_posix()}/consigne.md et suis ses consignes. Ne lis aucun autre fichier. "
+                         "Réponds seulement par l'objet JSON demandé."], delai=delai, cwd=cwd)

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 import math
 from pathlib import Path
@@ -16,7 +16,7 @@ import sys
 from backend import textes
 from backend.chemins import EVALUATION, REUNIONS
 from backend.ia import demander, petite_tache
-from backend.journal import Journal
+from backend.journal import Journal, ecrire
 from backend.outils.veille import verifier_ticker
 from backend.processus import script
 from backend.regles import VOTANTS, conclure, extraire_json, lire_avis, lire_vote, mise_valide, prix_valide, vote_prevision
@@ -70,7 +70,8 @@ def reduire(x, maximum: int = 20):
 
 
 def texte_json(x) -> str:
-    return json.dumps(x, ensure_ascii=False)
+    """Sans « < », un texte ne peut pas fermer la balise qui l'entoure. Le JSON garde le même sens."""
+    return json.dumps(x, ensure_ascii=False).replace("<", "\\u003c")
 
 
 class Reunion:
@@ -90,13 +91,13 @@ class Reunion:
         return resultat
 
     def ranger(self, nom: str, donnees) -> None:
-        (self.dossier / f"{nom}.json").write_text(json.dumps(donnees, ensure_ascii=False, indent=1), encoding="utf-8")
+        ecrire(self.dossier / f"{nom}.json", json.dumps(donnees, ensure_ascii=False, indent=1))
 
     def comprendre(self, question: str) -> dict:
         d = extraire_json(self.claude(f"""{REGLES}
 
 Question de l'utilisateur, entre balises :
-<question>{question}</question>
+<question>{texte_json(question)}</question>
 
 Trouve l'entreprise ou la crypto visée et son symbole Yahoo Finance (exemples : NVDA, MC.PA, BTC-EUR). Si la question ne vise aucune entreprise précise,
 « ticker » vaut null. « montant » est la somme en euros citée, ou null.
@@ -118,14 +119,14 @@ Réponds par un seul objet JSON : {{"ticker": "..."|null, "montant": nombre|null
         self.j.dire("travaille", "decideur", "choisit_piste")
         d = extraire_json(self.claude(f"""{REGLES}
 
-Question : <question>{question}</question>
+Question : <question>{texte_json(question)}</question>
 Trouvailles des scripts : <donnees>{texte_json(reduire(trouve))}</donnees>
 
 Choisis UNE entreprise cotée citée dans ces données, celle qui mérite le plus une réunion : un événement proche et daté, encore peu commenté.
 Réponds par un seul objet JSON : {{"ticker": "symbole Yahoo", "phrase": "pourquoi elle"}}"""), "ticker")
         self.j("repos", "decideur")
         self.j("parole", "decideur", str(d.get("phrase", ""))[:220])
-        return verifier_ticker(str(d["ticker"]))
+        return verifier_ticker(str(d["ticker"] or ""))
 
     def tenir(self, question: str, montant: float | None) -> dict:
         self.j("debut", None, question, montant=montant)
@@ -281,10 +282,16 @@ def creer(question: str, montant: float | None) -> str:
         raise ValueError(textes.dire("question_vide"))
     if montant is not None and not (type(montant) in (int, float) and math.isfinite(montant) and 0 < montant <= 1_000_000):
         raise ValueError(textes.dire("montant_invalide"))
-    id_ = datetime.now().strftime("%Y%m%d-%H%M%S")
-    dossier = REUNIONS / id_
-    dossier.mkdir(parents=True)
-    (dossier / "question.json").write_text(json.dumps({"question": question, "montant": montant}, ensure_ascii=False), encoding="utf-8")
+    REUNIONS.mkdir(parents=True, exist_ok=True)
+    maintenant = datetime.now()
+    while True:
+        id_ = maintenant.strftime("%Y%m%d-%H%M%S")
+        try:
+            (REUNIONS / id_).mkdir()
+            break
+        except FileExistsError:  # déjà une réunion à cette seconde
+            maintenant += timedelta(seconds=1)
+    ecrire(REUNIONS / id_ / "question.json", json.dumps({"question": question, "montant": montant}, ensure_ascii=False))
     return id_
 
 
