@@ -47,12 +47,12 @@ Une réunion ne traite qu'un seul candidat, avec un seul tour de débat. Quant e
 
 | Équipe | Programme | Rôle |
 |---|---|---|
-| Recherche | Claude avec recherche web | Cherche les événements datés, les sources et les risques |
-| Quant | Qwen 4 local via Strata, relais Antigravity sur un modèle Gemini | Étudie la tendance, le volume, la volatilité, la liquidité et les frais |
-| Contrôle | Copilot | Cherche les failles et les chiffres sans source |
+| Radar (recherche) | Claude avec recherche web | Cherche les événements datés, les sources et les risques |
+| Alpha (quant) | Qwen 4 local via Strata, relais Antigravity sur un modèle Gemini | Étudie la tendance, le volume, la volatilité, la liquidité et les frais |
+| Veto (contrôle) | Copilot | Cherche les failles et les chiffres sans source |
 | Trading | Script de mise (`backend.outils.marche mise`) | Calcule la mise et le stop, sans voter |
 | Prévision | Modèles (`backend/outils/prevision.py`) | Calcule une probabilité de hausse, vote seulement s'ils sont validés |
-| Décideur | Règles Python (`backend/regles.py`) | Applique la règle du verdict et écrit le carnet |
+| Boss (décideur) | Règles Python (`backend/regles.py`) | Applique la règle du verdict et écrit le carnet |
 
 ### Règle du verdict
 
@@ -103,12 +103,16 @@ git -C data/worldmonitor checkout 6a684da7f7104be1b76cceb623419b9b587a855f
 
 World Monitor fournit la liste des flux de news. Son code n'est ni copié ni exécuté. Le dossier `data/` reste sur votre PC.
 
+## Réglages
+
+`reglages.toml` choisit l'IA de chaque équipe, son relais, son délai, l'adresse du modèle local et la langue. Le fichier est relu à chaque nouvelle réunion. Une valeur invalide bloque le lancement, et la page affiche la ligne à corriger. Les règles du vote n'y sont pas : elles restent dans `backend/regles.py`.
+
 ## Qwen 4 local avec Strata (facultatif)
 
 [Strata](https://github.com/Niko1221/Strata) (licence MIT) permet de faire tourner Qwen 4 sur votre PC pour l'équipe Quant et la lecture de la question. Cette étape est facultative. Si Strata est éteint, Antigravity prend le relais pour Quant et Claude pour la lecture de la question. Le premier lancement télécharge environ 27 Go.
 
 ```
-strata launch --model compact --family qwen4-35b-a3b --context 32k --vision off --ple q4 --access local --port 8080
+strata launch --model compact --family qwen4-35b-a3b --context 32k --vision off --ple q4 --access local --port 8081
 ```
 
 ## Commandes

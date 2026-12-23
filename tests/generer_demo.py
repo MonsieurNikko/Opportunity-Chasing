@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from backend.chemins import FRONTEND
 from backend.regles import VOTANTS, conclure
+from backend.textes import dire
 
 
 def generer() -> list[dict]:
@@ -24,18 +25,21 @@ def generer() -> list[dict]:
         t += delai
         lignes.append({"n": len(lignes) + 1, "t": round(t, 2), "type": type_, "acteur": acteur, "texte": texte, **plus})
 
+    def fixe(delai: float, type_: str, acteur: str | None, code: str, **params) -> None:
+        e(delai, type_, acteur, dire(code, **params), code=code, params=params)
+
     e(0, "debut", None, "J'ai 150 €, je tente quoi ?", demo=True, montant=150)
-    e(0.3, "travaille", "decideur", "lit la question")
+    fixe(0.3, "travaille", "decideur", "lit_question")
     e(1.6, "repos", "decideur")
     e(0.1, "sujet", "decideur", "NVQL", ticker="NVQL", montant=150)
-    for acteur, texte in (
-        ("quant", "lit les prix et le risque"),
-        ("trading", "calcule la mise et le stop"),
-        ("veille", "lit les news de l'entreprise"),
-        ("controle", "vérifie la trésorerie"),
+    for acteur, code in (
+        ("quant", "lit_prix"),
+        ("trading", "calcule_mise"),
+        ("veille", "lit_news"),
+        ("controle", "verifie_tresorerie"),
     ):
-        e(0.35, "travaille", acteur, texte)
-    e(0.3, "absent", "prevision", "Modèles pas encore validés : pas de vote.")
+        fixe(0.35, "travaille", acteur, code)
+    fixe(0.3, "absent", "prevision", "modeles_non_valides")
     e(2.2, "repos", "quant")
     e(
         0.2, "entreprise", "quant", "Novaquell",
@@ -45,18 +49,18 @@ def generer() -> list[dict]:
     e(0.8, "repos", "trading")
     e(0.5, "repos", "controle")
     e(0.6, "repos", "veille")
-    e(0.2, "parole", "trading", "Mise 110 €. Perte possible : 112 €.")
-    e(0.2, "travaille", "quant", "étudie le graphique")
-    e(0.2, "travaille", "veille", "cherche sur le web")
+    fixe(0.2, "parole", "trading", "mise_calculee", mise="110", perte="112")
+    fixe(0.2, "travaille", "quant", "etudie_graphique")
+    fixe(0.2, "travaille", "veille", "cherche_web")
     e(2.4, "repos", "quant")
     e(0.1, "avis", "quant", "Trois fois plus d'échanges que d'habitude, et le prix n'a presque pas bougé.", position="acheter", confiance=64)
     e(1.2, "repos", "veille")
     e(0.1, "avis", "veille", "Le résultat de son essai de vaccin tombe dans trois semaines. Peu d'articles en parlent.", position="acheter", confiance=61)
-    e(0.2, "travaille", "controle", "cherche la faille")
+    fixe(0.2, "travaille", "controle", "cherche_faille")
     e(2.6, "repos", "controle")
     e(0.1, "avis", "controle", "Si l'essai rate, le titre peut perdre 60 % en une nuit.", position="attendre", confiance=55)
     for acteur in VOTANTS:
-        e(0.25, "travaille", acteur, "répond aux autres et vote")
+        fixe(0.25, "travaille", acteur, "debat")
     votes = {
         "quant": {"vote": "oui", "phrase": "Le volume confirme l'intérêt.", "defaut_grave": False},
         "veille": {"vote": "oui", "phrase": "La date est connue et encore peu commentée.", "defaut_grave": False},

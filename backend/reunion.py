@@ -13,6 +13,7 @@ import math
 from pathlib import Path
 import sys
 
+from backend import textes
 from backend.chemins import EVALUATION, REUNIONS
 from backend.ia import demander, petite_tache
 from backend.journal import Journal
@@ -72,9 +73,9 @@ class Reunion:
         self.dossier, self.j = dossier, Journal(dossier)
         self.demander, self.script, self.claude, self.noter = demander, script, claude, noter
 
-    def equipe(self, acteur: str, texte: str, fonction, *args):
+    def equipe(self, acteur: str, code: str, fonction, *args):
         """Une équipe travaille exactement pendant que son programme tourne."""
-        self.j("travaille", acteur, texte)
+        self.j.dire("travaille", acteur, code)
         try:
             resultat = fonction(*args)
         except Exception as e:
@@ -102,14 +103,14 @@ Réponds par un seul objet JSON : {{"ticker": "..."|null, "montant": nombre|null
     def chasser(self, question: str) -> str:
         """Sans entreprise nommée : un seul candidat, choisi dans ce que les scripts ont trouvé."""
         with ThreadPoolExecutor(3) as ex:
-            taches = {"scan": ex.submit(self.equipe, "quant", "cherche des actions qui bougent", self.script, "marche", "scan"),
-                      "news": ex.submit(self.equipe, "veille", "lit les news du monde", self.script, "veille", "news"),
-                      "essais": ex.submit(self.equipe, "controle", "lit les essais cliniques", self.script, "veille", "essais")}
+            taches = {"scan": ex.submit(self.equipe, "quant", "cherche_actions", self.script, "marche", "scan"),
+                      "news": ex.submit(self.equipe, "veille", "lit_news_monde", self.script, "veille", "news"),
+                      "essais": ex.submit(self.equipe, "controle", "lit_essais", self.script, "veille", "essais")}
             trouve = {k: t.result() for k, t in taches.items()}
         if not any(trouve.values()):
             raise RuntimeError("aucune source n'a répondu")
         self.ranger("chasse", trouve)
-        self.j("travaille", "decideur", "choisit une piste")
+        self.j.dire("travaille", "decideur", "choisit_piste")
         d = extraire_json(self.claude(f"""{REGLES}
 
 Question : <question>{question}</question>
@@ -123,7 +124,7 @@ Réponds par un seul objet JSON : {{"ticker": "symbole Yahoo", "phrase": "pourqu
 
     def tenir(self, question: str, montant: float | None) -> dict:
         self.j("debut", None, question, montant=montant)
-        self.j("travaille", "decideur", "lit la question")
+        self.j.dire("travaille", "decideur", "lit_question")
         compris = self.comprendre(question)
         self.j("repos", "decideur")
         m = compris.get("montant")
@@ -134,26 +135,26 @@ Réponds par un seul objet JSON : {{"ticker": "symbole Yahoo", "phrase": "pourqu
 
         # 1. Les scripts, tous en même temps.
         with ThreadPoolExecutor(5) as ex:
-            t_prix = ex.submit(self.equipe, "quant", "lit les prix et le risque", self.script, "marche", "snapshot", ticker)
-            t_mise = ex.submit(self.equipe, "trading", "calcule la mise et le stop", self.script, "marche", "mise", str(montant), ticker) if montant else None
-            t_news = ex.submit(self.equipe, "veille", "lit les news de l'entreprise", self.script, "veille", "news", ticker)
+            t_prix = ex.submit(self.equipe, "quant", "lit_prix", self.script, "marche", "snapshot", ticker)
+            t_mise = ex.submit(self.equipe, "trading", "calcule_mise", self.script, "marche", "mise", str(montant), ticker) if montant else None
+            t_news = ex.submit(self.equipe, "veille", "lit_news", self.script, "veille", "news", ticker)
             t_sante = None if ticker.endswith(("-EUR", "-USD")) else \
-                ex.submit(self.equipe, "controle", "vérifie la trésorerie", self.script, "veille", "sante", ticker)
+                ex.submit(self.equipe, "controle", "verifie_tresorerie", self.script, "veille", "sante", ticker)
             t_prev = None
             if prevision_qualifiee():
-                t_prev = ex.submit(self.equipe, "prevision", "calcule la probabilité de hausse", self.script, "prevision", "prevoir", ticker, "--horizon", "21")
+                t_prev = ex.submit(self.equipe, "prevision", "calcule_hausse", self.script, "prevision", "prevoir", ticker, "--horizon", "21")
             else:
-                self.j("absent", "prevision", "Modèles pas encore validés : pas de vote.")
+                self.j.dire("absent", "prevision", "modeles_non_valides")
             prix, mise, news, sante, prev = (t.result() if t else None for t in (t_prix, t_mise, t_news, t_sante, t_prev))
         if not montant:
-            self.j("absent", "trading", "Pas de montant donné : pas de mise calculée.")
+            self.j.dire("absent", "trading", "sans_montant")
         dossier = {"question": question, "montant_eur": montant, "prix": prix, "mise": mise, "news": news, "sante": sante, "prevision": prev}
         votes: dict[str, dict | None] = {r: None for r in (*VOTANTS, "prevision")}
         if prix is None:
-            return self.annoncer(ticker, {}, None, votes, {}, "Prix introuvable : impossible de juger.")
+            return self.annoncer(ticker, {}, None, votes, {}, "prix_introuvable")
         self.j("entreprise", "quant", prix.get("nom") or ticker, ticker=ticker, prix=prix.get("prix"), devise=prix.get("devise"), courbe=prix.pop("courbe", None))
         if mise:
-            self.j("parole", "trading", f"Mise {mise['mise_eur']:.0f} €. Perte possible : {mise['perte_max_eur']:.0f} €.")
+            self.j.dire("parole", "trading", "mise_calculee", mise=f"{mise['mise_eur']:.0f}", perte=f"{mise['perte_max_eur']:.0f}")
 
         self.ranger("dossier", dossier)
 
@@ -162,7 +163,7 @@ Réponds par un seul objet JSON : {{"ticker": "symbole Yahoo", "phrase": "pourqu
         avis: dict[str, dict] = {}
 
         def donner_avis(role: str, suite: str = "") -> None:
-            r = self.equipe(role, {"quant": "étudie le graphique", "veille": "cherche sur le web", "controle": "cherche la faille"}[role],
+            r = self.equipe(role, {"quant": "etudie_graphique", "veille": "cherche_web", "controle": "cherche_faille"}[role],
                             lambda: lire_avis(self.demander(role, f"{REGLES}\n\n{ROLES[role]}\n{THESE}\n\n{faits}{suite}\n\n{FORMAT_AVIS}", self.dossier, "avis")))
             if r:
                 avis[role] = r
@@ -175,7 +176,7 @@ Réponds par un seul objet JSON : {{"ticker": "symbole Yahoo", "phrase": "pourqu
 
         # 3. Débat et vote. Une équipe sans avis ne vote pas.
         def voter(role: str) -> None:
-            r = self.equipe(role, "répond aux autres et vote", lambda: lire_vote(self.demander(role, f"""{REGLES}
+            r = self.equipe(role, "debat", lambda: lire_vote(self.demander(role, f"""{REGLES}
 
 {ROLES[role]}
 {THESE}
@@ -196,15 +197,21 @@ Réponds aux arguments des autres : garde ton avis s'ils ne t'ont pas convaincu.
             self.j("vote", "prevision", votes["prevision"]["phrase"], vote=votes["prevision"]["vote"])
         return self.annoncer(ticker, prix, mise, votes, avis)
 
-    def annoncer(self, ticker, prix, mise, votes, avis, raison="") -> dict:
+    def annoncer(self, ticker, prix, mise, votes, avis, code="") -> dict:
         perime = prix.get("perime") is not False
         verdict = conclure(votes, perime)
         manquants = [r for r in VOTANTS if not votes[r]]
         contre = next((votes[r]["phrase"] for r in ("controle", "veille", "quant", "prevision") if votes[r] and votes[r]["vote"] == "non"), "")
-        if not raison:
-            raison = "Prix trop ancien pour décider." if perime else \
-                (avis.get("veille") or {}).get("phrase", "") if verdict == "acheter" else contre or \
-                "Il manque un vote : " + ", ".join(manquants) + "."
+        # Une phrase fixe a un code ; sinon la raison est la phrase d'une IA.
+        params, raison = {}, ""
+        if not code:
+            if perime:
+                code = "prix_perime"
+            elif raison := (avis.get("veille") or {}).get("phrase", "") if verdict == "acheter" else contre:
+                pass
+            elif manquants:
+                code, params = "vote_manquant", {"equipes": manquants}
+        raison = textes.dire(code, **params) if code else raison
         achat = mise if verdict == "acheter" else None
         d = {"verdict": verdict, "nom": prix.get("nom") or ticker, "ticker": ticker, "prix": prix.get("prix"), "devise": prix.get("devise"),
              "date_prix": prix.get("date_prix"), "mise_eur": achat["mise_eur"] if achat else 0,
@@ -213,7 +220,7 @@ Réponds aux arguments des autres : garde ton avis s'ils ne t'ont pas convaincu.
              "risque": (avis.get("controle") or {}).get("phrase", ""), "evenement": (avis.get("veille") or {}).get("evenement", ""),
              "sortie": (avis.get("veille") or {}).get("change_avis", ""), "liens": (avis.get("veille") or {}).get("liens", [])}
         self.ranger("verdict", d)
-        self.j("verdict", "decideur", raison, **{k: v for k, v in d.items() if k != "raison"})
+        self.j("verdict", "decideur", raison, **{k: v for k, v in d.items() if k != "raison"}, **({"code": code, "params": params} if code else {}))
         if self.noter and prix and avis:
             confiance = min(a["confiance"] for a in avis.values())
             args = ["log", ticker, verdict, f"--confiance={confiance}", f"--raison={raison}", f"--sortie={d['sortie']}"]
@@ -222,16 +229,16 @@ Réponds aux arguments des autres : garde ton avis s'ils ne t'ont pas convaincu.
             try:
                 self.script("carnet", *args)
             except Exception as e:
-                self.j("panne", "decideur", f"Conseil non noté dans le carnet : {e}"[:200])
+                self.j.dire("panne", "decideur", "carnet_en_panne", erreur=str(e)[:150])
         return d
 
 
 def creer(question: str, montant: float | None) -> str:
     question = " ".join(question.split())[:500]
     if not question:
-        raise ValueError("question vide")
+        raise ValueError(textes.dire("question_vide"))
     if montant is not None and not (type(montant) in (int, float) and math.isfinite(montant) and 0 < montant <= 1_000_000):
-        raise ValueError("montant invalide")
+        raise ValueError(textes.dire("montant_invalide"))
     id_ = datetime.now().strftime("%Y%m%d-%H%M%S")
     dossier = REUNIONS / id_
     dossier.mkdir(parents=True)
@@ -247,7 +254,7 @@ def lancer(id_: str) -> dict:
         d = r.tenir(q["question"], q["montant"])
     except Exception as e:
         r.j("panne", "decideur", str(e)[:200])
-        r.j("fin", None, "Réunion interrompue.")
+        r.j.dire("fin", None, "interrompue")
         return {"ok": False, "erreur": str(e)}
     r.j("fin")
     return {"ok": True, "reunion": id_, **d}

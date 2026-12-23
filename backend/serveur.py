@@ -17,14 +17,14 @@ from urllib.parse import parse_qs, urlparse
 import urllib.request
 import webbrowser
 
-from backend import reunion
+from backend import reglages, reunion, textes
 from backend.chemins import FRONTEND, RACINE, REUNIONS
 from backend.journal import Journal, evenements, passees
 from backend.processus import WINDOWS, tuer
 
 PORT = 8765
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-         ".woff2": "font/woff2", ".jsonl": "application/x-ndjson; charset=utf-8", ".svg": "image/svg+xml"}
+         ".woff2": "font/woff2", ".json": "application/json; charset=utf-8", ".jsonl": "application/x-ndjson; charset=utf-8", ".svg": "image/svg+xml"}
 FICHIERS = {"/" + f.relative_to(FRONTEND).as_posix(): f for f in FRONTEND.rglob("*") if f.suffix in TYPES}
 FICHIERS["/"] = FRONTEND / "index.html"
 ID = re.compile(r"\d{8}-\d{6}")
@@ -42,7 +42,9 @@ class Salle:
     def lancer(self, question, montant) -> str:
         with self.verrou:
             if self.en_cours():
-                raise RuntimeError("Une réunion est déjà en cours.")
+                raise RuntimeError(textes.dire("deja_en_cours"))
+            reglages.actuels.cache_clear()
+            reglages.actuels()  # une erreur dans reglages.toml s'affiche dans la page, avant de lancer
             id_ = reunion.creer(question, montant)
             with (REUNIONS / id_ / "erreurs.txt").open("w", encoding="utf-8") as erreurs:
                 self.processus = subprocess.Popen(
@@ -56,7 +58,7 @@ class Salle:
             if id_ := self.en_cours():
                 tuer(self.processus.pid)
                 self.processus.wait(10)
-                Journal(REUNIONS / id_)("fin", None, "Réunion arrêtée.")
+                Journal(REUNIONS / id_).dire("fin", None, "arretee")
 
 
 class Page(BaseHTTPRequestHandler):
@@ -98,14 +100,14 @@ class Page(BaseHTTPRequestHandler):
             return self.repondre(404, {"erreur": "introuvable"})
         corps = f.read_bytes()
         if f.name == "index.html":
-            corps = corps.replace(b"__JETON__", self.jeton.encode())
+            corps = corps.replace(b"__JETON__", self.jeton.encode()).replace(b'lang="fr"', f'lang="{textes.langue_choisie(relire=True)}"'.encode())
         self.repondre(200, corps, TYPES[f.suffix])
 
     def do_POST(self):
         self.close_connection = True
         if not self.hote_permis() or self.headers.get("Origin") != f"http://{self.headers.get('Host')}" \
                 or not secrets.compare_digest(self.headers.get("X-Jeton", "").encode(), self.jeton.encode()):
-            return self.repondre(403, {"erreur": "Demande refusée. Recharge la page."})
+            return self.repondre(403, {"erreur": textes.dire("demande_refusee")})
         try:
             taille = int(self.headers.get("Content-Length", 0))
             if not 0 <= taille <= 10_000:

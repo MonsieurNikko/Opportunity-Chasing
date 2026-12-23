@@ -1,6 +1,6 @@
-"""Adaptateur Qwen local via le serveur compatible OpenAI de Strata (127.0.0.1:8080).
+"""Adaptateur Qwen local via le serveur compatible OpenAI de Strata (adresse dans reglages.toml).
 
-Appelé par backend.ia pour l'équipe Quant et les petites tâches du décideur.
+Appelé par backend.ia pour les équipes réglées sur qwen.
 Ne gère aucun relais : il lève une exception si le serveur local est éteint."""
 
 from __future__ import annotations
@@ -9,15 +9,18 @@ import json
 from pathlib import Path
 import urllib.request
 
-from backend.processus import DELAI_SCRIPT
-
-LOCAL = "http://127.0.0.1:8080/v1/chat/completions"  # Qwen 4 servi par Strata, voir README
+from backend.reglages import actuels
 
 
-def repondre(prompt: str, *, consigne: Path | None = None, outils: str = "", agent: str = "") -> str:
+def repondre(prompt: str, *, consigne: Path | None = None, outils: str = "", agent: str = "", modele: str = "", delai: int = 420) -> str:
     """Qwen 4 sur ce PC : rien ne sort, aucun forfait consommé. Lève une erreur s'il est éteint."""
+    base, ouvrir = actuels().local + "/v1", urllib.request.build_opener(urllib.request.ProxyHandler({})).open
+    # Un autre programme peut occuper cette adresse : on vérifie avant d'envoyer le dossier.
+    with ouvrir(base + "/models", timeout=2) as r:
+        modeles = json.load(r)
+    if not isinstance(modeles, dict) or not modeles.get("data"):
+        raise RuntimeError("aucun modèle local à cette adresse")
     corps = json.dumps({"model": "local", "temperature": 0.2, "max_tokens": 6000,
                         "messages": [{"role": "user", "content": prompt}]}).encode("utf-8")
-    ouvrir = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
-    with ouvrir(urllib.request.Request(LOCAL, corps, {"Content-Type": "application/json"}), timeout=DELAI_SCRIPT) as r:
+    with ouvrir(urllib.request.Request(base + "/chat/completions", corps, {"Content-Type": "application/json"}), timeout=delai) as r:
         return json.load(r)["choices"][0]["message"]["content"] or ""

@@ -88,7 +88,7 @@ def test_reunion_complete(tmp_path):
 
 def test_controle_en_panne_bloque_l_achat(tmp_path):
     d = reunion.Reunion(tmp_path, **faux(controle_muet=True, carnet=[])).tenir("question", None)
-    assert d["verdict"] == "attendre" and d["mise_eur"] == 0 and "controle" in d["raison"]
+    assert d["verdict"] == "attendre" and d["mise_eur"] == 0 and "Veto" in d["raison"]
     assert any(e["type"] == "panne" and e["acteur"] == "controle" for e in evenements(tmp_path))
 
 
@@ -126,17 +126,18 @@ def test_serveur_refuse_les_autres_sites(monkeypatch, tmp_path):
 
 
 def test_qwen_eteint_ou_illisible_passe_le_relais(monkeypatch, tmp_path):
-    monkeypatch.setattr(ia.claude, "repondre", lambda prompt, **_: "claude")
-    monkeypatch.setattr(ia.agent_run, "repondre", lambda prompt, *, agent="", **_: agent)
     bon = '{"vote": "non", "phrase": "p", "defaut_grave": false}'
-    for reponse, attendu in ((bon, bon), ("bla", "antigravity"), (None, "antigravity")):
+    monkeypatch.setattr(ia.claude, "repondre", lambda prompt, **_: '{"ticker": "RELAIS"}')
+    monkeypatch.setattr(ia.agent_run, "repondre", lambda prompt, *, agent="", **_: json.dumps({**json.loads(bon), "phrase": agent}))
+
+    for reponse, attendu in ((bon, "p"), ("bla", "antigravity"), (None, "antigravity")):
         def faux_local(prompt, **_):
             if reponse is None:
                 raise OSError("éteint")
             return reponse
         monkeypatch.setattr(ia.qwen, "repondre", faux_local)
-        assert ia.demander("quant", "p", tmp_path, "vote") == attendu
-        assert ia.petite_tache("p") == "claude"
+        assert json.loads(ia.demander("quant", "p", tmp_path, "vote"))["phrase"] == attendu
+        assert "RELAIS" in ia.petite_tache("p")
 
 
 def test_question_refusee(monkeypatch, tmp_path):

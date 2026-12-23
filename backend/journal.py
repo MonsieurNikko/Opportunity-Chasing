@@ -11,6 +11,7 @@ from pathlib import Path
 import threading
 import time
 
+from backend import textes
 from backend.chemins import REUNIONS
 
 
@@ -26,6 +27,10 @@ class Journal:
             self.n += 1
             f.write(json.dumps({"n": self.n, "t": round(time.time(), 2), "type": type_, "acteur": acteur,
                                 "texte": texte, **plus}, ensure_ascii=False) + "\n")
+
+    def dire(self, type_: str, acteur: str | None, code: str, **params) -> None:
+        """Une phrase fixe : la page l'affiche dans sa langue grâce au code, `texte` reste lisible seul."""
+        self(type_, acteur, textes.dire(code, **params), code=code, params=params)
 
 
 def evenements(id_: str, depuis: int) -> list[dict]:

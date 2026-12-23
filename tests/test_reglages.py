@@ -1,0 +1,92 @@
+"""Tests hors ligne de reglages.toml, des textes par langue et de la vérification du modèle local.
+
+Exécutés par pytest. N'appelle aucune vraie IA."""
+
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import json
+import re
+import string
+import threading
+
+import pytest
+
+from backend import reglages, textes
+from backend.chemins import FRONTEND, RACINE, REGLAGES
+from backend.ia import qwen
+
+FR = textes.langue("fr")
+VRAI = REGLAGES.read_text(encoding="utf-8")
+
+
+def test_reglages_livres_valides():
+    r = reglages.charger()
+    assert r.equipes["quant"].ias == (("qwen", ""), ("antigravity", "gemini-4-neon-medium"))
+    assert r.equipes["veille"].ias == (("claude", "sonnet"),)
+
+
+@pytest.mark.parametrize("avant, apres, attendu", [
+    ('ia = "copilot"', 'ia = "copilote"', "equipes.controle, ia"),
+    ('ia = "claude/sonnet"', 'ia = "antigravity"', "equipes.veille, ia"),  # le web ne va jamais à une IA qui lit le PC
+    ("delai = 420", "delai = 5", "delai"),
+    ("127.0.0.1:8081", "exemple.com:8081", "rester sur ce PC"),
+    ("127.0.0.1:8081", "127.0.0.1:8081@exemple.com:80", "rester sur ce PC"),
+    ('langue = "fr"', 'langue = "xx"', "langue"),
+    ('langue = "fr"', "langue = fr", "mal écrit"),
+    ("[outils]", "[regles]\nvotes_requis = 0\n[outils]", "« regles » est inconnu"),
+    ('ia = "copilot"', 'ia = "copilot"\nvote_facultatif = true', "« vote_facultatif » est inconnu"),
+])
+def test_erreur_claire(tmp_path, avant, apres, attendu):
+    assert avant in VRAI
+    f = tmp_path / "reglages.toml"
+    f.write_text(VRAI.replace(avant, apres, 1), encoding="utf-8")
+    with pytest.raises(ValueError, match=re.escape(attendu)):
+        reglages.charger(f)
+
+
+def test_codes_et_cles_existent():
+    source = (RACINE / "backend" / "reunion.py").read_text(encoding="utf-8") + (RACINE / "backend" / "serveur.py").read_text(encoding="utf-8")
+    codes = set(re.findall(r'dire\("(?:travaille|repos|panne|absent|parole|fin)", (?:None|"\w+"), "(\w+)"', source))
+    codes |= set(re.findall(r'textes\.dire\("(\w+)"', source)) | set(re.findall(r'self\.equipe, "\w+", "(\w+)"', source))
+    codes |= {"etudie_graphique", "cherche_web", "cherche_faille", "debat", "prix_perime", "prix_introuvable", "vote_manquant"}
+    assert len(codes) > 20 and codes <= FR["journal"].keys()
+    page = (FRONTEND / "app.js").read_text(encoding="utf-8") + (FRONTEND / "index.html").read_text(encoding="utf-8")
+    cles = set(re.findall(r"\bt\('(\w+)'", page)) | set(re.findall(r'data-t(?:-[a-z-]+)?="(\w+)"', page))
+    assert len(cles) > 30 and cles <= FR["page"].keys()
+
+
+def test_langues_completes():
+    champs = lambda x: {c for _, c, _, _ in string.Formatter().parse(x) if c}
+    for f in (FRONTEND / "langues").glob("*.json"):
+        d = json.loads(f.read_text(encoding="utf-8"))
+        for partie in ("equipes", "journal", "page"):
+            assert d[partie].keys() == FR[partie].keys(), f.name
+        for partie in ("journal", "page"):
+            assert all(champs(d[partie][k]) == champs(v) for k, v in FR[partie].items()), f.name
+
+
+def test_autre_programme_sur_le_port_local(monkeypatch):
+    """Le dossier ne part jamais vers un programme qui n'est pas un serveur de modèles."""
+    recus = []
+
+    class Autre(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+        def do_POST(self):
+            recus.append(self.path)
+
+        def log_message(self, *_):
+            pass
+    s = HTTPServer(("127.0.0.1", 0), Autre)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    r = reglages.Reglages("fr", f"http://127.0.0.1:{s.server_address[1]}", 60, {})
+    monkeypatch.setattr(qwen, "actuels", lambda: r)
+    try:
+        with pytest.raises(RuntimeError, match="aucun modèle"):
+            qwen.repondre("secret")
+    finally:
+        s.shutdown()
+        s.server_close()
+    assert recus == []

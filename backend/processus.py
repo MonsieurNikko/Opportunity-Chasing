@@ -11,9 +11,9 @@ import subprocess
 import sys
 
 from backend.chemins import PREVISION, RACINE
+from backend.reglages import actuels
 from backend.regles import extraire_json
 
-DELAI_SCRIPT, DELAI_IA = 180, 420
 WINDOWS = os.name == "nt"
 
 
@@ -25,7 +25,7 @@ def tuer(pid: int) -> None:
         os.kill(pid, 9)
 
 
-def executer(cmd: list[str], entree: str = "", delai: int = DELAI_SCRIPT) -> str:
+def executer(cmd: list[str], entree: str = "", *, delai: int) -> str:
     # Une IA lancée depuis une session Claude ne doit pas se croire dans cette session.
     env = {k: v for k, v in os.environ.items()
            if k != "CLAUDECODE" and (not k.startswith("CLAUDE_CODE_") or k == "CLAUDE_CODE_OAUTH_TOKEN")}
@@ -38,7 +38,7 @@ def executer(cmd: list[str], entree: str = "", delai: int = DELAI_SCRIPT) -> str
     except subprocess.TimeoutExpired:
         tuer(p.pid)
         p.communicate()
-        raise RuntimeError(f"pas de réponse après {delai // 60} min") from None
+        raise RuntimeError(f"pas de réponse après {delai} s") from None
     if p.returncode == 75:
         raise RuntimeError("quota épuisé")
     if p.returncode and not sortie.strip():
@@ -52,7 +52,7 @@ def script(nom: str, *args: str) -> dict:
         cmd = [shutil.which("uv") or "uv", "run", "--script", str(PREVISION), *args]
     else:
         cmd = [sys.executable, "-m", f"backend.outils.{outil}", *args]
-    d = extraire_json(executer(cmd), "ok")
+    d = extraire_json(executer(cmd, delai=actuels().delai_outils), "ok")
     if not d["ok"]:
         raise RuntimeError(str(d.get("erreur", "échec"))[:200])
     return d

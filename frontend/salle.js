@@ -2,11 +2,11 @@
 import * as T from './vendor/three.module.js';
 
 export const EQUIPES = {
-  veille:    { nom: 'Recherche', couleur: '#ff7fb0', angle: 248 },
-  controle:  { nom: 'Contrôle',  couleur: '#e8402f', angle: 180 },
-  quant:     { nom: 'Quant',     couleur: '#37a8ff', angle: 112 },
-  prevision: { nom: 'Prévision', couleur: '#2fa866', angle: 48 },
-  trading:   { nom: 'Trading',   couleur: '#8450e0', angle: 312 },
+  veille:    { couleur: '#ff7fb0', angle: 248 },
+  controle:  { couleur: '#e8402f', angle: 180 },
+  quant:     { couleur: '#37a8ff', angle: 112 },
+  prevision: { couleur: '#2fa866', angle: 48 },
+  trading:   { couleur: '#8450e0', angle: 312 },
 };
 const ENCRE = '#14205c', BLANC = '#ffffff', SOLEIL = '#ffc629';
 const PEAUX = ['#f3c9a5', '#8d5a3b', '#e0a878', '#5e3a28', '#f6d7bd'];

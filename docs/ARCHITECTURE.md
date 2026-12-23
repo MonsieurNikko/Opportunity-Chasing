@@ -13,6 +13,11 @@ flowchart LR
     R --> P["backend/processus.py"]
     R --> IA["backend/ia/"]
     IA --> Q["qwen.py"]
+    T["reglages.toml"] --> RG["backend/reglages.py"]
+    RG --> IA
+    L["frontend/langues/fr.json"] --> F
+    L --> TX["backend/textes.py"]
+    TX --> J
     IA --> CL["claude.py"]
     IA --> AR["agent_run.py"]
     CL --> P
@@ -28,8 +33,8 @@ flowchart LR
 ## Rôle des dossiers
 
 - `frontend/` : page statique, feuilles de style, scène 3D Three.js (`salle.js`), lecteur d'événements (`app.js`) et scénario de démonstration (`demo.jsonl`). Aucun framework, aucune étape de build, aucune règle métier.
-- `backend/` : serveur HTTP local (`serveur.py`), déroulement de la réunion et consignes (`reunion.py`), règles pures de vote et d'extraction JSON (`regles.py`), lecture et écriture du journal (`journal.py`), lancement et arrêt des sous-processus (`processus.py`), constantes de chemins (`chemins.py`).
-- `backend/ia/` : choix de l'IA par rôle et bascule vers un relais (`__init__.py`), plus un module par moteur (`qwen.py`, `claude.py`, `agent_run.py`). Chaque adaptateur expose la même fonction `repondre`.
+- `backend/` : serveur HTTP local (`serveur.py`), déroulement de la réunion et consignes (`reunion.py`), règles pures de vote et d'extraction JSON (`regles.py`), lecture et écriture du journal (`journal.py`), lancement et arrêt des sous-processus (`processus.py`), constantes de chemins (`chemins.py`), lecture et contrôle de `reglages.toml` (`reglages.py`), phrases fixes dans la langue choisie (`textes.py`).
+- `backend/ia/` : essai des IA de l'équipe dans l'ordre de `reglages.toml` (`__init__.py`), plus un module par moteur (`qwen.py`, `claude.py`, `agent_run.py`). Chaque adaptateur expose la même fonction `repondre`.
 - `backend/outils/` : scripts de collecte et de suivi (`marche.py`, `veille.py`, `carnet.py`, `moniteur.py`) lancés avec `python -m backend.outils.<nom>`, ainsi que `prevision.py`, script PEP 723 autonome lancé avec `uv run --script` pour isoler `torch` et les modèles.
 - `tests/` : suite hors ligne `pytest` et script `generer_demo.py` qui produit `frontend/demo.jsonl` avec les vraies règles de vote.
 - `data/` : données locales ignorées par Git (journaux de réunions, `carnet.jsonl`, `evaluation_modeles.json`, `moniteur.html`, caches et dépôts externes).
@@ -39,7 +44,7 @@ flowchart LR
 
 `backend/journal.py` est l'unique pont de données entre une réunion et l'interface. Il écrit `data/reunions/<id>/evenements.jsonl` en ajout seul, une ligne JSON par événement. `GET /etat?id=<id>&depuis=<n>` renvoie les lignes complètes depuis l'indice demandé. `frontend/demo.jsonl` suit le même format.
 
-Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acteur` (identifiant d'équipe ou `null`) et `texte`, complétés selon le type :
+Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acteur` (identifiant d'équipe ou `null`) et `texte`, complétés selon le type. Une phrase fixe porte aussi `code` et `params` : la page affiche alors la phrase de ce code dans sa langue. Les phrases écrites par les IA n'ont que `texte`.
 
 | Type | Émetteur | Champs supplémentaires | Effet dans `frontend/app.js` |
 |---|---|---|---|
@@ -58,13 +63,21 @@ Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acte
 
 ## Comment étendre le projet
 
+### Changer l'IA d'une équipe
+
+Modifier `ia` ou `relais` dans `reglages.toml`. Aucun code à toucher.
+
+### Ajouter une langue
+
+Copier `frontend/langues/fr.json` vers `frontend/langues/en.json`, traduire les valeurs sans toucher aux clés ni aux mots entre accolades, puis mettre `langue = "en"` dans `reglages.toml`. Les tests signalent une clé oubliée. Les consignes données aux IA sont encore en français : leurs phrases le restent donc aussi (ticket #14).
+
 ### Ajouter une équipe
 
-Ajouter sa consigne métier dans `ROLES` (`backend/reunion.py`), son routage dans `demander` (`backend/ia/__init__.py`) et sa place autour de la table dans `EQUIPES` (`frontend/salle.js`, avec un dessin d'écran dans `dessins`). Si son vote est obligatoire pour autoriser un achat, ajouter sa clé à `VOTANTS` dans `backend/regles.py` puis regénérer `frontend/demo.jsonl` avec `python tests/generer_demo.py`.
+Ajouter sa consigne dans `ROLES` (`backend/reunion.py`), son étape dans `Reunion.tenir`, ses IA permises dans `PERMISES` (`backend/reglages.py`), son bloc dans `reglages.toml`, son nom dans chaque fichier de `frontend/langues/`, et sa place autour de la table dans `EQUIPES` (`frontend/salle.js`, avec un dessin d'écran dans `dessins`). Si son vote est obligatoire pour acheter, ajouter sa clé à `VOTANTS` dans `backend/regles.py`, puis régénérer la démo avec `python tests/generer_demo.py`.
 
 ### Ajouter une IA
 
-Créer `backend/ia/<nom>.py` avec la fonction `repondre(prompt: str, *, consigne: Path | None = None, outils: str = "", agent: str = "") -> str`. Lever une exception en cas d'indisponibilité ou d'erreur. Brancher ensuite cet adaptateur comme titulaire ou relais dans `demander` ou `petite_tache` (`backend/ia/__init__.py`).
+Créer `backend/ia/<nom>.py` avec la fonction `repondre(prompt, *, consigne=None, outils="", agent="", modele="", delai=420) -> str`, qui lève une exception en cas de panne. L'ajouter à `ADAPTATEURS` (`backend/ia/__init__.py`) et à `PERMISES` (`backend/reglages.py`) pour les équipes qui y ont droit. Radar lit des pages web : ne lui donner qu'une IA sans accès aux fichiers du PC.
 
 ### Ajouter un outil
 

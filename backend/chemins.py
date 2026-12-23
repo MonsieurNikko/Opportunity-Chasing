@@ -10,6 +10,7 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parents[1]
 DATA = RACINE / "data"
 FRONTEND = RACINE / "frontend"
+REGLAGES = RACINE / "reglages.toml"
 REUNIONS = DATA / "reunions"
 EVALUATION = DATA / "evaluation_modeles.json"
 CARNET = DATA / "carnet.jsonl"
