@@ -54,7 +54,7 @@ Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acte
 
 | Type | Émetteur | Champs supplémentaires | Effet dans `frontend/app.js` |
 |---|---|---|---|
-| `debut` | `null` | `montant`, `demo` (optionnel) | Affiche la question au mur et fait entrer les équipes |
+| `debut` | `null` | `montant`, `demo` (optionnel) | Affiche la question au mur et le nom des équipes |
 | `travaille` | équipe ou `decideur` | aucun | Allume l'écran du poste et anime le personnage |
 | `repos` | équipe ou `decideur` | aucun | Arrête la frappe clavier de l'équipe |
 | `panne` | équipe ou `decideur` | aucun | Passe l'écran en rouge et note l'erreur |
@@ -65,7 +65,7 @@ Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acte
 | `avis` | `quant`, `veille`, `controle` | `position`, `confiance` | Affiche la thèse initiale de l'équipe |
 | `vote` | votant | `vote` (`oui` ou `non`), `cible` (optionnel, équipe à qui il répond) | Fait lever la pancarte OUI ou NON et relie les deux équipes |
 | `verdict` | `decideur` | `verdict`, `nom`, `ticker`, `prix`, `devise`, `mise_eur`, `perte_max_eur`, `montant_donne`, `stop_prix`, `votes`, `risque`, `evenement`, `sortie`, `liens`, `explication` (optionnel : liste de `{cle, texte, sources: [{titre, url}]}` dans l'ordre `decision`, `entreprise`, `pourquoi`, `risque`, `argent`, `agir` ; `url` absente pour un vote ou un calcul) | Le Boss vient devant et explique chaque étape au rythme du lecteur. Sans `explication`, la page tire les étapes des autres champs |
-| `reponse` | `decideur` | `genre` (`definition`, `marche`, `montant`, `hors_sujet`), `explication` : liste de `{cle, texte, sources}`, `cle` valant `reponse` ou `a_savoir` | Le Boss vient devant et répond. Titre « Réponse du Boss » ou « Hors sujet », ni décision ni mise. Le dernier `a_savoir` (pas un conseil d'achat) reste affiché |
+| `reponse` | `decideur` | `genre` (`definition`, `marche`, `montant`, `hors_sujet`), `explication` : liste de `{cle, texte, sources}`, `cle` valant `reponse` ou `a_savoir` | Le Boss se lève et répond. Titre « Réponse du Boss » ou « Hors sujet », ni décision ni mise. Le dernier `a_savoir` (pas un conseil d'achat) reste affiché |
 | `fin` | `null` | aucun | Remet la salle au repos et réactive les boutons. À la question suivante, le Boss retourne s'asseoir et les équipes restent en place |
 
 ## Tri des questions

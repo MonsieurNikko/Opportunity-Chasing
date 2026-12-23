@@ -83,20 +83,10 @@ async function jouer(l, ev, instantane) {
   if (type === 'debut') {
     $('drapeau').hidden = !ev.demo;
     $('sujet').textContent = question = texte;
-    $('phase').textContent = t('arrivent');
     salle?.mur({ haut: t('question_du_jour'), gros: texte });
     if (salle) {
-      if (instantane || l.rapide) salle.entrer(true);
-      else {
-        await Promise.race([salle.entrer(), attendre(l, 16000)]);
-        if (!active(l)) return;
-        l.couper?.();
-        if (l.rapide) salle.entrer(true);
-      }
-      for (const c of ACTEURS) if (!etiquettes[c].note.textContent) note(c, TEXTES.equipes[c].role);   // qui fait quoi, le temps des présentations
+      for (const c of ACTEURS) if (!etiquettes[c].note.textContent) note(c, TEXTES.equipes[c].role);   // qui fait quoi
       $('etiquettes').classList.add('la');
-      if (!instantane && !l.rapide) await attendre(l, 2600);
-      if (!active(l)) return;
     }
     $('phase').textContent = t('tous_la');
   } else if (type === 'travaille') {
@@ -196,7 +186,8 @@ async function expliquer(l, ev, lues, instantane, ecranVerdict) {
   await attendre(l, 2200);   // le temps de voir les votes
   if (!active(l)) return;
   document.body.dataset.etat = 'boss';
-  await Promise.race([salle.avancer(), attendre(l, 6000)]);
+  salle.approcher();
+  if (!calme) await attendre(l, 900);   // il se lève, la vue s'approche
   if (!active(l)) return;
   l.couper?.();
   for (const [i, e] of toutes.entries()) {
@@ -327,7 +318,7 @@ async function demander(l, chemin, { brut = false, corps } = {}) {
   if (!r.ok) throw new Error(d?.erreur || t('programme_ferme'));
   return d;
 }
-// Le Boss retourne s'asseoir, la vue recule, les équipes restent à leur poste.
+// La vue recule et le Boss se rassoit.
 function ranger() {
   devant = false; $('boss').hidden = true; $('bulle').ariaHidden = 'true';
   dire(null); salle?.nettoyer();

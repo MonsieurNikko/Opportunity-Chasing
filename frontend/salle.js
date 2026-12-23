@@ -345,8 +345,7 @@ export function creerSalle(toile, { calme = false, image, marge = () => 0 } = {}
     if (i % 3 === 2) { const l = objet(F.chignon, poil, 0, -.12, -.2, tete); l.scale.set(1.7, 2, .9); }
     const yeux = [-1, 1].map(s => objet(F.oeil, ENCRE, s * .095, .01, .252, tete, false));
     const bouche = objet(F.oeil, '#6d2b25', 0, -.105, .243, tete, false); bouche.scale.set(1.5, .28, .5);
-    g.visible = false;
-    return { g, corps, buste, tete, yeux, bouche, jambes, bras, phase: i * 1.3, chemin: [], attente: 0, assis: 0, cap: 0, capAssis: 0, vitesse: 0, regard: 0, geste: 0 };
+    return { g, corps, buste, tete, yeux, bouche, jambes, bras, phase: i * 1.3, assis: 1, cap: 0, capAssis: 0, regard: 0, geste: 0 };
   }
 
   const VERRE = new T.MeshStandardMaterial({ color: '#1f7a56', roughness: .15, emissive: '#0f5a3c', emissiveIntensity: .7, side: T.DoubleSide });
@@ -397,44 +396,18 @@ export function creerSalle(toile, { calme = false, image, marge = () => 0 } = {}
   }
 
   // ---------- État ----------
-  const etats = {}; let presents = false, orateur = null, cible = null, finEntree = null, verdictVu = false, montrer = false, besoin = true, horlogeEcran = 0;
+  const etats = {}; let orateur = null, cible = null, verdictVu = false, montrer = false, besoin = true, horlogeEcran = 0;
   const LARGE = { d: 1, x: 0, y: 1.25, z: 0, h: .52, a: .2 }, camCible = { ...LARGE }, cam = { ...LARGE }, souris = { x: 0, y: 0 };
-  function chemin(p) {
-    const depart = Math.atan2(-4.3, 2.55) / RAD, R = 5;
-    const but = p === chef ? 0 : p.angle;
-    let ecart = ((but - depart + 540) % 360) - 180;
-    const pts = [new T.Vector3(-5.3, 0, 2.3)];
-    const pas = Math.max(2, Math.ceil(Math.abs(ecart) / 8));
-    for (let i = 0; i <= pas; i++) pts.push(surCercle(depart + ecart * i / pas, R));
-    if (p !== chef) pts.push(surCercle(p.angle, 4.35));
-    pts.push(p.place.clone());
-    return pts;
-  }
-  function asseoir(p) { p.g.visible = true; p.g.scale.setScalar(1); p.g.position.copy(p.place); p.cap = p.capAssis; p.assis = 1; p.chemin = []; p.attente = 0; }
+  for (const p of gens) { p.g.position.copy(p.place); p.cap = p.capAssis; }   // tout le monde est déjà installé
 
   const api = {
-    /** Les équipes entrent et s'assoient. La promesse est tenue quand tout le monde est assis. */
-    entrer(instantane = false) {
-      if (instantane) { presents = true; gens.forEach(asseoir); finirEntree(); relancer(); return Promise.resolve(); }
-      if (presents) return finEntree ?? Promise.resolve();
-      presents = true;
-      if (calme) { gens.forEach(asseoir); relancer(); return Promise.resolve(); }
-      const ordre = [chef, ...['prevision', 'quant', 'controle', 'veille', 'trading'].flatMap(c => parEquipe[c])];
-      ordre.forEach((p, i) => { p.chemin = chemin(p); p.g.position.copy(p.chemin.shift()); p.attente = .25 + i * .42; p.assis = 0; p.cap = PI / 2; p.g.visible = true; p.g.scale.setScalar(.001); });
-      finEntree = new Promise(r => { api._assis = r; });
-      relancer();
-      return finEntree;
-    },
-    /** Prépare la réunion suivante : la vue recule, le Boss retourne s'asseoir, les équipes restent à leur poste. */
+    /** Prépare la réunion suivante : la vue recule et le Boss se rassoit. */
     nettoyer() {
       for (const cle of Object.keys(EQUIPES)) { etats[cle] = 'eteint'; dessiner(cle, 'eteint'); }
       for (const v of Object.values(pancartes)) { scene.remove(v); v.material.dispose(); }
       for (const k of Object.keys(pancartes)) delete pancartes[k];
       etats.decideur = 'eteint'; orateur = cible = null; tendreFil(); verdictVu = false; Object.assign(camCible, LARGE); montrer = false;
-      if (chef.devant) {
-        chef.devant = false; chef.arrive?.(); chef.arrive = null;
-        if (calme) asseoir(chef); else { chef.chemin = [...(chef.g.position.z > 1.75 ? [new T.Vector3(0, 0, 1.75)] : []), new T.Vector3(0, .1, 1.25), chef.place.clone()]; chef.attente = 0; }
-      }
+      chef.devant = false; if (calme) chef.assis = 1;
       relancer();
     },
     etat(cle, e) { etats[cle] = e; if (EQUIPES[cle]) dessiner(cle, e === 'absent' ? 'eteint' : e); relancer(); },
@@ -452,17 +425,13 @@ export function creerSalle(toile, { calme = false, image, marge = () => 0 } = {}
       if (instantane) { chef.assis = 0; Object.assign(cam, camCible); }
       relancer();
     },
-    /** Le Boss quitte la table et vient parler devant nous. La promesse est tenue quand il est arrivé. */
-    avancer() {
-      if (!presents) return Promise.resolve();
-      const but = new T.Vector3(0, 0, 4.35);
-      chef.devant = true; orateur = null;
+    /** La vue s'approche du Boss, debout à sa place, et il nous parle. */
+    approcher() {
+      chef.devant = verdictVu = true; orateur = null;
       for (const v of Object.values(pancartes)) v.visible = false;
       cadrerBoss();
-      if (calme) { chef.g.position.copy(but); chef.assis = 0; relancer(); return Promise.resolve(); }
-      chef.chemin = [new T.Vector3(0, .1, 1.25), new T.Vector3(0, 0, 1.75), but]; chef.attente = .45;
+      if (calme) chef.assis = 0;
       relancer();
-      return new Promise(r => { chef.arrive = r; });
     },
     /** Il montre la télé derrière lui, ou il nous regarde. */
     montrer(oui) { montrer = oui; relancer(); },
@@ -482,10 +451,8 @@ export function creerSalle(toile, { calme = false, image, marge = () => 0 } = {}
 
   function cadrerBoss() {
     const etroit = !marge();
-    Object.assign(camCible, { d: etroit ? .27 : .235, x: etroit ? 0 : 1.12, y: etroit ? 1.2 : 1.32, z: 4.35, h: .07, a: .05 });
+    Object.assign(camCible, { d: etroit ? .27 : .235, x: etroit ? 0 : 1.12, y: etroit ? 1.3 : 1.42, z: 0, h: .07, a: .05 });
   }
-  function finirEntree() { api._assis?.(); api._assis = null; finEntree = null; }
-
   // ---------- Fil entre deux équipes : des perles vont de celui qui parle à celui qui écoute ----------
   const perles = Array.from({ length: 11 }, () => objet(new T.SphereGeometry(.075, 12, 10), new T.MeshBasicMaterial({ color: BLANC, toneMapped: false }), 0, 0, 0, scene, false));
   let arc = null;
@@ -508,50 +475,28 @@ export function creerSalle(toile, { calme = false, image, marge = () => 0 } = {}
   const ecartVers = (p, c, cap) => { const y = Math.atan2(c.x - p.g.position.x, c.z - p.g.position.z) - cap; return Math.atan2(Math.sin(y), Math.cos(y)); };
   function bouger(p, dt, t) {
     const e = etats[p.cle] ?? 'eteint', second = parEquipe[p.cle][1] === p;
-    let marche = 0;
-    if (p.chemin.length) {
-      p.assis = vers(p.assis, 0, dt, 9);
-      if ((p.attente -= dt) <= 0) {
-        p.g.scale.setScalar(vers(p.g.scale.x, 1, dt, 9));
-        let reste = 2.9 * dt;
-        while (reste > 0 && p.chemin.length) {
-          V.subVectors(p.chemin[0], p.g.position);
-          const d = V.length();
-          if (d <= reste) { p.g.position.copy(p.chemin.shift()); reste -= d; } else { p.g.position.addScaledVector(V, reste / d); p.cap = tourner(p.cap, Math.atan2(V.x, V.z), dt, 11); reste = 0; }
-        }
-        marche = 1; p.phase += dt * 9.5;
-        if (!p.chemin.length && p.arrive) { p.arrive(); p.arrive = null; }
-      }
-    } else if (p.g.visible) {
-      let but = p.capAssis;                                          // celui qui parle tourne aussi les épaules
-      if (cible && orateur === p.cle && p !== chef && p.assis > .9) { const c = place(cible); but += Math.max(-.6, Math.min(.6, ecartVers(p, c, p.capAssis))) ; }
-      p.cap = tourner(p.cap, but, dt, 8);
-      if (Math.abs(Math.sin((p.cap - p.capAssis) / 2)) < .2 || p.assis > .05) p.assis = vers(p.assis, p === chef && verdictVu ? 0 : 1, dt, 6);
-    }
-    p.vitesse = vers(p.vitesse, marche, dt, 10);
-    const s = p.assis, m = p.vitesse, parle = orateur === p.cle && !second, tape = !calme && s > .9 && e === 'travaille';
-    if (p === chef && !p.chemin.length) {                            // le décideur se tourne vers celui qui parle
+    let but = p.capAssis;                                            // celui qui parle tourne aussi les épaules
+    if (cible && orateur === p.cle && p !== chef) { const c = place(cible); but += Math.max(-.6, Math.min(.6, ecartVers(p, c, p.capAssis))); }
+    p.cap = tourner(p.cap, but, dt, 8);
+    p.assis = vers(p.assis, p === chef && verdictVu ? 0 : 1, dt, 6);
+    const s = p.assis, parle = orateur === p.cle && !second, tape = !calme && s > .9 && e === 'travaille';
+    if (p === chef) {                                                // le décideur se tourne vers celui qui parle
       const cible = orateur && EQUIPES[orateur] ? EQUIPES[orateur].angle * RAD : 0;
       p.capAssis = tourner(p.capAssis, cible, dt, 3.5); siege.rotation.y = p.capAssis;
+      siege.position.set(p.place.x - Math.sin(p.cap) * .6 * (1 - s), siege.position.y, p.place.z - Math.cos(p.cap) * .6 * (1 - s));   // il se lève sur place : la chaise recule
     }
-    if (p === chef && !p.devant && !p.chemin.length && p.g.visible) p.g.position.set(p.place.x + Math.sin(p.cap) * .55 * (1 - p.assis), p.place.y, p.place.z + Math.cos(p.cap) * .55 * (1 - p.assis));  // debout, il quitte la chaise
     p.g.rotation.y = p.cap;
-    p.corps.position.y = .68 - s * .06 + m * Math.abs(Math.sin(p.phase)) * .045 + (calme ? 0 : Math.sin(t * 1.6 + p.phase) * .006);
-    p.jambes.forEach((j, i) => {
-      const o = Math.sin(p.phase + i * PI);
-      j.cuisse.rotation.x = -s * 1.5 + m * o * .62;
-      j.genou.rotation.x = s * 1.5 + m * Math.max(0, -Math.cos(p.phase + i * PI)) * .85;
-    });
+    p.corps.position.y = .68 - s * .06 + (calme ? 0 : Math.sin(t * 1.6 + p.phase) * .006);
+    for (const j of p.jambes) { j.cuisse.rotation.x = -s * 1.5; j.genou.rotation.x = s * 1.5; }
     p.buste.rotation.x = vers(p.buste.rotation.x, tape ? .13 : 0, dt);
     p.geste = vers(p.geste, parle ? 1 : 0, dt, 6);
-    const m0 = p.vitesse > .2, leve = p.vote && pancartes[p.cle]?.visible ? 1 : 0;
+    const leve = p.vote && pancartes[p.cle]?.visible ? 1 : 0;
     p.bras.forEach((b, i) => {
-      const o = Math.sin(p.phase + (i + 1) * PI);
-      let ep = -s * .72 + m * o * .55, co = -s * .85 - m * .3;
+      let ep = -s * .72, co = -s * .85;
       if (tape) { ep += Math.sin(t * 13 + i * 2 + p.phase) * .035; co += Math.sin(t * 17 + i * 3 + p.phase) * .09; }
       if (e === 'absent' && s > .5) { ep = -.35; co = -1.75; }
       if (i === 1 && p.geste > .01) { ep = ep * (1 - p.geste) + p.geste * (-1.15 + (calme ? 0 : Math.sin(t * 5) * .22)); co = co * (1 - p.geste) + p.geste * (-.9 + (calme ? 0 : Math.sin(t * 5 + 1) * .3)); }
-      if (p.devant && !m0 && parle && !calme) {                      // devant nous, il parle avec les deux mains
+      if (p.devant && parle && !calme) {                      // devant nous, il parle avec les deux mains
         const k = Math.sin(t * 2.3 + i * 2.1) * .5 + Math.sin(t * 3.7 + i) * .5;
         ep = -.5 - .28 * k; co = -1.25 - .35 * Math.sin(t * 3.1 + i * 1.4);
       }
@@ -559,8 +504,8 @@ export function creerSalle(toile, { calme = false, image, marge = () => 0 } = {}
       if (ouvre) { ep = -.55; co = -.15; }
       b.epaule.rotation.z = vers(b.epaule.rotation.z, (i ? .12 : -.12) - ouvre * 1.75, dt, 6);
       if (i === 1 && leve) { ep = -2.85; co = -.12; }
-      b.epaule.rotation.x = vers(b.epaule.rotation.x, ep, dt, m > .1 || tape ? 30 : 9);
-      b.coude.rotation.x = vers(b.coude.rotation.x, co, dt, m > .1 || tape ? 30 : 9);
+      b.epaule.rotation.x = vers(b.epaule.rotation.x, ep, dt, tape ? 30 : 9);
+      b.coude.rotation.x = vers(b.coude.rotation.x, co, dt, tape ? 30 : 9);
     });
     // Regard : vers l'orateur, sinon l'écran.
     let yaw = 0, pitch = tape ? .24 : .04;
@@ -591,17 +536,14 @@ export function creerSalle(toile, { calme = false, image, marge = () => 0 } = {}
     avant = ms;
     if (lent > 50 && densite > 1) { densite = Math.max(1, densite - .5); lent = 0; tailler(); }   // PC occupé : moins de pixels, même fluidité
     const debut = performance.now();
-    if (presents) {
-      for (const p of gens) bouger(p, dt, t);
-      animerFil(t);
-      if (api._assis && gens.every(p => !p.chemin.length && p.assis > .92)) finirEntree();
-      if ((horlogeEcran += dt) > .11) {
-        for (const cle of Object.keys(EQUIPES)) if (etats[cle] === 'travaille') dessiner(cle, calme ? 'repos' : 'travaille', horlogeEcran);
-        horlogeEcran = 0;
-      }
-      for (const s of Object.values(pancartes)) s.scale.setScalar(vers(s.scale.x, .92, dt, calme ? 60 : 9));
+    for (const p of gens) bouger(p, dt, t);
+    animerFil(t);
+    if ((horlogeEcran += dt) > .11) {
+      for (const cle of Object.keys(EQUIPES)) if (etats[cle] === 'travaille') dessiner(cle, calme ? 'repos' : 'travaille', horlogeEcran);
+      horlogeEcran = 0;
     }
-    if (presents && !calme) volant.rotation.z = Math.sin(t * .35) * .9;
+    for (const s of Object.values(pancartes)) s.scale.setScalar(vers(s.scale.x, .92, dt, calme ? 60 : 9));
+    if (!calme) volant.rotation.z = Math.sin(t * .35) * .9;
     for (const k in cam) cam[k] = calme ? camCible[k] : vers(cam[k], camCible[k], dt, 1.9);
     if (trace < 1 && (tacTele += dt) > .04) { trace = Math.min(1, trace + tacTele / 1.8); tacTele = 0; dessinerTele(); }
     placerCamera();
@@ -610,7 +552,7 @@ export function creerSalle(toile, { calme = false, image, marge = () => 0 } = {}
     image?.();
     besoin = false;
     // Au repos, la salle s'arrête de dessiner. Un geste, un événement ou la souris la réveille.
-    const vivante = !calme && (orateur || gens.some(p => p.chemin.length) || Object.values(etats).includes('travaille'));
+    const vivante = !calme && (orateur || Object.values(etats).includes('travaille'));
     eveil = vivante ? VEILLE : eveil - dt;
     if (eveil > 0 || trace < 1 || Object.keys(cam).some(k => Math.abs(cam[k] - camCible[k]) > .002)) suivante(); else avant = 0;
   }
@@ -637,7 +579,7 @@ export function creerSalle(toile, { calme = false, image, marge = () => 0 } = {}
   }
   new ResizeObserver(tailler).observe(toile);
   document.addEventListener('visibilitychange', () => { avant = 0; relancer(); });
-  if (!calme && matchMedia('(pointer: fine)').matches) addEventListener('pointermove', e => { if (presents) { souris.x = e.clientX / innerWidth * 2 - 1; souris.y = e.clientY / innerHeight * 2 - 1; relancer(); } }, { passive: true });
+  if (!calme && matchMedia('(pointer: fine)').matches) addEventListener('pointermove', e => { souris.x = e.clientX / innerWidth * 2 - 1; souris.y = e.clientY / innerHeight * 2 - 1; relancer(); }, { passive: true });
   api.nettoyer();
   document.fonts.load(`800 90px ${POLICE}`).finally(() => { lettres(); api.pret?.(); besoin = true; relancer(); });
   tailler();
