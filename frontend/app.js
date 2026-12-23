@@ -481,6 +481,63 @@ $('arreter').addEventListener('click', async () => {
     suivre(l.source, { reprise: true, message: t('arret_echoue') });   // la réunion continue : on la relit
   }
 });
+// ---------- Réglages : quelle IA pour quelle équipe ----------
+const VOTANTS = ['quant', 'veille', 'controle'];
+const nomIA = ia => TEXTES.ias[ia] ?? ia;
+let selections = {};
+function ajusterChoix() {
+  for (const { ia, relais } of Object.values(selections)) {   // une IA ne se remplace pas elle-même
+    if (relais.value === ia.value) relais.value = '';
+    for (const o of relais.children) o.disabled = o.value === ia.value;
+  }
+  const parFamille = Map.groupBy(VOTANTS, r => selections[r].ia.value.split('/')[0]);
+  const memes = [...parFamille.values()].find(roles => roles.length > 1);
+  $('famille').hidden = !memes;
+  $('famille').textContent = memes ? t('meme_famille', { equipes: memes.map(r => NOMS[r]).join(t('et')) }) : '';
+}
+$('regler').addEventListener('click', async () => {
+  $('erreur').hidden = $('regle').hidden = $('erreur-reglages').hidden = true;
+  try {
+    const d = await demander(lecture, '/reglages');
+    if (!d) return;
+    selections = {};
+    $('equipes').replaceChildren();
+    for (const role of ['decideur', ...VOTANTS]) {
+      const bloc = element('fieldset', '', $('equipes'));
+      element('legend', `${NOMS[role]}, ${TEXTES.equipes[role].role}`, bloc);
+      selections[role] = {};
+      for (const cle of ['ia', 'relais']) {
+        const label = element('label', t(cle === 'ia' ? 'ia_principale' : 'ia_relais'), bloc), s = element('select', '', label);
+        if (cle === 'relais') s.add(new Option(t('aucun_relais'), ''));
+        for (const ia of d[role].choix) s.add(new Option(nomIA(ia), ia));
+        s.value = d[role][cle];
+        s.addEventListener('change', ajusterChoix);
+        selections[role][cle] = s;
+      }
+    }
+    ajusterChoix();
+    $('reglages').showModal();
+  } catch (x) {
+    $('erreur').textContent = x instanceof TypeError || x instanceof SyntaxError ? t('programme_ferme') : x.message;
+    $('erreur').hidden = false;
+  }
+});
+$('fermer').addEventListener('click', () => $('reglages').close());
+$('choix').addEventListener('submit', async e => {
+  e.preventDefault();
+  if ($('enregistrer').disabled) return;
+  $('enregistrer').disabled = true; $('erreur-reglages').hidden = true;
+  try {
+    const corps = Object.fromEntries(Object.entries(selections).map(([r, s]) => [r, { ia: s.ia.value, relais: s.relais.value }]));
+    await demander(lecture, '/reglages', { corps });
+    $('reglages').close();
+    $('regle').textContent = t('reglages_ok'); $('regle').hidden = false;
+  } catch (x) {
+    $('erreur-reglages').textContent = x instanceof TypeError ? t('programme_ferme') : x.message;
+    $('erreur-reglages').hidden = false;
+  } finally { $('enregistrer').disabled = false; }
+});
+
 const accueil = () => salle?.mur({ haut: t('salle_prete'), gros: t('a_toi'), bas: t('pose_question') });
 function revenirAccueil() {
   const l = remplacer('accueil');
