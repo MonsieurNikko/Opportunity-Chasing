@@ -329,3 +329,13 @@ def test_question_ciblee_n_appelle_pas_les_cours(monkeypatch):
     monkeypatch.setattr(radar, "recherche_cible", lambda termes: [])
     monkeypatch.setattr(radar, "telecharger", lambda sources, budget, lecteur: ([], [], []))
     assert "reperes" not in radar.preparer("Micron results guidance", {"sujets": []})
+
+
+def test_panne_des_cours_ne_bloque_pas_la_preparation(monkeypatch):
+    def panne():
+        raise RuntimeError("Yahoo a changé")
+    monkeypatch.setattr(radar, "reperes", panne)
+    monkeypatch.setattr(radar, "recherche_cible", lambda termes: [])
+    monkeypatch.setattr(radar, "telecharger", lambda *a, **k: ([], [], []))
+    resultat = radar.preparer("Quels événements dans le monde ?", {"sujets": []})
+    assert resultat["reperes"] == [] and "Cours de marché : RuntimeError" in resultat["documents_en_erreur"]

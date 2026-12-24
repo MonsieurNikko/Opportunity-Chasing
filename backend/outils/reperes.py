@@ -3,11 +3,12 @@
 Yahoo Finance via yfinance, importé dans reperes() pour ne pas ralentir le démarrage.
 Ne rend que des textes et des liens, et n'écrit aucun fichier."""
 
-import io
 import math
-from contextlib import redirect_stdout
+import re
 from datetime import datetime, timezone
 from urllib.parse import quote
+
+from backend.outils.veille import borner_texte
 
 REPERES = [
     ("BZ=F", "Pétrole Brent", "dollars le baril"),
@@ -47,7 +48,7 @@ def _variation(unite, avant, apres):
 
 def phrase(nom, unite, serie):
     """Texte d'un cours ; serie = clôtures indexées par date. None si moins de 2 valeurs."""
-    valeurs = serie.dropna()
+    valeurs = serie[[_fini(v) and v > 0 for v in serie.tolist()]]
     if len(valeurs) < 2:
         return None
     dernier = valeurs.iloc[-1]
@@ -64,21 +65,22 @@ def mouvements(quotes):
     retenus = []
     for q in quotes:
         try:
-            if q["quoteType"] != "EQUITY" or not q["shortName"]:
+            nom = borner_texte(q["shortName"])
+            if q["quoteType"] != "EQUITY" or not nom or not re.fullmatch(r"[A-Z0-9.=^-]{1,15}", q["symbol"]):
                 continue
             if not (_fini(q["regularMarketPrice"]) and _fini(q["regularMarketChangePercent"])):
                 continue
             jour = datetime.fromtimestamp(q["regularMarketTime"], timezone.utc).strftime("%Y-%m-%d")
         except (AttributeError, KeyError, TypeError, ValueError, OverflowError, OSError):
             continue
-        retenus.append((q, jour))
+        retenus.append((q, nom, jour))
     retenus.sort(key=lambda x: -abs(x[0]["regularMarketChangePercent"]))
     return [{
-        "quoi": (f"{q['shortName']} ({q['symbol']}) : {_nombre(q['regularMarketChangePercent'], 1, True)} % "
+        "quoi": (f"{nom} ({q['symbol']}) : {_nombre(q['regularMarketChangePercent'], 1, True)} % "
                  f"sur la séance du {jour}, parmi les actions américaines les plus échangées."),
         "url": _url(q["symbol"]),
         "date": jour,
-    } for q, jour in retenus[:5]]
+    } for q, nom, jour in retenus[:5]]
 
 
 def reperes():
@@ -88,9 +90,8 @@ def reperes():
     elements, erreurs = [], []
     cours = None
     try:
-        with redirect_stdout(io.StringIO()):  # yfinance écrit parfois sur la sortie
-            cours = yf.download([s for s, _, _ in REPERES], period="15d", interval="1d",
-                                auto_adjust=True, progress=False, threads=True, timeout=8)["Close"]
+        cours = yf.download([s for s, _, _ in REPERES], period="15d", interval="1d",
+                            auto_adjust=True, progress=False, threads=True, timeout=8)["Close"]
     except Exception as e:
         erreurs.append(f"Cours de marché : {type(e).__name__}")
     if cours is not None:
@@ -104,14 +105,15 @@ def reperes():
                 if symbole.endswith("=F"):
                     texte += " Contrat à terme : l'écart peut venir du passage au contrat suivant."
                 trouves.append({"quoi": texte, "url": _url(symbole),
-                                "date": serie.dropna().index[-1].strftime("%Y-%m-%d")})
+                                "date": re.search(r" le (\d{4}-\d\d-\d\d),", texte)[1]})
         if absents:
             erreurs.append("Cours de marché absents : " + ", ".join(absents))
         elements += trouves
     try:
-        with redirect_stdout(io.StringIO()):
-            quotes = yf.screen("most_actives", count=25)["quotes"]
-        elements += mouvements(quotes)
+        actions = mouvements(yf.screen("most_actives", count=25)["quotes"])
+        elements += actions
+        if not actions:
+            erreurs.append("Actions les plus échangées : aucune exploitable")
     except Exception as e:
         erreurs.append(f"Actions les plus échangées : {type(e).__name__}")
     return elements, erreurs

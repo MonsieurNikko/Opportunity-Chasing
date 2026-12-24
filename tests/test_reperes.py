@@ -72,4 +72,22 @@ def test_reperes_signale_les_absents_et_les_contrats_a_terme(monkeypatch):
         download=lambda *a, **k: {"Close": cours}, screen=lambda *a, **k: {"quotes": []}))
     elements, erreurs = rp.reperes()
     assert ["Contrat à terme" in e["quoi"] for e in elements] == [True, False]
-    assert len(erreurs) == 1 and "Hang Seng" in erreurs[0] and "Nikkei" in erreurs[0] and "S&P" not in erreurs[0]
+    assert len(erreurs) == 2 and "Hang Seng" in erreurs[0] and "Nikkei" in erreurs[0] and "S&P" not in erreurs[0]
+
+
+def test_valeurs_absurdes_ignorees():
+    serie = pd.Series([0.0, float("inf"), 90.0, 99.0], index=_dates(4))
+    assert "+10,0 % sur une séance" in rp.phrase("Or", "dollars l'once", serie)
+    assert rp.phrase("Or", "dollars l'once", pd.Series([0.0, 90.0], index=_dates(2))) is None
+
+
+def test_une_action_malformee_ne_cache_pas_les_autres_et_la_panne_est_signalee(monkeypatch):
+    bonne = {"symbol": "NVDA", "shortName": "NVIDIA", "quoteType": "EQUITY", "regularMarketPrice": 5.0,
+             "regularMarketChangePercent": 4.1, "regularMarketTime": 1797000000}
+    sans = {k: v for k, v in bonne.items() if k != "symbol"}
+    assert len(rp.mouvements([sans, {**bonne, "symbol": 3}, {**bonne, "symbol": "A</x>"}, {**bonne, "shortName": 4}, bonne])) == 1
+
+    def panne(*args, **kwargs):
+        raise OSError("panne")
+    monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(download=panne, screen=panne))
+    assert rp.reperes() == ([], ["Cours de marché : OSError", "Actions les plus échangées : OSError"])

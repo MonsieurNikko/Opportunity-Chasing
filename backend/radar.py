@@ -115,8 +115,9 @@ def preparer(question, collecte):
             except (OSError, ValueError, ParseError) as e:
                 return [], [f"Recherche macro ciblée : {type(e).__name__}"]
 
-        with ThreadPoolExecutor(max_workers=4) as ex:
-            cours = ex.submit(reperes)
+        ex_cours = ThreadPoolExecutor(1)
+        cours = ex_cours.submit(reperes)
+        with ThreadPoolExecutor(max_workers=3) as ex:
             for nouveaux, echecs in ex.map(couvrir_macro, [
                     (["BCE", "taux directeurs", "inflation"], 1),
                     (["Banque du Japon", "taux directeurs", "inflation"], 1),
@@ -124,7 +125,11 @@ def preparer(question, collecte):
                 sujets.extend(s for s in nouveaux if s["titre"].casefold()
                               not in {x["titre"].casefold() for x in sujets})
                 erreurs.extend(echecs)
-            cours_lus, erreurs_cours = cours.result()
+        try:
+            cours_lus, erreurs_cours = cours.result(timeout=10)
+        except Exception as e:  # les prix enrichissent le dossier, leur panne ne l'arrête jamais
+            cours_lus, erreurs_cours = [], [f"Cours de marché : {type(e).__name__}"]
+        ex_cours.shutdown(wait=False)
         erreurs.extend(erreurs_cours)
         reperes_mondiaux = {"reperes": cours_lus}
     if termes and sum(bool(termes & lecture.mots(s["titre"])) for s in sujets) < 3:
