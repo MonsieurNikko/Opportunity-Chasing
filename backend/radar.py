@@ -275,7 +275,7 @@ def rechercher(question, collecte, *, repondre=None, complements=2, synthese_web
         return "\n".join(lignes)
 
     def evaluer(avec_web=False):
-        instruction = ("Tu as accès au web. Vérifie maintenant, de façon ciblée, les lacunes importantes "
+        instruction = ("Tu as accès au web, pour six recherches ou pages au plus : lance ensemble celles qui sont indépendantes. Vérifie maintenant, de façon ciblée, les lacunes importantes "
                        "du dossier. Pour les perspectives d'un secteur ou d'une entreprise, cherche "
                        "aussi une source indépendante et un fait qui pourrait contredire le scénario dominant. "
                        "Si la question demande des échéances, cherche les jalons concrets annoncés et leur date. "
@@ -308,10 +308,11 @@ Sans conseil financier. Évalue aussi la fiabilité des faits principaux : si un
 ne repose que sur un titre ou une source secondaire, si une échéance essentielle reste inconnue,
 ou si des sources se contredisent sur un fait important, demande une vérification ciblée de ces points
 dans manque. Laisse manque vide si aucun complément ne peut améliorer utilement la réponse.
-Le lecteur est un débutant qui s'intéresse à la bourse. Un secteur (la santé, l'énergie…) désigne ses entreprises cotées. Écarte une nouvelle qui ne peut pas toucher d'entreprise cotée. Pour un secteur, couvre ses principales entreprises, les bénéfices attendus, le niveau des prix en bourse et les risques.
+Le lecteur est un débutant qui s'intéresse à la bourse. Un secteur (la santé, l'énergie…) désigne ses entreprises cotées. Écarte une nouvelle qui ne peut pas toucher d'entreprise cotée. Pour un secteur, couvre ses principales entreprises, les bénéfices attendus, le niveau des prix en bourse et les risques. Donne aussi les grandes nouvelles des deux dernières semaines : autorisations, rachats, échecs.
+Le lecteur ne voit pas les documents : ne parle jamais de dossier, de cours fournis ni de vérification à faire dans les faits, les pistes ou les limites. Mets cela dans manque.
 Phrases courtes, mots simples, explique chaque terme technique. Deux ou trois phrases par fait.
 Une hausse ou une baisse prévue donne son niveau et sa date de départ. Sinon ne la cite pas.
-Termine par zéro à cinq pistes : des entreprises cotées précises à regarder, jamais un fonds, reliées aux faits. pourquoi : ce qui se passe maintenant. risque : ce qui pourrait mal tourner. date : prochaine date connue au format AAAA-MM-JJ, sinon vide ; evenement : ce qui est prévu ce jour-là. Zéro piste est une bonne réponse si rien n'est solide. N'écris jamais d'acheter, de vendre ou d'attendre.
+Termine par zéro à cinq pistes : des entreprises cotées précises à regarder, jamais un fonds, reliées aux faits. ticker : symbole Yahoo Finance de la place principale, avec son suffixe (Sanofi : SAN.PA, car SAN est Santander ; ASML : ASML.AS ; Apple : AAPL). pourquoi : ce qui se passe maintenant. risque : ce qui pourrait mal tourner. date : prochaine date connue au format AAAA-MM-JJ, sinon vide ; evenement : ce qui est prévu ce jour-là. Zéro piste est une bonne réponse si rien n'est solide. N'écris jamais d'acheter, de vendre ou d'attendre.
 Uniquement du JSON, sans URL dans le texte :
 {"faits":[{"texte":"...","sources":[1]}],"limites":["..."],"manque":"","pistes":[{"entreprise":"...","ticker":"...","pourquoi":"...","risque":"...","date":"","evenement":"...","sources":[1]}]}""" + "\n" + instruction,
                         en_lignes(),
