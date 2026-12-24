@@ -440,10 +440,10 @@ Si rien n'est vérifiable, retourne une liste vide. Uniquement du JSON :
                     date.fromisoformat(piste["date"]) - date.fromisoformat(chiffres["resultats"])).days <= 7:
                 # même rendez-vous : la date sourcée de la piste l'emporte sur celle de Yahoo
                 piste["chiffres"] = {k: v for k, v in chiffres.items() if not k.startswith("resultats")}
-            elif piste["date"] and chiffres.get("resultats", "9999") < piste["date"]:
+            elif piste["date"] and chiffres.get("resultats") and chiffres["resultats"] < piste["date"]:
                 piste.update(date=chiffres["resultats"], evenement="Prochains résultats"
                              + (" (date estimée)" if chiffres["resultats_estimes"] else "")
-                             + f". Ensuite, le {piste['date']} : {piste['evenement']}")
+                             + (f". Ensuite, le {piste['date']} : {piste['evenement']}" if piste["evenement"] else ""))
     return dict(date=date.today().isoformat(), faits=bilan["faits"], pistes=bilan["pistes"],
                 a_verifier=bilan["manque"],  # pour l'équipe, pas pour le lecteur
                 limites=bilan["limites"] + limites,
