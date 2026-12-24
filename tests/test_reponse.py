@@ -208,7 +208,7 @@ def test_une_reponse_se_revoit_dans_la_liste(tmp_path, monkeypatch):
     ("I'm putting 150 on Nvidia", "montant", "achat"), ("Is it a good investment?", "definition", "achat"),
     ("How much should I put into Nvidia with 150?", "montant", "montant"), ("How much do I stake on Nvidia?", "montant", "montant"),
     ("Should I sell off my Nvidia shares?", "marche", "achat"), ("Est-ce le moment de la vente de mes actions Nvidia ?", "marche", "achat"),
-    ("What is a buyback?", "definition", "definition"), ("What is a holding company?", "definition", "definition"),
+    ("What are sell-offs?", "definition", "definition"), ("What is a buyback?", "definition", "definition"), ("What is a holding company?", "definition", "definition"),
     ("What is an investor?", "definition", "definition"), ("Why is Bitcoin falling?", "marche", "marche"),
     ("Should I put 200 on Airbus?", "montant", "achat"), ("I'm going to put 150 on Nvidia", "montant", "achat"), ("I’m going to put 150 on Nvidia", "montant", "achat"),
     ("What should I know about dividends?", "definition", "definition"), ("What is a sell-off?", "definition", "definition"), ("What is a buy-back?", "definition", "definition"), ("g 100 euro je mise combien", "montant", "montant"),

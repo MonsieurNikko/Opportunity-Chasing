@@ -19,7 +19,7 @@ EQUIPES_PAR_TYPE = {"achat": ("quant", "veille", "trading", "prevision", "contro
                     "marche": ("veille", "quant"), "montant": ("trading", "controle"), "hors_sujet": ()}
 # Mots d'achat ou de vente, en français et en anglais, sans accents, avec les fautes courantes.
 # Dans le doute, la réunion complète a lieu.
-INTENTION = re.compile(r"\b((re)?buy(?! back)(s|ing)?|bought|(re)?sell(?! off\b(?! (my|all|the|some|these|everything)\b))(s|ing)?|sold|purchas(e[ds]?|ing)|"
+INTENTION = re.compile(r"\b((re)?buy(?! back)(s|ing)?|bought|(re)?sell(?! offs?\b(?! (my|all|the|some|these|everything)\b))(s|ing)?|sold|purchas(e[ds]?|ing)|"
                        r"hold(ing (on|my|it|them|onto))?|keep (my|it|them|holding)|bet(s|ting)?|"
                        r"worth (it|buying|investing|a (buy|look|shot))|good (buy|deal|investment|pick)|"
                        r"(where|what) (to|should i|can i) (put|park)|"
