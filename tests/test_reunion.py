@@ -3,10 +3,12 @@
 Exécutés par pytest sur port éphémère et dossiers temporaires.
 Ne lance aucune vraie IA et n'utilise jamais le port 8765."""
 
+import http.client
 import json
 import subprocess
 import sys
 import threading
+import time
 import urllib.error
 import urllib.request
 
@@ -381,3 +383,123 @@ def test_ligne_de_commande_du_carnet_reste_courte(tmp_path):
     info = json.loads(carnet[0][-1].removeprefix("--reunion="))
     assert info["source"] is None and info["candidats"] is None
     assert list2cmdline_court(carnet[0])
+
+
+@pytest.fixture
+def salle_reseau(monkeypatch, tmp_path):
+    """Serveur sur 127.0.0.1 qui se croit sur le réseau : adresse 192.0.2.1, clients vus comme 192.0.2.7."""
+    monkeypatch.setattr(serveur, "REUNIONS", tmp_path)
+    monkeypatch.setattr(journal, "REUNIONS", tmp_path)
+    lancees = []
+    monkeypatch.setattr(serveur.Page.salle, "lancer", lambda q, m: lancees.append(q) or "20260101-000000")
+    monkeypatch.setattr(serveur.Page, "acces", serveur.Acces())
+
+    class Reseau(serveur.Serveur):
+        def get_request(self):
+            return super().get_request()[0], ("192.0.2.7", 5000)
+
+    s = Reseau(("127.0.0.1", 0), serveur.Page)
+    port = s.server_address[1]
+    s.server_address = ("192.0.2.1", port)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+
+    def demander(chemin, corps=None, **entetes):
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        try:
+            c.request("GET" if corps is None else "POST", chemin, corps,
+                      {"Host": f"192.0.2.1:{port}", "Origin": f"http://192.0.2.1:{port}", **entetes})
+            r = c.getresponse()
+            return r.status, r.read().decode("utf-8", "replace"), dict(r.getheaders())
+        finally:
+            c.close()
+
+    yield demander, serveur.Page.acces, port, lancees
+    s.shutdown()
+    s.server_close()
+
+
+def test_telephone_sans_session_rien(salle_reseau):
+    demander, acces, port, lancees = salle_reseau
+    jeton = serveur.Page.jeton
+    statut, page, entetes = demander("/")
+    assert statut == 200 and 'name="code"' in page and jeton not in page and acces.code not in page
+    assert entetes["Referrer-Policy"] == "same-origin"  # sinon le navigateur envoie « Origin: null » avec le formulaire
+    for chemin in ("/index.html", "/app.js", "/code.html", "/etat", "/etat?id=20260101-000000", "/passees", "/reglages", "/demo.jsonl"):
+        statut, corps, _ = demander(chemin)
+        assert statut == 401 and jeton not in corps, chemin
+    for chemin in ("/lancer", "/reglages", "/arreter"):
+        assert demander(chemin, b"{}", **{"X-Jeton": jeton})[0] == 403, chemin
+    assert demander("/passees", Host=f"127.0.0.1:{port}")[0] == 401  # se dire local ne suffit pas
+    assert demander("/passees", Cookie=f"salle={acces.session}")[0] == 401  # pas encore de session ouverte
+    assert demander("/style.css")[0] == 200 and not lancees
+
+
+def test_telephone_code_une_fois_puis_session(salle_reseau):
+    demander, acces, port, lancees = salle_reseau
+    bon = f"code={acces.code}".encode()
+    for entetes in ({"Origin": "https://mechant.example"}, {"Origin": "null"}, {"Host": "mechant.example", "Origin": "http://mechant.example"}):
+        assert demander("/code", bon, **entetes)[0] == 403 and not acces.utilise
+    statut, _, entetes = demander("/code", bon)
+    assert statut == 303 and entetes["Location"] == "/"
+    assert "HttpOnly" in entetes["Set-Cookie"] and "SameSite=Strict" in entetes["Set-Cookie"]
+    cookie = entetes["Set-Cookie"].split(";")[0]
+    statut, _, entetes = demander("/code", bon)  # réutilisé
+    assert statut == 403 and "Set-Cookie" not in entetes
+    avec = {"Cookie": f"autre=1; {cookie}", "X-Jeton": serveur.Page.jeton}
+    assert serveur.Page.jeton in demander("/", **avec)[1]
+    assert demander("/passees", **avec)[0] == 200 and demander("/etat", **avec)[0] == 200
+    assert demander("/lancer", b'{"question": "x"}', **avec)[0] == 200 and lancees == ["x"]
+    assert demander("/lancer", b"{}", **{**avec, "Origin": "https://mechant.example"})[0] == 403
+    assert demander("/lancer", b"{}", **{**avec, "X-Jeton": "faux"})[0] == 403
+    assert demander("/", **{**avec, "Host": "mechant.example"})[0] == 403
+    assert demander("/passees", Cookie="salle=faux")[0] == 401
+
+
+def test_telephone_code_expire_ou_trop_d_essais(salle_reseau):
+    demander, acces, port, _ = salle_reseau
+    faux = f"code={(int(acces.code) + 1) % 10**8:08}".encode()
+    acces.expire = time.monotonic() - 1
+    assert demander("/code", f"code={acces.code}".encode())[0] == 403
+    acces.expire = time.monotonic() + 60
+    for _ in range(serveur.CODE_ESSAIS):
+        statut, page, _ = demander("/code", faux)
+        assert statut == 403 and 'role="alert"' in page
+    assert demander("/code", f"code={acces.code}".encode())[0] == 403 and not acces.utilise  # même le bon code
+
+
+@pytest.mark.parametrize("options, ecoutes", [([], ["127.0.0.1"]), (["--telephone"], ["127.0.0.1", "192.0.2.1"])])
+def test_ecoute_reseau_seulement_sur_demande(monkeypatch, capsys, options, ecoutes):
+    vus = []
+
+    class Faux:
+        def __init__(self, adresse, page):
+            vus.append(adresse)
+
+        def serve_forever(self):
+            pass
+
+    monkeypatch.setattr(serveur, "Serveur", Faux)
+    monkeypatch.setattr(serveur, "adresse_reseau", lambda: "192.0.2.1")
+    monkeypatch.setattr(serveur.Page, "acces", None)
+    monkeypatch.setattr(serveur.atexit, "register", lambda *_: None)
+    monkeypatch.setattr(sys, "argv", ["serveur", "--sans-navigateur", *options])
+    assert serveur.main() == 0 and vus == [(ip, serveur.PORT) for ip in ecoutes]
+    sortie = capsys.readouterr().out
+    assert bool(serveur.Page.acces) == bool(options) == ("Code d'accès" in sortie)
+    if options:
+        assert serveur.Page.acces.code in sortie and f"http://192.0.2.1:{serveur.PORT}/" in sortie
+
+
+def test_adresse_publique_jamais_ecoutee(monkeypatch):
+    class Prise:
+        def __init__(self, *_):
+            pass
+
+        __enter__ = lambda self: self
+        __exit__ = lambda self, *_: None
+        connect = lambda self, _: None
+        getsockname = lambda self: (ip, 0)
+
+    monkeypatch.setattr(serveur.socket, "socket", Prise)
+    for ip, attendu in (("192.168.1.20", "192.168.1.20"), ("8.8.8.8", None), ("127.0.0.1", None), ("0.0.0.0", None)):
+        assert serveur.adresse_reseau() == attendu

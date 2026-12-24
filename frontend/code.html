@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="{langue}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f2f27">
+<title>{onglet}</title>
+<link rel="icon" href="icone.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<form class="code" method="post" action="/code">
+  <h1>{code_titre}</h1>
+  <p id="aide">{code_aide}</p>
+  <label for="code">{code_label}</label>
+  <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required autofocus aria-describedby="aide">
+  <p class="erreur" role="alert" {cache}>{erreur}</p>
+  <button class="principal" type="submit">{code_entrer}</button>
+</form>
+</body>
+</html>

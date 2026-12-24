@@ -14,6 +14,18 @@ Le programme ne passe aucun ordre et ne demande jamais vos identifiants de court
 
 Première fois sur ce PC ? Commencez par [l'installation](#installation).
 
+### Depuis un téléphone
+
+Par défaut, la salle n'est accessible que depuis le PC. Pour l'ouvrir aussi à un téléphone connecté au même réseau :
+
+1. Fermez la salle si elle est ouverte, puis lancez `uv run -m backend.serveur --telephone`.
+2. Si Windows affiche une alerte du pare-feu, autorisez l'accès pour les réseaux privés seulement.
+3. Sur le téléphone, ouvrez l'adresse affichée dans la fenêtre du programme et entrez le code. Vérifiez que l'adresse affichée est bien celle de votre réseau : avec un VPN actif, ce peut être celle du VPN, coupez-le alors.
+
+Le code sert une seule fois, pendant 5 minutes, et se bloque après 5 erreurs. Le téléphone reste ensuite connecté jusqu'à l'arrêt du programme. Un seul appareil entre par lancement : pour un nouveau code, relancez le programme.
+
+**La connexion est en HTTP, sans chiffrement.** Une personne qui écoute le réseau peut lire le code, les réunions et prendre votre session. Un appareil connecté peut lancer des réunions et changer les réglages, donc dépenser vos forfaits. N'utilisez cette option que sur un réseau de confiance, comme le vôtre à la maison, jamais sur un Wi-Fi public.
+
 ## Ce que vous pouvez demander
 
 Le Boss lit la question et n'appelle que les équipes utiles.
@@ -175,6 +187,7 @@ Ouvrez Claude Code dans ce dossier, puis :
 | Commande | Résultat |
 |---|---|
 | `uv run -m backend.serveur` | Ouvre la salle de réunion sur `http://127.0.0.1:8765` |
+| `uv run -m backend.serveur --telephone` | Ouvre aussi la salle aux téléphones du réseau local, avec un code d'accès |
 | `uv run -m backend.reunion nouvelle` | Lance une réunion (question sur l'entrée standard, option `--montant`) |
 | `uv run -m backend.outils.marche scan` | Actions au volume inhabituel |
 | `uv run -m backend.outils.marche snapshot NVDA` | Prix et risque d'une action |

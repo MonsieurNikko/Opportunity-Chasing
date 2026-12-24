@@ -95,6 +95,11 @@
     "rep_montant": "Pour {nom}, avec {montant} €, le calcul donne une mise de {mise} € au plus. Frais compris, la perte possible est de {perte} €. Prix de sortie calculé : {stop}."
   },
   "page": {
+    "code_titre": "Entre le code",
+    "code_aide": "Il est affiché dans la fenêtre du programme, sur le PC.",
+    "code_label": "Code d'accès",
+    "code_entrer": "Entrer",
+    "code_refuse": "Code refusé. Vérifie-le et réessaie. S'il a déjà servi, s'il a expiré ou après 5 erreurs, relance le programme sur le PC pour en avoir un nouveau.",
     "onglet": "Opportunity Chasing : la salle de réunion",
     "titre": "On investit dans quoi ?",
     "ta_question": "Ta question",

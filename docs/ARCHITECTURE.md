@@ -121,6 +121,8 @@ Créer `backend/outils/<nom>.py` exécutable via `python -m backend.outils.<nom>
 
 ## Ce qui protège le PC
 
+**Accès réseau.** Par défaut, `serveur.py` écoute seulement sur `127.0.0.1`. L'argument `--telephone` ajoute une seconde écoute sur l'adresse privée de ce PC, jamais sur `0.0.0.0` ni sur une adresse publique. Un client qui ne vient pas de la boucle locale (jugé sur son adresse, pas sur `Host`) n'obtient que la page `code.html`, la feuille de style, la police et l'icône. `POST /code` échange un code à 8 chiffres (usage unique, 5 minutes, 5 erreurs en tout) contre un cookie `HttpOnly`, `SameSite=Strict`, valable jusqu'à l'arrêt du serveur. `Host`, `Origin` et `X-Jeton` restent vérifiés (sauf `X-Jeton` pour `/code`). Le trafic est en HTTP non chiffré : réseau de confiance seulement.
+
 **Arrêt des programmes.** Chaque programme lancé entre dans un groupe Windows (Job Object) avant de démarrer. Un arrêt, un délai dépassé ou la fin du programme termine tout le groupe. Si le serveur est tué ou sa fenêtre fermée, Windows ferme les groupes lui-même. Hors Windows, un arrêt termine le groupe, mais la mort brutale du serveur peut laisser des programmes en marche.
 
 **Textes venus d'internet.** Dans les consignes, la question, les news et les avis sont du JSON où `<` est écrit `\u003c` : un texte ne peut pas fermer la balise qui l'entoure. Il peut encore essayer d'influencer une IA avec des mots. Les règles de vote et les montants restent calculés par Python.

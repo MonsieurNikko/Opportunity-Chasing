@@ -1,18 +1,22 @@
 """Serveur HTTP local de la salle de réunion : sert frontend/ et pilote une réunion à la fois sur 127.0.0.1:8765.
 
-Appelé par `Ouvrir la salle.cmd` ou `uv run -m backend.serveur`.
+Appelé par `Ouvrir la salle.cmd` ou `uv run -m backend.serveur`. Avec `--telephone`, écoute aussi sur l'adresse du réseau local, avec code d'accès.
 N'exécute aucune logique métier : il délègue la réunion à un sous-processus backend.reunion et lit backend.journal."""
 
 from __future__ import annotations
 
 import atexit
+from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import ipaddress
 import json
 import re
 import secrets
+import socket
 import subprocess
 import sys
 import threading
+import time
 from urllib.parse import parse_qs, urlparse
 import urllib.request
 import webbrowser
@@ -27,6 +31,8 @@ MARQUE = 'name="application-name" content="Opportunity Chasing"'  # dans index.h
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".woff2": "font/woff2", ".json": "application/json; charset=utf-8", ".jsonl": "application/x-ndjson; charset=utf-8", ".svg": "image/svg+xml"}
 ID = re.compile(r"\d{8}-\d{6}")
+CODE_DUREE, CODE_ESSAIS = 300, 5  # secondes de validité du code d'accès, essais ratés permis en tout
+DECOR = ("/style.css", "/vendor/bricolage.woff2", "/icone.svg")  # tout ce que lit un appareil sans session, avec la page du code
 
 
 def fichiers() -> dict:
@@ -73,32 +79,72 @@ class Salle:
                 Journal(REUNIONS / id_).dire("fin", None, "arretee")
 
 
+class Acces:
+    """Un code qui sert une fois, puis une seule session, valable jusqu'à l'arrêt du serveur."""
+
+    def __init__(self):
+        self.verrou, self.code, self.session = threading.Lock(), f"{secrets.randbelow(10**8):08}", secrets.token_urlsafe(32)
+        self.expire, self.rates, self.utilise = time.monotonic() + CODE_DUREE, 0, False
+
+    def ouvrir_session(self, code: str) -> str | None:
+        with self.verrou:
+            if self.utilise or self.rates >= CODE_ESSAIS or time.monotonic() > self.expire:
+                return None
+            if not secrets.compare_digest(code.encode(), self.code.encode()):
+                self.rates += 1
+                return None
+            self.utilise = True
+            return self.session
+
+    def reconnait(self, cookies: str) -> bool:
+        attendu = f"salle={self.session}".encode()
+        return self.utilise and any(secrets.compare_digest(c.strip().encode(), attendu) for c in cookies.split(";"))
+
+
 class Page(BaseHTTPRequestHandler):
     salle, jeton = Salle(), secrets.token_urlsafe(24)
+    acces: Acces | None = None  # seulement avec --telephone
     protocol_version = "HTTP/1.1"
+    timeout = 30  # une connexion muette ne garde pas un fil ouvert
 
     def log_message(self, *_):
         pass
 
-    def repondre(self, code: int, corps, type_="application/json; charset=utf-8"):
+    def repondre(self, code: int, corps, type_="application/json; charset=utf-8", entetes={}):
         if not isinstance(corps, bytes):
             corps = json.dumps(corps, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         for k, v in {"Content-Type": type_, "Content-Length": str(len(corps)), "Cache-Control": "no-cache", "X-Frame-Options": "DENY",
                      "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
-                     "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"}.items():
+                     "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+                     **entetes}.items():
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(corps)
 
     def hote_permis(self) -> bool:
         port = self.server.server_address[1]
-        return self.headers.get("Host") in (f"127.0.0.1:{port}", f"localhost:{port}")
+        return self.headers.get("Host") in (f"127.0.0.1:{port}", f"localhost:{port}", f"{self.server.server_address[0]}:{port}")
+
+    def autorise(self) -> bool:
+        """Le PC passe sans code. Il se reconnaît à l'adresse du client, jamais à l'en-tête Host, que l'appareil choisit."""
+        return ipaddress.ip_address(self.client_address[0]).is_loopback \
+            or bool(self.acces and self.acces.reconnait(self.headers.get("Cookie", "")))
+
+    def page_code(self, code: int, erreur: str = ""):
+        langue = textes.langue_choisie(relire=True)
+        t = {k: escape(v) for k, v in textes.langue(langue)["page"].items()}
+        corps = (FRONTEND / "code.html").read_text(encoding="utf-8").format(**t, langue=langue, erreur=t[erreur] if erreur else "",
+                                                                          cache="" if erreur else "hidden")
+        # same-origin : avec no-referrer, le navigateur enverrait « Origin: null » avec le formulaire.
+        self.repondre(code, corps.encode("utf-8"), TYPES[".html"], {"Referrer-Policy": "same-origin"})
 
     def do_GET(self):
         if not self.hote_permis():
             return self.repondre(403, {"erreur": "hôte refusé"})
         url = urlparse(self.path)
+        if not self.autorise() and url.path not in DECOR:
+            return self.page_code(200) if url.path == "/" else self.repondre(401, {"erreur": "code d'accès demandé"})
         if url.path == "/etat":
             q = parse_qs(url.query)
             en_cours = self.salle.en_cours()  # lu avant le journal : la page ne rate pas les dernières lignes
@@ -122,7 +168,10 @@ class Page(BaseHTTPRequestHandler):
 
     def do_POST(self):
         self.close_connection = True
-        if not self.hote_permis() or self.headers.get("Origin") != f"http://{self.headers.get('Host')}" \
+        meme_origine = self.hote_permis() and self.headers.get("Origin") == f"http://{self.headers.get('Host')}"
+        if meme_origine and self.path == "/code" and self.acces:
+            return self.entrer()
+        if not meme_origine or not self.autorise() \
                 or not secrets.compare_digest(self.headers.get("X-Jeton", "").encode(), self.jeton.encode()):
             return self.repondre(403, {"erreur": textes.dire("demande_refusee")})
         try:
@@ -142,13 +191,36 @@ class Page(BaseHTTPRequestHandler):
             return self.repondre(400, {"erreur": str(e)})
         self.repondre(404, {"erreur": "introuvable"})
 
+    def entrer(self):
+        """Formulaire de la page du code : la seule demande sans jeton."""
+        try:
+            taille = int(self.headers.get("Content-Length", 0))
+            code = parse_qs(self.rfile.read(taille).decode()).get("code", [""])[0] if 0 <= taille <= 200 else ""
+        except ValueError:
+            code = ""
+        if not (session := self.acces.ouvrir_session("".join(code.split()))):
+            return self.page_code(403, "code_refuse")
+        self.repondre(303, b"", TYPES[".html"], {"Location": "/", "Set-Cookie": f"salle={session}; HttpOnly; SameSite=Strict; Path=/"})
+
 
 class Serveur(ThreadingHTTPServer):
     allow_reuse_address = False  # sous Windows, True laisserait deux serveurs sur le même port
     daemon_threads = True
 
 
+def adresse_reseau() -> str | None:
+    """L'adresse de ce PC sur le réseau local. « Connecter » une prise UDP choisit la carte sans rien envoyer."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.0.2.1", 9))
+            ip = ipaddress.ip_address(s.getsockname()[0])
+    except OSError:
+        return None
+    return str(ip) if ip.is_private and not ip.is_loopback and not ip.is_unspecified else None  # jamais sur une adresse publique
+
+
 def main() -> int:
+    telephone = "--telephone" in sys.argv
     url = f"http://127.0.0.1:{PORT}/"
     try:
         s = Serveur(("127.0.0.1", PORT), Page)
@@ -157,12 +229,31 @@ def main() -> int:
             if MARQUE not in r.read().decode("utf-8", "replace"):
                 print(f"Le port {PORT} est pris par un autre programme.")
                 return 1
+        if telephone:
+            print("Une salle est déjà ouverte. Ferme sa fenêtre, puis relance avec --telephone.")
+            return 1
         webbrowser.open(url)  # déjà ouverte : on y retourne
         return 0
+    if telephone:
+        ip = adresse_reseau()
+        try:
+            if not ip:
+                raise OSError("aucune adresse de réseau local trouvée")
+            reseau = Serveur((ip, PORT), Page)
+        except OSError as e:
+            s.server_close()
+            print(f"Accès téléphone impossible : {e}")
+            return 1
+        Page.acces = Acces()
+        threading.Thread(target=reseau.serve_forever, daemon=True).start()
     atexit.register(Page.salle.arreter)
     if "--sans-navigateur" not in sys.argv:
         webbrowser.open(url)
     print(f"Salle de réunion : {url}\nLaisse cette fenêtre ouverte. Ferme-la pour tout arrêter.")
+    if telephone:
+        print(f"\nSur le téléphone (même réseau) : http://{ip}:{PORT}/\nCode d'accès : {Page.acces.code}\n"
+              f"Il sert une seule fois, pendant {CODE_DUREE // 60} minutes. Pour un nouveau code, relance le programme.\n"
+              "La connexion n'est pas chiffrée : seulement sur un réseau de confiance.", flush=True)
     try:
         s.serve_forever()
     except KeyboardInterrupt:
