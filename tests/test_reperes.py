@@ -199,3 +199,10 @@ def test_nom_de_la_piste_et_nom_yahoo():
               ("ON", "Exxon Mobil Corporation"), ("GE", "Orange S.A."), ("Vertex Pharmaceuticals", "Teva Pharmaceuticals")]
     assert [n for n in pour if not _concorde(*n)] == []
     assert [n for n in contre if _concorde(*n)] == []
+
+
+def test_prix_de_londres_en_livres():
+    from datetime import date
+    from backend.outils.reperes import _chiffres
+    c = _chiffres("BA.L", {"currentPrice": 2163.0, "currency": "GBp"}, date(2026, 12, 24))
+    assert (c["prix"], c["devise"]) == (21.63, "GBP")

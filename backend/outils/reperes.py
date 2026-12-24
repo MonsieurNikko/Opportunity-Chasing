@@ -175,6 +175,10 @@ def _chiffres(symbole, info, aujourdhui):
         chiffres["prix"] = round(prix, 2)
     if isinstance(info.get("currency"), str) and info["currency"]:
         chiffres["devise"] = info["currency"]
+        if info["currency"] == "GBp":  # Londres cote en pence
+            chiffres["devise"] = "GBP"
+            if "prix" in chiffres:
+                chiffres["prix"] = round(prix / 100, 2)
     pe = valeur("forwardPE")
     if pe is not None and pe > 0:
         chiffres["multiple_benefices"] = round(pe, 2)

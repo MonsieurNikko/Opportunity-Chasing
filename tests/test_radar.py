@@ -507,3 +507,22 @@ def test_date_de_resultats_remplit_une_piste_sans_date(monkeypatch):
     pistes = radar.rechercher("Bilan ?", collecte(), repondre=lambda p, **o: reponse, synthese_web=True)["pistes"]
     assert [(p["date"], p["evenement"]) for p in pistes] == [
         ("2027-01-29", "Prochains résultats (date estimée)"), ("2099-01-05", "Décision")]
+
+
+def test_deux_dates_proches_gardent_celle_de_la_piste(monkeypatch):
+    monkeypatch.setattr(radar, "completer", lambda pistes: ([
+        {**p, "chiffres": {"prix": 1, "resultats": "2099-03-10", "resultats_estimes": False}} for p in pistes], []))
+    base = dict(pourquoi="Hausse", risque="Baisse", evenement="Résultats", sources=[1])
+    reponse = json.dumps({"faits": [{"texte": "Bilan", "sources": [1]}], "limites": [], "manque": "", "pistes": [
+        dict(base, entreprise="A", ticker="A", date="2099-03-11"), dict(base, entreprise="B", ticker="B", date="2099-05-01")]})
+    a, b = radar.rechercher("Bilan ?", collecte(), repondre=lambda p, **o: reponse, synthese_web=True)["pistes"]
+    assert a["date"] == "2099-03-11" and a["chiffres"] == {"prix": 1}
+    assert b["chiffres"]["resultats"] == "2099-03-10"
+
+
+def test_symbole_illisible_signale(monkeypatch):
+    monkeypatch.setattr(radar, "completer", lambda pistes: (pistes, []))
+    reponse = json.dumps({"faits": [{"texte": "Bilan", "sources": [1]}], "limites": [], "manque": "", "pistes": [
+        dict(entreprise="A", ticker="A", pourquoi="Hausse", risque="Baisse", date="", evenement="", sources=[1])]})
+    r = radar.rechercher("Bilan ?", collecte(), repondre=lambda p, **o: reponse, synthese_web=True)
+    assert any("non vérifiés" in x and "A" in x for x in r["limites"])
