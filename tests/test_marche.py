@@ -526,3 +526,4 @@ def test_objectif_net_de_frais():
     assert net["hausse_necessaire_pct"] - 1.33 == pytest.approx(2 * (7.5 + 1.33), abs=.06)  # gain net = 2 fois la perte nette
     assert net["objectif_prix"] > brut["objectif_prix"]
     assert (brut["resultat_moyen_passe_pct"], net["resultat_moyen_passe_pct"]) == (0, -1.3)  # rien ne bouge : on perd les frais
+    assert max(len(brut["note"]), len(net["note"])) <= 300

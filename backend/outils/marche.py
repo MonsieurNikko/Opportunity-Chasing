@@ -307,8 +307,10 @@ def calculer_objectif(df: pd.DataFrame, atr14_pct: float | None, seances: int, f
         "frais_compris": frais > 0,
         "passe_2_ans": passe,
         "resultat_moyen_passe_pct": _arrondir(100 * resultats / departs, 1) if passe else None,
-        "note": ("Frais déjà comptés dans l'objectif : ne les retire pas une deuxième fois. " if frais > 0 else "Objectif hors frais. ") + "Pas une prévision. "
-                "resultat_moyen_passe_pct : gain ou perte moyens par achat, avec sortie au stop, à l'objectif ou après 3 mois ; un saut de prix ferait pire. passe_2_ans : issue atteinte en premier dans les 3 mois, pour un achat fait chaque jour passé.",
+        # 300 caractères au plus, sinon la fin n'arrive pas aux IA (backend.reunion.reduire).
+        "note": ("Frais déjà comptés, ne les retire pas. " if frais > 0 else "Hors frais. ") + "Pas une prévision. "
+                "passe_2_ans : première issue atteinte en 3 mois, pour un achat fait chaque jour passé. "
+                "resultat_moyen_passe_pct : gain ou perte moyens de ces achats ; un saut de prix ferait pire.",
     }
 
 
