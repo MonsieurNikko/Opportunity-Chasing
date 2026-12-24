@@ -198,6 +198,8 @@ World Monitor provides the list of news feeds. Its code is neither copied nor ru
 
 [Strata](https://github.com/Niko1221/Strata) (MIT licence) runs Qwen 4 on your PC for Boss, Alpha or Veto if you choose it in "Settings" (or `reglages.toml`). It is no longer used by default. The first launch downloads about 27 GB. The model then takes 10 to 11 GB of graphics card memory, and a lot of RAM while loading: close your games first.
 
+Measured on 24 December 2026 on six short, made-up files, with Alpha's instructions: 12 readable answers out of 12, 27 seconds on average and 47 at most. A real file is longer, so it takes more time. If Qwen is off, too slow or unreadable, the backup chosen in "Settings" answers instead.
+
 ```
 strata launch --model compact --family qwen4-35b-a3b --context 32k --vision off --ple q4 --access local --port 8081
 ```

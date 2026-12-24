@@ -194,6 +194,8 @@ World Monitor fournit la liste des flux de news. Son code n'est ni copié ni ex�
 
 [Strata](https://github.com/Niko1221/Strata) (licence MIT) permet de faire tourner Qwen 4 sur votre PC pour Boss, Alpha ou Veto si vous le choisissez dans « Réglages » (ou `reglages.toml`). Il n'est plus utilisé par défaut. Le premier lancement télécharge environ 27 Go. Le modèle occupe ensuite 10 à 11 Go de mémoire sur la carte graphique, et beaucoup de mémoire vive pendant son chargement : fermez les jeux avant.
 
+Mesure du 24 décembre 2026 sur six dossiers inventés et courts, avec les consignes d'Alpha : 12 réponses lisibles sur 12, 27 secondes en moyenne et 47 au plus. Un vrai dossier est plus long et prend donc plus de temps. Si Qwen est éteint, trop lent ou illisible, le remplaçant choisi dans « Réglages » répond à sa place.
+
 ```
 strata launch --model compact --family qwen4-35b-a3b --context 32k --vision off --ple q4 --access local --port 8081
 ```
