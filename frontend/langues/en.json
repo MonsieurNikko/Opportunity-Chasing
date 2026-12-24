@@ -56,7 +56,6 @@
     "cherche_web": "is searching the web",
     "cherche_faille": "is looking for the weak point",
     "verifie_disponibilite": "is looking it up at Trade Republic",
-    "tr_introuvable_suivant": "{ticker} is not in the Trade Republic list, moving to the next one.",
     "tr_introuvable": "{ticker} is not in the Trade Republic list.",
     "tr_aucun": "None of the companies found is in the Trade Republic list, although that list doesn't prove everything. The meeting stops here, with no vote and no decision. You can name a company yourself.",
     "expl_agir_introuvable": "This one is not in the Trade Republic list, but that list doesn't prove everything.",
