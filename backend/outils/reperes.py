@@ -5,10 +5,18 @@ Ne rend que des textes et des liens, et n'écrit aucun fichier."""
 
 import math
 import re
+import threading
+import time
+import unicodedata
 from datetime import datetime, timezone
 from urllib.parse import quote
 
 from backend.outils.veille import borner_texte
+
+DELAI_COMPLETION = 10  # secondes pour toutes les lectures de completer ; une lecture bloquée n'attend pas
+SOCIETES = {"inc", "corp", "corporation", "company", "group", "groupe", "holding", "holdings", "plc", "the",
+            "ltd", "class", "banco"}  # les mots trop courts ne comptent pas de toute façon
+TYPES_ACTIONS = {"EQUITY", "CRYPTOCURRENCY"}
 
 REPERES = [
     ("BZ=F", "Pétrole Brent", "dollars le baril"),
@@ -127,3 +135,90 @@ def reperes():
     except Exception as e:
         erreurs.append(f"Actions les plus échangées : {type(e).__name__}")
     return elements, erreurs
+
+
+def _sans_accents(texte):
+    return unicodedata.normalize("NFKD", texte).encode("ascii", "ignore").decode().casefold()
+
+
+def _concorde(entreprise, nom):
+    """Vrai si les deux noms partagent un mot utile, ou si l'un contient l'autre sans espaces."""
+    def mots(x):
+        return {m for m in re.findall(r"[a-z0-9]+", _sans_accents(x)) if len(m) >= 3 and m not in SOCIETES}
+
+    def compact(x):
+        return re.sub(r"[^a-z0-9]", "", _sans_accents(x))
+
+    if mots(entreprise) & mots(nom):
+        return True
+    a, b = compact(entreprise), compact(nom)
+    return bool(a and b) and (a in b or b in a)
+
+
+def _jour(ts):
+    if ts is None or ts <= 0:
+        return None
+    try:
+        return datetime.fromtimestamp(ts, timezone.utc).date()
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def _chiffres(symbole, info, aujourdhui):
+    def valeur(*cles):
+        return next((info[c] for c in cles if _fini(info.get(c))), None)
+
+    chiffres = {}
+    prix = valeur("currentPrice", "regularMarketPrice")
+    if prix is not None:
+        chiffres["prix"] = round(prix, 2)
+    if isinstance(info.get("currency"), str) and info["currency"]:
+        chiffres["devise"] = info["currency"]
+    pe = valeur("forwardPE")
+    if pe is not None and pe > 0:
+        chiffres["multiple_benefices"] = round(pe, 2)
+    an = valeur("52WeekChange")
+    if an is not None:
+        chiffres["variation_1an_pct"] = round(an * 100, 2)
+    jour = _jour(valeur("earningsTimestampStart", "earningsTimestamp"))
+    if jour and jour >= aujourdhui:
+        chiffres["resultats"] = jour.isoformat()
+        chiffres["resultats_estimes"] = bool(info.get("isEarningsDateEstimate", True))
+    chiffres.update(source=_url(symbole), date=aujourdhui.isoformat())
+    return chiffres
+
+
+def completer(pistes):
+    """Rend (pistes, retirees) : retire les symboles d'une autre entreprise et ajoute des chiffres de Yahoo."""
+    try:
+        import yfinance as yf
+    except ImportError:
+        return pistes, []
+
+    lues = [None] * len(pistes)
+    rang = iter(range(len(pistes)))
+
+    def lire():
+        for i in rang:
+            try:
+                lues[i] = dict(yf.Ticker(pistes[i]["ticker"]).info)
+            except Exception:  # panne : la piste reste, sans chiffres
+                pass
+
+    fils = [threading.Thread(target=lire, daemon=True) for _ in range(min(5, len(pistes)))]
+    for fil in fils:
+        fil.start()
+    fin = time.monotonic() + DELAI_COMPLETION
+    for fil in fils:
+        fil.join(max(0, fin - time.monotonic()))
+    gardees, retirees = [], []
+    aujourdhui = datetime.now(timezone.utc).date()
+    for piste, info in zip(pistes, list(lues)):
+        noms = [n for n in ((info or {}).get("longName"), (info or {}).get("shortName")) if isinstance(n, str) and n]
+        if not noms:
+            gardees.append(piste)
+        elif info.get("quoteType") not in TYPES_ACTIONS or not any(_concorde(piste["entreprise"], n) for n in noms):
+            retirees.append(piste["entreprise"])
+        else:
+            gardees.append({**piste, "chiffres": _chiffres(piste["ticker"], info, aujourdhui)})
+    return gardees, retirees

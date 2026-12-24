@@ -1,7 +1,10 @@
 """Tests hors ligne des cours de marché de Radar : aucun réseau, yfinance remplacé."""
 
 import sys
+import threading
+import time
 import types
+from datetime import datetime, timezone
 
 import pandas as pd
 
@@ -115,3 +118,73 @@ def test_echec_de_la_deuxieme_chance_garde_les_autres_cours(monkeypatch):
     monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(download=download, screen=lambda *a, **k: {"quotes": []}))
     elements, erreurs = rp.reperes()
     assert len(elements) == 11 and erreurs[0] == "Cours de marché absents : Hang Seng (Hong Kong)"
+
+
+def _faux_yfinance(monkeypatch, infos):
+    class Ticker:
+        def __init__(self, symbole):
+            if isinstance(infos[symbole], Exception):
+                raise infos[symbole]
+            self.info = infos[symbole]
+    monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(Ticker=Ticker))
+
+
+def _info(nom, **champs):
+    return {"longName": nom, "quoteType": "EQUITY", "currency": "EUR", "currentPrice": 10.0, **champs}
+
+
+def test_completer_retire_les_symboles_d_une_autre_entreprise(monkeypatch):
+    _faux_yfinance(monkeypatch, {
+        "SAN": _info("Banco Santander, S.A.", shortName="Santander"),
+        "XOM": _info("Exxon Mobil Corporation"),
+        "GOOGL": _info("Alphabet Inc."),
+        "TTE.PA": _info("TotalEnergies SE"),
+        "SPY": _info("SPDR S&P 500 ETF Trust", quoteType="ETF"),
+    })
+    pistes = [dict(entreprise=e, ticker=t) for e, t in [
+        ("Sanofi", "SAN"), ("ExxonMobil", "XOM"), ("Alphabet (Google)", "GOOGL"),
+        ("Total Energies", "TTE.PA"), ("Fonds S&P", "SPY")]]
+    gardees, retirees = rp.completer(pistes)
+    assert [p["entreprise"] for p in gardees] == ["ExxonMobil", "Alphabet (Google)", "Total Energies"]
+    assert retirees == ["Sanofi", "Fonds S&P"]
+
+
+def test_completer_chiffres_valides_seulement(monkeypatch):
+    futur = int(time.time()) + 30 * 86400
+    _faux_yfinance(monkeypatch, {
+        "AAA": _info("Alpha", currentPrice=float("nan"), regularMarketPrice=12.5, forwardPE=-3.0,
+                     **{"52WeekChange": 0.25}, earningsTimestampStart=futur, isEarningsDateEstimate=False),
+        "BBB": _info("Beta", forwardPE=float("nan"), earningsTimestamp=1600000000, **{"52WeekChange": None}),
+    })
+    gardees, retirees = rp.completer([dict(entreprise="Alpha", ticker="AAA"), dict(entreprise="Beta", ticker="BBB")])
+    aujourdhui = datetime.now(timezone.utc).date().isoformat()
+    assert retirees == []
+    assert gardees[0]["chiffres"] == {
+        "prix": 12.5, "devise": "EUR", "variation_1an_pct": 25.0,
+        "resultats": datetime.fromtimestamp(futur, timezone.utc).date().isoformat(), "resultats_estimes": False,
+        "source": "https://finance.yahoo.com/quote/AAA", "date": aujourdhui}
+    assert gardees[1]["chiffres"] == {
+        "prix": 10.0, "devise": "EUR", "source": "https://finance.yahoo.com/quote/BBB", "date": aujourdhui}
+
+
+def test_completer_panne_garde_la_piste_sans_chiffres(monkeypatch):
+    _faux_yfinance(monkeypatch, {"AAA": OSError("panne")})
+    assert rp.completer([dict(entreprise="Alpha", ticker="AAA")]) == ([dict(entreprise="Alpha", ticker="AAA")], [])
+
+
+def test_completer_delai_depasse_garde_les_pistes(monkeypatch):
+    bloque = threading.Event()
+
+    class Ticker:
+        def __init__(self, symbole):
+            if symbole == "LENT":
+                bloque.wait(30)
+            self.info = _info("Nom")
+
+    monkeypatch.setattr(rp, "DELAI_COMPLETION", 0.2)
+    monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(Ticker=Ticker))
+    try:
+        gardees, retirees = rp.completer([dict(entreprise="Nom", ticker="LENT"), dict(entreprise="Nom", ticker="OK")])
+    finally:
+        bloque.set()
+    assert retirees == [] and [("chiffres" in p) for p in gardees] == [False, True]

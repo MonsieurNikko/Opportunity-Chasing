@@ -6,6 +6,11 @@ import pytest
 from backend import radar
 
 
+@pytest.fixture(autouse=True)
+def sans_yahoo(monkeypatch):
+    monkeypatch.setattr(radar, "completer", lambda pistes: (pistes, []))
+
+
 def collecte():
     return {"sujets": [{"titre": "Publication du bilan", "liens": ["https://exemple.fr/bilan"]}]}
 
@@ -474,3 +479,20 @@ def test_pistes_plafond_fonds_indices_et_liens_non_prouves():
                  piste("E", evenement="Achetez avant")]
     gardees, limites = lancer([*mauvaises, piste("SAN.PA")])
     assert gardees == ["SAN.PA"] and limites[0].endswith(": 7.")
+
+
+def test_completer_retire_une_piste_et_le_signale(monkeypatch):
+    recus = []
+
+    def completer(pistes):
+        recus.append(pistes)
+        return [p for p in pistes if p["ticker"] != "SAN.PA"], ["Sanofi"]
+
+    monkeypatch.setattr(radar, "completer", completer)
+    resultat = radar.rechercher("Bilan ?", collecte(), repondre=modele_avec(
+        [piste(entreprise="Sanofi", ticker="SAN.PA"), piste(ticker="EXM.PA")]))
+    assert [p["ticker"] for p in resultat["pistes"]] == ["EXM.PA"]
+    assert ("Pistes retirées, car le symbole ne correspond pas à l'entreprise : Sanofi."
+            in resultat["limites"])
+    radar.rechercher("Bilan ?", collecte(), repondre=modele_avec([]))
+    assert len(recus) == 1

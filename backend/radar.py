@@ -17,7 +17,7 @@ from backend import reglages
 from backend.chemins import CACHE
 from backend.ia import claude
 from backend.outils import documents as lecture
-from backend.outils.reperes import reperes
+from backend.outils.reperes import completer, reperes
 from backend.outils.signaux import MOTS_VIDES, https, regrouper, signaux
 from backend.outils.veille import borner_texte, google, lire, parse_rss, telecharger
 from backend.regles import extraire_json, jour_iso
@@ -422,6 +422,11 @@ Si rien n'est vérifiable, retourne une liste vide. Uniquement du JSON :
             break
     if bilan["manque"]:  # le lecteur sait qu'il reste un doute ; le détail va à l'équipe dans a_verifier
         limites.append("Un point important reste à confirmer.")
+    if bilan["pistes"]:
+        bilan["pistes"], retirees = completer(bilan["pistes"])
+        if retirees:
+            limites.append("Pistes retirées, car le symbole ne correspond pas à l'entreprise : "
+                           + ", ".join(retirees) + ".")
     return dict(date=date.today().isoformat(), faits=bilan["faits"], pistes=bilan["pistes"],
                 a_verifier=bilan["manque"],  # pour l'équipe, pas pour le lecteur
                 limites=bilan["limites"] + limites,
