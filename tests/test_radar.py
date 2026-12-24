@@ -49,7 +49,7 @@ def test_un_seul_complement_puis_limites_explicites(monkeypatch):
     monkeypatch.setattr(radar.claude, "repondre", modele)
     resultat = radar.rechercher("Quand ?", collecte(), complements=1)
     assert [bool(a["outils"]) for a in appels] == [False, True, False]
-    assert resultat["a_verifier"] == "Heure inconnue" and resultat["limites"] == ["Un point important reste à confirmer."]
+    assert resultat["a_verifier"] == "Heure inconnue" and not resultat["limites"]
     assert resultat["faits"][0]["sources"] == ["https://exemple.fr/date"]
 
 
@@ -240,7 +240,7 @@ def test_limite_finale_gardee_entierement():
     def modele(prompt, **options):
         return json.dumps({"faits": [], "limites": [], "manque": manque})
     resultat = radar.rechercher("Bilan ?", collecte(), repondre=modele, complements=0)
-    assert resultat["a_verifier"] == manque and len(resultat["limites"]) == 1
+    assert resultat["a_verifier"] == manque and not resultat["limites"]
 
 
 def test_question_mondiale_priorise_macro_et_ecarte_les_agendas_cliniques():
@@ -496,3 +496,14 @@ def test_completer_retire_une_piste_et_le_signale(monkeypatch):
             in resultat["limites"])
     radar.rechercher("Bilan ?", collecte(), repondre=modele_avec([]))
     assert len(recus) == 1
+
+
+def test_date_de_resultats_remplit_une_piste_sans_date(monkeypatch):
+    monkeypatch.setattr(radar, "completer", lambda pistes: ([
+        {**p, "chiffres": {"resultats": "2027-01-29", "resultats_estimes": True}} for p in pistes], []))
+    base = dict(pourquoi="Hausse", risque="Baisse", evenement="Décision", sources=[1])
+    reponse = json.dumps({"faits": [{"texte": "Bilan", "sources": [1]}], "limites": [], "manque": "", "pistes": [
+        dict(base, entreprise="A", ticker="A", date=""), dict(base, entreprise="B", ticker="B", date="2099-01-05")]})
+    pistes = radar.rechercher("Bilan ?", collecte(), repondre=lambda p, **o: reponse, synthese_web=True)["pistes"]
+    assert [(p["date"], p["evenement"]) for p in pistes] == [
+        ("2027-01-29", "Prochains résultats (date estimée)"), ("2099-01-05", "Décision")]

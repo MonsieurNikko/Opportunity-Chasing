@@ -276,11 +276,11 @@ def rechercher(question, collecte, *, repondre=None, complements=2, synthese_web
         return "\n".join(lignes)
 
     def evaluer(avec_web=False):
-        instruction = ("Tu as accès au web, pour dix recherches ou pages au plus : lance ensemble celles qui sont indépendantes. Pour les chiffres d'une entreprise, ouvre d'abord son communiqué ou son document officiel. Pour chaque nouvelle décisive, cherche sa version la plus récente. Vérifie maintenant, de façon ciblée, les lacunes importantes "
-                       "du dossier. Pour les perspectives d'un secteur ou d'une entreprise, cherche "
+        instruction = ("Tu as accès au web, en deux temps. D'abord une vue large du sujet et de ses principaux acteurs. "
+                       "Ensuite, pour chaque entreprise retenue, ses nouvelles des 30 derniers jours : direction, enquêtes, "
+                       "justice, résultats. Un communiqué ancien peut être dépassé : garde l'état le plus récent. Pour les perspectives d'un secteur ou d'une entreprise, cherche "
                        "aussi une source indépendante et un fait qui pourrait contredire le scénario dominant. "
                        "Si la question demande des échéances, cherche les jalons concrets annoncés et leur date. "
-                       "Ne relance pas une recherche générale si le dossier suffit. "
                        "Pour une nouvelle source web, cite son URL HTTPS exacte dans sources. "
                        "Pour les documents fournis, conserve leurs identifiants.") if avec_web else ""
         if mondiale:
@@ -311,7 +311,7 @@ ou si des sources se contredisent sur un fait important, demande une vérificati
 dans manque. Laisse manque vide si aucun complément ne peut améliorer utilement la réponse.
 Le lecteur est un débutant qui s'intéresse à la bourse. Un secteur (la santé, l'énergie…) désigne ses entreprises cotées. Écarte une nouvelle qui ne peut pas toucher d'entreprise cotée. Pour un secteur, couvre ses principales entreprises, les bénéfices attendus, le niveau des prix en bourse et les risques. Donne aussi les grandes nouvelles des deux dernières semaines : autorisations, rachats, échecs.
 Place un fait sur le contexte général : dernière décision de la banque centrale, inflation, et ce que cela change pour ce secteur.
-Le lecteur ne voit pas les documents : ne parle jamais de dossier, de cours fournis ni de vérification à faire dans les faits, les pistes ou les limites. Mets cela dans manque.
+Le lecteur ne voit pas les documents : ne parle jamais de dossier, de cours fournis ni de vérification à faire dans les faits, les pistes ou les limites. Mets cela dans manque. Un doute qui compte pour le lecteur se dit clairement dans limites.
 Phrases courtes, mots simples, explique chaque terme technique. Deux ou trois phrases par fait.
 Une hausse ou une baisse prévue donne son niveau et sa date de départ. Sinon ne la cite pas.
 Termine par zéro à cinq pistes : des entreprises cotées précises à regarder, jamais un fonds, reliées aux faits. ticker : symbole Yahoo Finance de la place principale, avec son suffixe (Sanofi : SAN.PA, car SAN est Santander ; ASML : ASML.AS ; Apple : AAPL). pourquoi : ce qui se passe maintenant. risque : ce qui pourrait mal tourner. date : prochaine date connue au format AAAA-MM-JJ, sinon vide ; evenement : ce qui est prévu ce jour-là. Zéro piste est une bonne réponse si rien n'est solide. N'écris jamais d'acheter, de vendre ou d'attendre.
@@ -420,13 +420,16 @@ Si rien n'est vérifiable, retourne une liste vide. Uniquement du JSON :
         except (RuntimeError, OSError, ValueError, TypeError, KeyError, AttributeError):
             limites.append("Vérification complémentaire interrompue. Résumé initial conservé.")
             break
-    if bilan["manque"]:  # le lecteur sait qu'il reste un doute ; le détail va à l'équipe dans a_verifier
-        limites.append("Un point important reste à confirmer.")
     if bilan["pistes"]:
         bilan["pistes"], retirees = completer(bilan["pistes"])
         if retirees:
             limites.append("Pistes retirées, car le symbole ne correspond pas à l'entreprise : "
                            + ", ".join(retirees) + ".")
+        for piste in bilan["pistes"]:
+            chiffres = piste.get("chiffres", {})
+            if not piste["date"] and chiffres.get("resultats"):
+                piste.update(date=chiffres["resultats"], evenement="Prochains résultats"
+                             + (" (date estimée)" if chiffres["resultats_estimes"] else ""))
     return dict(date=date.today().isoformat(), faits=bilan["faits"], pistes=bilan["pistes"],
                 a_verifier=bilan["manque"],  # pour l'équipe, pas pour le lecteur
                 limites=bilan["limites"] + limites,
