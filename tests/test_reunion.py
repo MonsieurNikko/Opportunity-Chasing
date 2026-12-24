@@ -4,6 +4,7 @@ Exécutés par pytest sur port éphémère et dossiers temporaires.
 Ne lance aucune vraie IA et n'utilise jamais le port 8765."""
 
 import http.client
+import http.server
 import json
 import subprocess
 import sys
@@ -353,6 +354,38 @@ def test_qwen_eteint_ou_illisible_passe_le_relais(monkeypatch, tmp_path):
         monkeypatch.setattr(ia.qwen, "repondre", faux_local)
         assert json.loads(ia.demander("quant", "p", tmp_path, "vote"))["phrase"] == attendu
         assert "RELAIS" in ia.petite_tache("p")
+
+
+def test_qwen_trop_lent_passe_le_relais(monkeypatch, tmp_path):
+    fini = threading.Event()
+
+    class Lent(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b'{"data": [{"id": "local"}]}')
+
+        def do_POST(self):
+            fini.wait(20)
+
+        def log_message(self, *_):
+            pass
+
+    faux = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Lent)
+    threading.Thread(target=faux.serve_forever, daemon=True).start()
+    monkeypatch.setattr(ia.reglages, "actuels", lambda: ia.reglages.Reglages("fr", f"http://127.0.0.1:{faux.server_port}", 60, {
+        "quant": ia.reglages.Equipe((("qwen", ""), ("antigravity", "gemini-4-neon-medium")), 1)}))
+    monkeypatch.setattr(ia.qwen, "actuels", ia.reglages.actuels)
+    monkeypatch.setattr(ia.agent_run, "repondre", lambda prompt, **_: '{"vote": "non", "phrase": "relais", "defaut_grave": false}')
+    appels = []
+    try:
+        assert "relais" in ia.demander("quant", "p", tmp_path, "vote", journal=lambda *a, **k: appels.append((k["ia"], k["ok"], k["duree"])))
+    finally:
+        fini.set()
+        faux.shutdown()
+        faux.server_close()
+    assert [x[:2] for x in appels] == [("qwen", False), ("antigravity/gemini-4-neon-medium", True)]
+    assert 0.9 <= appels[0][2] < 10
 
 
 def test_appels_du_boss_avec_relais(monkeypatch, tmp_path):
