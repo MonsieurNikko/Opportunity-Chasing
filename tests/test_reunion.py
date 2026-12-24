@@ -76,6 +76,19 @@ def test_reponses_contradictoires_refusees(lire, premier, dernier):
     assert regles.extraire_json(f"{a}\n{b}", next(iter(dernier))) == dernier
 
 
+@pytest.mark.parametrize("brut, propre", [
+    ("Le gain visé reste sous le double de la perte prévue (objectif_2x, frais_pct).", "Le gain visé reste sous le double de la perte prévue."),
+    ("Je compte 20,28 € pour 13,14 € de perte (objectif_2x, mise).", "Je compte 20,28 € pour 13,14 € de perte."),
+    ("Le volume_ratio vaut 3,2 (stop_pct 7,43 %).", "Le volume ratio vaut 3,2 (stop pct 7,43 %)."),
+    ("Résultats (T4 2026) : https://ex.com/a_b?utm_source=x_y", "Résultats (T4 2026) : https://ex.com/a_b?utm_source=x_y"),
+])
+def test_aucun_nom_de_champ_dans_les_phrases(brut, propre):
+    assert regles.lire_vote(json.dumps({**NON, "phrase": brut}))["phrase"] == propre
+    a = regles.lire_avis(json.dumps({"position": "attendre", "confiance": 60, "defaut_grave": False, "phrase": brut,
+                                     "arguments": [brut], "change_avis": brut, "evenement": brut}))
+    assert (a["phrase"], a["arguments"], a["change_avis"], a["evenement"]) == (propre, [propre], propre, propre)
+
+
 def test_cible_du_vote_vient_de_l_ia(tmp_path):
     assert regles.lire_vote(json.dumps({**OUI, "cible": "veille"}))["cible"] == "veille"
     assert "cible" not in regles.lire_vote(json.dumps({**OUI, "cible": "decideur"}))

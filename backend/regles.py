@@ -79,6 +79,12 @@ def jour_iso(x) -> str | None:
         return None
 
 
+def sans_champs(x) -> str:
+    """Retire les noms de champs du dossier (« objectif_2x ») d'une phrase d'IA, sans toucher aux adresses web."""
+    s = re.sub(r"\s*\((?=[^()]*[a-z0-9]_[a-z0-9])[a-z0-9_]+(?:\s*(?:,|;|et|and)\s*[a-z0-9_]+)*\)", "", str(x or ""))
+    return re.sub(r"(?<![\w/.:?&=#%@-])[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b", lambda m: m[0].replace("_", " "), s)
+
+
 def lire_avis(texte: str) -> dict:
     d = extraire_json(texte, "position", unique=True)
     confiance = d.get("confiance")
@@ -87,9 +93,9 @@ def lire_avis(texte: str) -> dict:
         raise RuntimeError("avis mal formé")
     liens = [{"titre": str(x.get("titre", ""))[:120], "url": x["url"]} for x in d.get("liens") or []
              if isinstance(x, dict) and str(x.get("url", "")).startswith("https://")]
-    return {"position": d["position"], "confiance": round(confiance), "phrase": str(d.get("phrase", ""))[:220],
-            "arguments": [str(a)[:400] for a in (d.get("arguments") or [])[:5]], "change_avis": str(d.get("change_avis", ""))[:400],
-            "evenement": str(d.get("evenement") or "")[:200], "evenement_date": jour_iso(d.get("evenement_date")),
+    return {"position": d["position"], "confiance": round(confiance), "phrase": sans_champs(d.get("phrase"))[:220],
+            "arguments": [sans_champs(a)[:400] for a in (d.get("arguments") or [])[:5]], "change_avis": sans_champs(d.get("change_avis"))[:400],
+            "evenement": sans_champs(d.get("evenement"))[:200], "evenement_date": jour_iso(d.get("evenement_date")),
             "evenement_type": d["evenement_type"] if d.get("evenement_type") in EVENEMENTS else None, "defaut_grave": d["defaut_grave"], "liens": liens[:6]}
 
 
@@ -97,7 +103,7 @@ def lire_vote(texte: str) -> dict:
     d = extraire_json(texte, "vote", unique=True)
     if d["vote"] not in ("oui", "non") or type(d.get("defaut_grave")) is not bool:
         raise RuntimeError("vote mal formé")
-    vote = {"vote": d["vote"], "phrase": str(d.get("phrase", ""))[:220], "defaut_grave": d["defaut_grave"]}
+    vote = {"vote": d["vote"], "phrase": sans_champs(d.get("phrase"))[:220], "defaut_grave": d["defaut_grave"]}
     return {**vote, "cible": d["cible"]} if d.get("cible") in VOTANTS else vote
 
 

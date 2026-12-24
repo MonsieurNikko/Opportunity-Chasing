@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { lireLot, euros, montantsVerdict, perteHaute } from '../frontend/lecture.js';
+import { lireLot, euros, montantsVerdict, perteHaute, ecarter } from '../frontend/lecture.js';
 
 const acteurs = ['quant', 'decideur', 'veille', 'controle', 'prevision', 'trading'];
 const parole = (n, acteur = 'quant') => ({ n, t: 1, type: 'parole', acteur, texte: 'Un avis.' });
@@ -47,4 +47,10 @@ test('n’accepte une réponse sans vote que complète', () => {
   const reponse = { n: 1, t: 1, type: 'reponse', acteur: 'decideur', texte: 'x', genre: 'marche', explication: [] };
   const lot = lireLot([reponse, { ...reponse, n: 2, genre: 'achat' }, { ...reponse, n: 3, explication: 'x' }, { ...reponse, n: 4, texte: 3 }], 0, acteurs);
   assert.deepEqual(lot.valides, [reponse]);
+});
+
+test('écarte les étiquettes qui se touchent, sans bouger les autres', () => {
+  const b = (x, y, w = 60) => ({ x, y, w, h: 20 });
+  const r = ecarter([b(100, 10), b(110, 15), b(120, 20), b(300, 12), b(100, 10, 0)]);
+  assert.deepEqual(r.map(e => e.y), [10, 33, 56, 12, 10]);
 });

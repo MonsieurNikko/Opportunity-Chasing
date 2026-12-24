@@ -1,6 +1,6 @@
 // Rejoue le journal de la réunion : en direct, en différé ou en démo. Tout texte reçu passe par textContent.
 import { creerSalle, EQUIPES } from './salle.js';
-import { lireLot, euros, montantsVerdict, perteHaute, DEVISES } from './lecture.js';
+import { lireLot, euros, montantsVerdict, perteHaute, ecarter, DEVISES } from './lecture.js';
 
 const $ = id => document.getElementById(id);
 // Windows peut demander moins de mouvement : la page obéit, sauf si le lecteur choisit ici le contraire.
@@ -47,10 +47,11 @@ window.salle = salle;
 function placer() {
   if (!salle) return;
   const l = $('toile').clientWidth, g = petit.matches ? 8 : document.querySelector('.panneau').offsetWidth + 16;
-  for (const [cle, { e }] of Object.entries(etiquettes)) {
-    const p = salle.point(cle), demi = e.offsetWidth / 2;
-    e.style.transform = `translate(${Math.min(l - demi * 2 - 8, Math.max(g, p.x - demi))}px, ${Math.max(6, p.y - e.offsetHeight)}px)`;
-  }
+  const noms = Object.entries(etiquettes).map(([cle, { e }]) => {
+    const p = salle.point(cle), w = e.offsetWidth, h = e.offsetHeight;
+    return { e, w, h, x: Math.min(l - w - 8, Math.max(g, p.x - w / 2)), y: Math.max(6, p.y - h) };
+  });
+  for (const { e, x, y } of ecarter(noms)) e.style.transform = `translate(${x}px, ${y}px)`;
   if (devant && !petit.matches) {   // le Boss est devant nous : la bulle se met à côté de sa tête
     const b = $('bulle'), x = Math.max(g + 260, salle.point('decideur', 1.45).x + 150);
     b.style.transform = `translate(${Math.min(l - b.offsetWidth - 24, x)}px, ${Math.max(24, ($('toile').clientHeight - b.offsetHeight) / 2)}px)`;

@@ -73,3 +73,14 @@ export function montantsVerdict(ev) {
     perte: montant(ev.perte_max_eur) ? perteHaute(ev.perte_max_eur) : null
   };
 }
+
+// Descend une étiquette qui en touche une autre. Une étiquette cachée (largeur 0) ne compte pas.
+export function ecarter(boites, ecart = 3) {
+  const posees = [];
+  for (const b of boites.filter(b => b.w > 0).sort((a, b) => a.y - b.y)) {
+    for (const p of posees) if (b.x < p.x + p.w && p.x < b.x + b.w && b.y < p.y + p.h + ecart && p.y < b.y + b.h + ecart) b.y = p.y + p.h + ecart;
+    posees.push(b);
+    posees.sort((a, b) => a.y - b.y);
+  }
+  return boites;
+}

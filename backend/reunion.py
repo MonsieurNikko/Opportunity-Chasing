@@ -49,7 +49,7 @@ FORMAT_VOTE = """Réponds par un seul objet JSON, sans texte autour :
  "cible": "quant|veille|controle : l'équipe à qui tu réponds, ou null"}"""
 
 ROLES = {
-    "quant": "Tu juges la tendance, le volume, la volatilité, la liquidité et les frais. Cite les champs du dossier.",
+    "quant": "Tu juges la tendance, le volume, la volatilité, la liquidité et les frais. Cite les chiffres du dossier, jamais les noms de ses champs.",
     "veille": "Cherche sur le web le prochain événement daté (essai, FDA, résultats, contrat, géopolitique), "
               "ce que le marché sait déjà, et les risques : dilution, trésorerie, dette, procès. Chaque fait a une URL et une date.",
     "controle": "Cherche la faille : chiffre sans source, news déjà dans le prix, titre gonflé puis vendu, "
