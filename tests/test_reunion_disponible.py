@@ -106,3 +106,16 @@ def test_la_phrase_d_introuvable_ne_pousse_pas_a_acheter_un_titre_refuse(tmp_pat
     d = reunion.Reunion(tmp_path, **f).tenir("acheter TEST ?", 100)
     agir = next(e["texte"] for e in d["explication"] if e["cle"] == "agir")
     assert d["verdict"] == "eviter" and textes.dire("expl_agir_introuvable") in agir and "courtier" not in agir
+
+
+@pytest.mark.parametrize("nomme", [None, "AAA"])
+def test_autre_courtier_aucune_recherche_ni_blocage(tmp_path, monkeypatch, nomme):
+    monkeypatch.setattr(textes, "reglage", lambda nom: {"langue": "fr", "devise": "USD", "courtier": "DEGIRO"}[nom])
+    f, appels = monde({"AAA": "introuvable"}, question_nomme=nomme)
+    d = reunion.Reunion(tmp_path, **f).tenir("acheter ?", 100)
+    assert verifies(appels) == [] and d["ticker"] == "AAA"
+    assert d["disponible"] == {"statut": "courtier", "courtier": "DEGIRO"}
+    evs = evenements(tmp_path)
+    assert evs[0]["devise"] == "USD" and not any(e.get("code") == "verifie_disponibilite" for e in evs)
+    argent = next(e["texte"] for e in d["explication"] if e["cle"] == "argent")
+    assert "$" in argent and "€" not in argent

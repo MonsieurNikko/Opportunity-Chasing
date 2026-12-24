@@ -169,7 +169,7 @@ def test_montant_ecrit_par_python(tmp_path):
 ])
 def test_montant_dit_ce_qui_manque(tmp_path, ticker, montant, code):
     d, _, appels, _ = jouer(tmp_path, "montant", ticker, montant, question="Combien je mets ?")
-    assert appels == [] and texte_de(d) == textes.dire(code)
+    assert appels == [] and texte_de(d) == textes.dire(code, montant=150)
 
 
 @pytest.mark.parametrize("scripts, code", [
@@ -202,7 +202,15 @@ def test_une_reponse_se_revoit_dans_la_liste(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("question, genre, attendu", [
     ("Je mets 150 € sur Nvidia", "montant", "achat"), ("Je prends du Bitcoin ?", "marche", "achat"), ("je peux placer 200 € sur Airbus ?", "montant", "achat"),
-    ("Combien je mets sur Nvidia avec 150 € ?", "montant", "montant"), ("g 100 euro je mise combien", "montant", "montant"),
+    ("Combien je mets sur Nvidia avec 150 € ?", "montant", "montant"),
+    ("Should I buy Nvidia?", "marche", "achat"), ("Is it time to sell Tesla?", "marche", "achat"), ("Where can I put 200 dollars?", "montant", "achat"),
+    ("Should I hold my Bitcoin?", "marche", "achat"), ("Is Airbus worth buying?", "definition", "achat"), ("I want to invest in AI", "marche", "achat"),
+    ("I'm putting 150 on Nvidia", "montant", "achat"), ("Is it a good investment?", "definition", "achat"),
+    ("How much should I put into Nvidia with 150?", "montant", "montant"), ("How much do I stake on Nvidia?", "montant", "montant"),
+    ("What is a buyback?", "definition", "definition"), ("What is a holding company?", "definition", "definition"),
+    ("What is an investor?", "definition", "definition"), ("Why is Bitcoin falling?", "marche", "marche"),
+    ("Should I put 200 on Airbus?", "montant", "achat"), ("I'm going to put 150 on Nvidia", "montant", "achat"), ("I’m going to put 150 on Nvidia", "montant", "achat"),
+    ("What should I know about dividends?", "definition", "definition"), ("What is a sell-off?", "definition", "definition"), ("What is a buy-back?", "definition", "definition"), ("g 100 euro je mise combien", "montant", "montant"),
     ("C'est quoi un investissement ?", "definition", "definition"), ("Nvidia est un bon investissement ?", "marche", "achat"),
 ])
 def test_engagement_ou_calcul(question, genre, attendu):

@@ -51,14 +51,16 @@ export function lireLot(evenements, dernier, acteurs) {
   return { valides, ignores, dernier };
 }
 
-export function euros(valeur, langue) {
+export function euros(valeur, langue, devise = 'EUR') {
   const sousCentime = valeur > 0 && valeur < .01;
   const decimales = valeur > 0 && valeur < 10 ? 2 : 0;
   const format = new Intl.NumberFormat(langue, {
-    style: 'currency', currency: 'EUR', minimumFractionDigits: decimales, maximumFractionDigits: decimales
+    style: 'currency', currency: devise, currencyDisplay: 'narrowSymbol', minimumFractionDigits: decimales, maximumFractionDigits: decimales
   });
   return (sousCentime ? '< ' : '') + format.format(sousCentime ? .01 : valeur);
 }
+
+export const DEVISES = ['EUR', 'USD', 'GBP', 'CHF'];
 
 export function montantsVerdict(ev) {
   if (ev.verdict !== 'acheter') return { mise: 0, perte: null };

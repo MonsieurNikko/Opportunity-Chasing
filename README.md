@@ -1,5 +1,7 @@
 # Opportunity Chasing
 
+[Read in English](README.en.md)
+
 Vous posez une question sur la bourse. Des équipes d'IA cherchent, se contredisent et votent dans une salle de réunion en 3D. Le Boss vous explique ensuite la décision avec des mots de tous les jours : acheter, attendre ou éviter.
 
 ![La salle de réunion : cinq équipes autour de la table, le Boss au milieu](docs/images/salle.png)
@@ -112,6 +114,22 @@ delai = 420
 | Alpha et Veto | Les mêmes que le Boss, `antigravity/<modèle>`, `codex/<modèle>` et `copilot` |
 
 Le changement compte dès la réunion suivante, sans redémarrer. Si une valeur est fausse, la page dit quoi corriger. Gardez une famille différente pour Alpha, Radar et Veto : ils ne feront pas les mêmes erreurs.
+
+### Langue, devise et courtier
+
+Dans « Réglages », choisissez Français ou English : la page se recharge, et les IA répondent dans cette langue. Vous y choisissez aussi la devise de vos montants (EUR, USD, GBP ou CHF) et le nom de votre courtier. La liste des titres n'est lue que pour Trade Republic. Avec un autre courtier, ou aucun, la page vous demande de vérifier chez lui.
+
+Les mêmes valeurs sont dans `reglages.toml` :
+
+```toml
+langue = "fr"
+
+[compte]
+devise = "EUR"
+courtier = "Trade Republic"
+```
+
+Le calcul de la mise garde 1 unité de la devise choisie par ordre de frais, et le bilan du carnet reste en euros.
 
 ### Règle du verdict
 

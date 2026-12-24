@@ -19,8 +19,14 @@ INTERDITS = re.compile(r"https?://|www\.|\b(achete[szr]?|achetez|achetons|vends|
                        r"(va|vont) (monter|grimper|doubler|exploser|s envoler)|(monter|grimper|exploser|s envoler)(a|ont)|(vas|va) gagner|gagneras?|gains? (assures?|certains?)|"
                        r"tu (dois|devrais)|prends|mets|sors|profites?|garde (le|la|les|ton|ta|tes)|"
                        r"pour ?cent|moitie|tiers|quarts?|(doubl|tripl|quadrupl)\w*|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|"
-                       r"quinze|seize|vingt|trente|quarante|cinquante|soixante|cents?|mille|(diz|douz|quinz|vingt|trent|cinquant|cent)aines?|milliers?)\b")
-PERIODE = re.compile(r"\b(en|sur|depuis) (les )?(1|3|12) (derniers )?mois\b", re.I)  # périodes des rendements du dossier
+                       r"quinze|seize|vingt|trente|quarante|cinquante|soixante|cents?|mille|(diz|douz|quinz|vingt|trent|cinquant|cent)aines?|milliers?|"
+                       # les mêmes en anglais ; « one », « third » et « quarter » sont trop courants pour être refusés
+                       r"buy|sell|hold|wait|avoid|invest|you (should|must)|you( ?'| )?ll (make|win|earn)|(consider|start|keep|worth) (buying|selling)|(get|cash) (in|out)|take (a|the|your)|keep (your|the|it)|"
+                       r"guarantee[ds]?|risk[ -]?free|no risk|sure (gain|bet|thing)|(will|going to) (rise|go up|climb|double|soar|explode|moon|rally|jump)|"
+                       r"percent|per cent|half|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|"
+                       r"seventy|eighty|ninety|hundreds?|thousands?|doubl(e[ds]?|ing)|tripl(e[ds]?|ing))\b")
+PERIODE = re.compile(r"\b((en|sur|depuis) (les )?(1|3|12) (derniers )?mois|"  # périodes des rendements du dossier
+                     r"(in|over|for) (the )?((last|past) )?(1|3|12)[ -]months?)\b", re.I)
 NOMBRE = r"\d+(?:[.,]\d+)?"
 NOMBRE_GROUPE = r"\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?|" + NOMBRE
 
@@ -45,11 +51,11 @@ def nombres_connus(x) -> set[float]:
 def phrase_sure(texte, connus: set[float]) -> bool:
     if not isinstance(texte, str) or not 0 < len(texte.strip()) <= 240:
         return False
-    return not INTERDITS.search(simplifier(texte)) and nombres(PERIODE.sub(" ", texte)) <= connus
-
-
-def montant(x: float) -> str:
-    return f"{x:.{2 if x >= 1 else 4}f}".rstrip("0").rstrip(".").replace(".", ",")
+    q = simplifier(texte)
+    texte = PERIODE.sub(" ", texte)
+    if textes.langue(textes.langue_choisie())["page"]["decimale"] == ".":  # « 1,500 » y vaut 1500
+        texte = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", texte)
+    return not INTERDITS.search(q) and nombres(texte) <= connus
 
 
 def sources_citees(x: dict, liens: list) -> list:
@@ -113,12 +119,12 @@ Réponds par un seul objet JSON, « sources » contenant des numéros de <liens>
         if verdict != "acheter":
             argent = textes.dire("expl_argent_rien")
         elif d["montant_donne"]:
-            argent = textes.dire("expl_argent", mise=montant(d["mise_eur"]), perte=montant(d["perte_max_eur"]))
+            argent = textes.dire("expl_argent", mise=d["mise_eur"], perte=d["perte_max_eur"])
         else:
             argent = textes.dire("expl_argent_sans_montant")
         if verdict == "acheter" and d["stop_prix"]:
-            devise = "€" if d["devise"] == "EUR" else d["devise"] or ""
-            agir = textes.dire("expl_agir_acheter_stop", prix=f"{montant(d['stop_prix'])} {devise}".strip())
+            prix = textes.argent(d["stop_prix"], d["devise"]) if d["devise"] else textes.nombre(d["stop_prix"])  # la devise du titre
+            agir = textes.dire("expl_agir_acheter_stop", prix=prix)
         else:
             agir = textes.dire(f"expl_agir_{verdict}", nom=nom)
         if d.get("disponible", {}).get("statut") == "introuvable":

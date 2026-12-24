@@ -4,6 +4,7 @@ import test from 'node:test';
 
 const page = readFileSync(new URL('../frontend/index.html', import.meta.url), 'utf8');
 const langue = JSON.parse(readFileSync(new URL('../frontend/langues/fr.json', import.meta.url), 'utf8'));
+const anglais = JSON.parse(readFileSync(new URL('../frontend/langues/en.json', import.meta.url), 'utf8'));
 const id = '20260101-000001';
 const debut = { n: 1, t: 0, type: 'debut', acteur: null, texte: 'Question test' };
 const verdict = { n: 4, t: 200, type: 'verdict', acteur: 'decideur', texte: 'Raison test',
@@ -17,7 +18,8 @@ let chargements = 0;
 test('les réglages envoient le choix de chaque équipe', async contexte => {
   const choix = ['qwen', 'claude/sonnet', 'claude/opus'], equipe = (ia, relais) => ({ ia, relais, choix });
   const equipes = { decideur: equipe('qwen', 'claude/sonnet'), quant: equipe('qwen', ''), veille: equipe('claude/sonnet', ''), controle: equipe('claude/opus', '') };
-  const { ids, appels } = await ouvrir(contexte, { '/reglages': equipes });
+  const reglages = { ...equipes, langue: 'fr', langues: { en: 'English', fr: 'Français' }, devises: ['EUR', 'USD'], compte: { devise: 'EUR', courtier: 'Trade Republic' } };
+  const { ids, appels, recharges } = await ouvrir(contexte, { '/reglages': reglages });
   let ouvert = false;
   ids.reglages.showModal = () => { ouvert = true; };
   ids.reglages.close = () => { ouvert = false; };
@@ -34,10 +36,15 @@ test('les réglages envoient le choix de chaque équipe', async contexte => {
   await ids.choix.cliquer('submit');
   assert.ok(!ouvert && !ids.regle.hidden);
   assert.equal(appels.filter(url => url === '/reglages').length, 2);
+  assert.equal(recharges.length, 0);
+  await ids.regler.cliquer();
+  ids['choix-langue'].value = 'en';
+  await ids.choix.cliquer('submit');
+  assert.equal(recharges.length, 1);   // la page repart dans la nouvelle langue
 });
 
-async function ouvrir(contexte, reponses = {}, memoire = null) {
-  const ids = {}, appels = [], minuteries = new Map(), alertes = [];
+async function ouvrir(contexte, reponses = {}, memoire = null, racine = { lang: 'fr' }) {
+  const recharges = [], ids = {}, appels = [], minuteries = new Map(), alertes = [];
   let prochain = 0;
   const classe = () => ({ add() {}, remove() {}, toggle() {} });
   class Element {
@@ -68,19 +75,20 @@ async function ouvrir(contexte, reponses = {}, memoire = null) {
   const fonts = Promise.withResolvers();
   const globals = {
     document: {
-      getElementById: id => ids[id], documentElement: { lang: 'fr' }, body: new Element(),
+      getElementById: id => ids[id], documentElement: racine, body: new Element(),
       createElement: () => new Element(), querySelectorAll: () => [],
       querySelector: () => ({ content: 'jeton' }),
       fonts: { ready: fonts.promise }
     },
     Option: class extends Element { constructor(texte, valeur) { super(); this.textContent = texte; this.value = valeur; } },
+    location: { reload: () => recharges.push(1) },
     window: {}, matchMedia: () => ({ matches: false }), scrollTo() {},
     sessionStorage: { getItem: () => memoire, setItem: (_, valeur) => { memoire = valeur; }, removeItem: () => { memoire = null; } },
     setTimeout: fn => { minuteries.set(++prochain, fn); return prochain; },
     clearTimeout: id => minuteries.delete(id),
     fetch: async url => {
       appels.push(url);
-      const defaut = { 'langues/fr.json': langue, '/passees': [], '/etat': lot([]) };
+      const defaut = { 'langues/fr.json': langue, 'langues/en.json': anglais, '/passees': [], '/etat': lot([]) };
       const reponse = await (reponses[url] ?? defaut[url] ?? lot([]));
       return reponse instanceof Response ? reponse : Response.json(reponse);
     }
@@ -93,7 +101,7 @@ async function ouvrir(contexte, reponses = {}, memoire = null) {
   contexte.mock.method(console, 'warn', (...args) => alertes.push(args));
   await import(`../frontend/app.js?test=${++chargements}`);
   await laisserRepondre();
-  return { ids, appels, alertes, fonts, horloge: async () => {
+  return { ids, appels, alertes, fonts, recharges, horloge: async () => {
     const taches = [...minuteries.values()];
     minuteries.clear();
     taches.forEach(fn => fn());
@@ -260,4 +268,43 @@ test('la réunion arrêtée faute de titre s’affiche comme une réponse, sans 
   assert.equal(ids.verdict.textContent, 'Réponse du Boss');
   assert.equal(ids.disponible.hidden, true);
   assert.equal(ids.explication.children[0].children[1].textContent, texte);
+});
+
+test('une réunion passée garde sa devise, une ancienne reste en euros', async contexte => {
+  const lire = async (d, racine) => (await ouvrir(contexte, { [etat()]: lot([{ ...debut, ...d }, { ...verdict, mise_eur: 90, perte_max_eur: 92 }, fin]) }, id, racine)).ids;
+  let ids = await lire({ devise: 'USD' }, { lang: 'fr', dataset: { devise: 'CHF' } });
+  assert.match(ids.chiffres.children[1].textContent, /^90\s\$$/);
+  assert.match(ids.unite.textContent, /CHF/);
+  ids = await lire({}, { lang: 'en', dataset: { devise: 'USD' } });
+  assert.equal(ids.chiffres.children[1].textContent, '€90');
+  assert.equal(ids.verdict.textContent, 'Buy');
+});
+
+test('une ancienne phrase de mise reçoit sa devise, et le courtier est à vérifier', async contexte => {
+  const absent = { n: 2, t: 1, type: 'panne', acteur: 'trading', texte: 'x', code: 'mise_calculee', params: { mise: '90', perte: '92' } };
+  const autre = { ...verdict, disponible: { statut: 'courtier', courtier: 'DEGIRO' } };
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, absent, autre, fin]) }, id);
+  assert.ok(ids.journal.children.some(li => /Mise 90\s€\. Perte possible : 92\s€\./.test(li.children[1].textContent)));
+  assert.equal(ids.disponible.textContent, 'Vérifie chez DEGIRO que tu peux acheter ce titre.');
+});
+
+test('un fichier de langue abîmé ramène au français avec un message, jamais une page blanche', async contexte => {
+  for (const [racine, reponses] of [
+    [{ lang: 'en' }, { 'langues/en.json': new Response('{abîmé') }],
+    [{ lang: 'en' }, { 'langues/en.json': new Response('', { status: 404 }) }],
+    [{ lang: 'fr', dataset: { langueAbimee: 'en' } }, {}],
+  ]) {
+    const { ids } = await ouvrir(contexte, reponses, null, racine);
+    assert.equal(racine.lang, 'fr');
+    assert.equal(ids['avis-langue'].hidden, false);
+    assert.match(ids['avis-langue'].textContent, /« en ».*français/);
+  }
+});
+
+test('la démo suit la langue, avec repli sur le français', async contexte => {
+  for (const [reponses, attendu] of [[{}, 'demo.en.jsonl'], [{ 'demo.en.jsonl': new Response('', { status: 404 }) }, 'demo.jsonl']]) {
+    const { ids, appels } = await ouvrir(contexte, reponses, null, { lang: 'en' });
+    await ids.demo.cliquer();
+    assert.ok(appels.includes(attendu));
+  }
 });

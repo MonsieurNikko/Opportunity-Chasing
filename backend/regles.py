@@ -17,15 +17,22 @@ EVENEMENTS = ("essai", "autorisation", "resultats", "contrat", "geopolitique", "
 # Liste fixe des équipes appelées selon le type de question. « achat » est la réunion complète, avec vote.
 EQUIPES_PAR_TYPE = {"achat": ("quant", "veille", "trading", "prevision", "controle"), "definition": (),
                     "marche": ("veille", "quant"), "montant": ("trading", "controle"), "hors_sujet": ()}
-# Mots d'achat ou de vente, sans accents, avec les fautes courantes. Dans le doute, la réunion complète a lieu.
-INTENTION = re.compile(r"\b(j?(r?achet\w*|achte\w*|aceht\w*|acheet\w*|ashet\w*|aheter|ajeter)|achats?|"
-                       r"(invest(?!isseur|issements?\b)|ivest|invesi|invetis)\w*|(re)?v[ea]nd(s|re|ez|ons|u|us|ue|ues|rai|rais)?|"
+# Mots d'achat ou de vente, en français et en anglais, sans accents, avec les fautes courantes.
+# Dans le doute, la réunion complète a lieu.
+INTENTION = re.compile(r"\b((re)?buy(?! back)(s|ing)?|bought|(re)?sell(?! off)(s|ing)?|sold|purchas(e[ds]?|ing)|"
+                       r"hold(ing (on|my|it|them|onto))?|keep (my|it|them|holding)|bet(s|ting)?|"
+                       r"worth (it|buying|investing|a (buy|look|shot))|good (buy|deal|investment|pick)|"
+                       r"(where|what) (to|should i|can i) (put|park)|"
+                       r"j?(r?achet\w*|achte\w*|aceht\w*|acheet\w*|ashet\w*|aheter|ajeter)|achats?|"
+                       r"(invest(?!isseur|issements?\b|ors?\b|ments?\b)|ivest|invesi|invetis)\w*|(re)?v[ea]nd(s|re|ez|ons|u|us|ue|ues|rai|rais)?|"
                        r"bon(ne)? (investissement|affaire|plan)|garde[rsz]?|gardons|renforc\w*|(dans|ds) (quoi|koi)|op+ort\w*n\w*t\w*|pari(e|es|er|ez|ons)?|(?<!de )(?<!a )paris|"
                        r"(vaut|vau|vaux|vo) (il |t il )?(vraiment )?(le |la )?(cou|coup|cout|peine))\b")
 
 # « Je mets 150 € sur Nvidia » demande un avis ; « combien je mets » demande un calcul.
-ENGAGEMENT = re.compile(r"\b(je|j|on) (peux |veux |vais |dois )?(met[st]?|mettre|prend[s]?|prendre|place[r]?|mise[r]?|rentre[r]?)\b")
-CALCUL = re.compile(r"\b(combien|quel(le)? (mise|somme|montant))\b")
+ENGAGEMENT = re.compile(r"\b(je|j|on) (peux |veux |vais |dois )?(met[st]?|mettre|prend[s]?|prendre|place[r]?|mise[r]?|rentre[r]?)\b|"
+                        r"\bi(( ?'| )?(m|ll))?( am| will| can| could| want to| wanna| going to)? "
+                        r"(put(ting)?|plac(e|ing)|tak(e|ing)|stak(e|ing)|go(ing)? in)\b")
+CALCUL = re.compile(r"\b(combien|quel(le)? (mise|somme|montant)|how much|(what|which) (stake|amount|sum))\b")
 
 
 def simplifier(texte: str) -> str:
@@ -130,5 +137,5 @@ def vote_prevision(d: dict) -> dict | None:
             if type(p) not in (int, float) or not 0 <= p <= 100:
                 return None
             sens.add("oui" if p >= 55 else "non" if p <= 45 else None)
-    return {"vote": sens.pop(), "phrase": "Le modèle suit sa probabilité de hausse.", "defaut_grave": False} \
+    return {"vote": sens.pop(), "phrase": "", "defaut_grave": False} \
         if len(sens) == 1 and None not in sens else None

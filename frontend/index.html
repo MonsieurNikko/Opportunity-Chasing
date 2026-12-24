@@ -15,11 +15,12 @@
 <main>
   <section class="panneau" data-t-aria-label="reunion">
     <form id="demande">
+      <p class="erreur" id="avis-langue" role="alert" hidden></p>
       <h1 id="titre" tabindex="-1" data-t="titre"></h1>
       <label for="question" data-t="ta_question"></label>
       <textarea id="question" rows="3" maxlength="500" required data-t-placeholder="exemple"></textarea>
       <label for="montant" data-t="montant"></label>
-      <div class="montant"><input id="montant" type="number" inputmode="decimal" min="1" max="1000000" step="any" placeholder="150"><span>€</span></div>
+      <div class="montant"><input id="montant" type="number" inputmode="decimal" min="1" max="1000000" step="any" placeholder="150"><span id="unite"></span></div>
       <button id="lancer" class="principal" type="submit" data-t="reunir"></button>
       <p class="erreur" id="erreur" role="alert" hidden></p>
       <p id="regle" role="status" hidden></p>
@@ -81,6 +82,12 @@
   <form id="choix">
     <h2 id="reglages-titre" data-t="reglages_titre"></h2>
     <p data-t="reglages_aide"></p>
+    <fieldset>
+      <legend data-t="reglage_compte"></legend>
+      <label><span data-t="choix_langue"></span><select id="choix-langue"></select></label>
+      <label><span data-t="choix_devise"></span><select id="choix-devise"></select></label>
+      <label><span data-t="choix_courtier"></span><input id="choix-courtier" type="text" maxlength="40" pattern='[^"\\]*' autocomplete="off"></label>
+    </fieldset>
     <div id="equipes"></div>
     <p id="famille" role="status" hidden></p>
     <p class="fixe" data-t="reglages_fixe"></p>

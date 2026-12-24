@@ -70,6 +70,7 @@ class Salle:
             if self.en_cours():
                 raise RuntimeError(textes.dire("reglages_occupes"))
             reglages.enregistrer(demande)
+            textes.langue_choisie(relire=True)
 
     def arreter(self) -> None:
         with self.verrou:
@@ -134,8 +135,11 @@ class Page(BaseHTTPRequestHandler):
     def page_code(self, code: int, erreur: str = ""):
         langue = textes.langue_choisie(relire=True)
         t = {k: escape(v) for k, v in textes.langue(langue)["page"].items()}
-        corps = (FRONTEND / "code.html").read_text(encoding="utf-8").format(**t, langue=langue, erreur=t[erreur] if erreur else "",
-                                                                          cache="" if erreur else "hidden")
+        message = t[erreur] if erreur else ""
+        if abimee := textes.langue_abimee():
+            message = f"{escape(textes.dire('langue_abimee', langue=abimee))} {message}".strip()
+        corps = (FRONTEND / "code.html").read_text(encoding="utf-8").format(**t, langue=langue, erreur=message,
+                                                                          cache="" if message else "hidden")
         # same-origin : avec no-referrer, le navigateur enverrait « Origin: null » avec le formulaire.
         self.repondre(code, corps.encode("utf-8"), TYPES[".html"], {"Referrer-Policy": "same-origin"})
 
@@ -156,14 +160,19 @@ class Page(BaseHTTPRequestHandler):
             return self.repondre(200, passees())
         if url.path == "/reglages":
             try:
-                return self.repondre(200, reglages.choix())
+                r = reglages.charger()
+                return self.repondre(200, {**reglages.choix(), "langue": r.langue,
+                                           "langues": {c: textes.nom_langue(c) for c in reglages.langues()},
+                                           "compte": {"devise": r.devise, "courtier": r.courtier}, "devises": reglages.DEVISES})
             except ValueError as e:
                 return self.repondre(400, {"erreur": str(e)})
         if not (f := fichiers().get(url.path)):
             return self.repondre(404, {"erreur": "introuvable"})
         corps = f.read_bytes()
         if f.name == "index.html":
-            corps = corps.replace(b"__JETON__", self.jeton.encode()).replace(b'lang="fr"', f'lang="{textes.langue_choisie(relire=True)}"'.encode())
+            code = textes.langue_choisie(relire=True)
+            racine = f'lang="{code}" data-devise="{textes.reglage("devise")}" data-langue-abimee="{textes.langue_abimee()}"'
+            corps = corps.replace(b"__JETON__", self.jeton.encode()).replace(b'lang="fr"', racine.encode())
         self.repondre(200, corps, TYPES[f.suffix])
 
     def do_POST(self):
@@ -246,6 +255,8 @@ def main() -> int:
             return 1
         Page.acces = Acces()
         threading.Thread(target=reseau.serve_forever, daemon=True).start()
+    if abimee := textes.langue_abimee():
+        print(textes.dire("langue_abimee", langue=abimee))
     atexit.register(Page.salle.arreter)
     if "--sans-navigateur" not in sys.argv:
         webbrowser.open(url)

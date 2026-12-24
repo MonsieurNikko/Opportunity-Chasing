@@ -129,7 +129,7 @@ def test_achat_sans_montant(tmp_path):
     assert "€" not in e["agir"]["texte"]
 
 
-@pytest.mark.parametrize("stop, devise, attendu", [(None, "EUR", None), (0, "EUR", None), (8.5, "USD", "8,5 USD")])
+@pytest.mark.parametrize("stop, devise, attendu", [(None, "EUR", None), (0, "EUR", None), (8.5, "USD", "8,5 $")])
 def test_prix_de_sortie(stop, devise, attendu):
     d = {"verdict": "acheter", "nom": "N", "ticker": "T", "devise": devise, "stop_prix": stop,
          "montant_donne": True, "mise_eur": 90.25, "perte_max_eur": 92, "raison": "r"}

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import functools
+import json
 import os
 from pathlib import Path
 import re
@@ -27,6 +28,10 @@ PROPOSEES = ("qwen", "claude/haiku", "claude/sonnet", "claude/opus",
              "codex/gpt-6.2-sol-medium", "codex/gpt-6.3-astra-high")
 
 
+DEVISES = ("EUR", "USD", "GBP", "CHF")
+COMPTE = {"devise": "EUR", "courtier": "Trade Republic"}  # un reglages.toml sans [compte] vaut ceci
+
+
 @dataclass(frozen=True)
 class Equipe:
     ias: tuple[tuple[str, str], ...]  # (nom, modèle), dans l'ordre d'essai
@@ -39,6 +44,8 @@ class Reglages:
     local: str
     delai_outils: int
     equipes: dict[str, Equipe]
+    devise: str = COMPTE["devise"]
+    courtier: str = COMPTE["courtier"]
 
 
 def _table(d: dict, ou: str, cles: set[str]) -> dict:
@@ -65,6 +72,23 @@ def _ia(v, role: str, cle: str) -> tuple[str, str]:
     return m[1], m[2] or ""
 
 
+def langues() -> list[str]:
+    """Les langues proposées : les fichiers de frontend/langues."""
+    return sorted(f.stem for f in (FRONTEND / "langues").glob("*.json") if re.fullmatch(r"[a-z]{2}", f.stem))
+
+
+def _compte(v) -> dict:
+    c = {**COMPTE, **v} if isinstance(v, dict) else v
+    _table(c, "compte", set(COMPTE))
+    if c["devise"] not in DEVISES:
+        raise ValueError(f"reglages.toml, compte, devise : « {c['devise']} » n'est pas possible. Choix : {', '.join(DEVISES)}")
+    nom = c["courtier"]
+    # recopié dans le fichier et dans la page : ni guillemet, ni barre oblique inverse, ni retour à la ligne
+    if not isinstance(nom, str) or len(nom) > 40 or not nom.isprintable() or set(nom) & set('"\\'):
+        raise ValueError("reglages.toml, compte, courtier : 40 caractères au plus, sans guillemet")
+    return c
+
+
 def charger(chemin: Path = REGLAGES) -> Reglages:
     try:
         d = tomllib.loads(chemin.read_text(encoding="utf-8-sig"))
@@ -74,9 +98,11 @@ def charger(chemin: Path = REGLAGES) -> Reglages:
         raise ValueError(f"reglages.toml ne peut pas être lu : {e.strerror}") from None
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
         raise ValueError(f"reglages.toml est mal écrit : {e}") from None
+    compte = _compte(d.pop("compte", {}))
     _table(d, "début du fichier", {"langue", "local", "outils", "equipes"})
-    if not isinstance(d["langue"], str) or not re.fullmatch(r"[a-z]{2}", d["langue"]) or not (FRONTEND / "langues" / f"{d['langue']}.json").exists():
-        raise ValueError(f"reglages.toml, langue : « {d['langue']} » n'existe pas dans frontend/langues")
+    # un fichier de langue absent ne bloque rien : backend.textes revient au français et le dit
+    if not isinstance(d["langue"], str) or not re.fullmatch(r"[a-z]{2}", d["langue"]):
+        raise ValueError(f"reglages.toml, langue : « {d['langue']} » doit être deux lettres, comme fr ou en")
     adresse = _table(d["local"], "local", {"adresse"})["adresse"]
     try:
         u = urlsplit(adresse)
@@ -91,7 +117,7 @@ def charger(chemin: Path = REGLAGES) -> Reglages:
         _table(e, f"equipes.{role}", {"ia", "relais", "delai"})
         ias = [_ia(e["ia"], role, "ia")] + ([_ia(e["relais"], role, "relais")] if e["relais"] != "" else [])
         equipes[role] = Equipe(tuple(ias), _delai(e["delai"], f"equipes.{role}"))
-    return Reglages(d["langue"], adresse.rstrip("/"), _delai(_table(d["outils"], "outils", {"delai"})["delai"], "outils"), equipes)
+    return Reglages(d["langue"], adresse.rstrip("/"), _delai(_table(d["outils"], "outils", {"delai"})["delai"], "outils"), equipes, **compte)
 
 
 @functools.cache
@@ -110,9 +136,36 @@ def choix(chemin: Path = REGLAGES) -> dict:
     return r
 
 
+def _ecrire_valeur(lignes: list[str], section: str, cle: str, valeur: str) -> None:
+    """Remplace la valeur de `cle` dans [section] ("" : avant la première table), sinon ajoute la ligne."""
+    courante, fin = "", None
+    for i, ligne in enumerate(lignes):
+        if m := re.match(r"\s*\[([^\]]*)\]", ligne):
+            courante = m[1].strip()
+            fin = i + 1 if courante == section else fin
+        elif courante == section and (m := re.match(rf"(\s*{cle}\s*=\s*)(\"(?:\\.|[^\"\\])*\"|'[^']*')", ligne)):
+            lignes[i] = f"{m[1]}{json.dumps(valeur, ensure_ascii=False)}{ligne[m.end():]}"
+            return
+    saut = "\r\n" if lignes and lignes[0].endswith("\r\n") else "\n"
+    if lignes and not lignes[-1].endswith("\n"):
+        lignes[-1] += saut
+    if fin is None:
+        lignes += [saut, f"[{section}]{saut}"]
+        fin = len(lignes)
+    lignes.insert(fin, f"{cle} = {json.dumps(valeur, ensure_ascii=False)}{saut}")
+
+
 def enregistrer(demande: dict, chemin: Path = REGLAGES) -> None:
-    """Change seulement les lignes « ia » et « relais ». Le reste du fichier, commentaires compris, ne bouge pas."""
-    charger(chemin)  # un fichier déjà cassé se corrige à la main : on ne l'aggrave pas
+    """Change seulement les lignes utiles. Le reste du fichier, commentaires compris, ne bouge pas.
+
+    `demande` : {rôle: {ia, relais}} et, au choix, "langue" et "compte": {devise, courtier}."""
+    avant = charger(chemin)  # un fichier déjà cassé se corrige à la main : on ne l'aggrave pas
+    demande = dict(demande)
+    langue = demande.pop("langue", avant.langue)
+    compte = demande.pop("compte", {})
+    if langue != avant.langue and langue not in langues():
+        raise ValueError(f"reglages.toml, langue : « {langue} » n'existe pas dans frontend/langues")
+    compte = _compte({"devise": avant.devise, "courtier": avant.courtier, **compte} if isinstance(compte, dict) else compte)
     _table(demande, "equipes", set(PERMISES))
     lignes, role = chemin.read_bytes().decode("utf-8").splitlines(keepends=True), None
     for r, e in demande.items():
@@ -127,10 +180,17 @@ def enregistrer(demande: dict, chemin: Path = REGLAGES) -> None:
             role = m[1]
         elif role and (m := re.match(r"(\s*(ia|relais)\s*=\s*)(\"[^\"]*\"|'[^']*')", ligne)):
             lignes[i] = f'{m[1]}"{demande[role][m[2]]}"{ligne[m.end():]}'
+    if langue != avant.langue:
+        _ecrire_valeur(lignes, "", "langue", langue)
+    for cle, valeur in compte.items():
+        if valeur != getattr(avant, cle):
+            _ecrire_valeur(lignes, "compte", cle, valeur)
     essai = chemin.with_suffix(".essai")
     try:
         essai.write_bytes("".join(lignes).encode("utf-8"))
-        if {k: {"ia": v["ia"], "relais": v["relais"]} for k, v in choix(essai).items()} != demande:
+        apres = charger(essai)
+        if {k: {"ia": v["ia"], "relais": v["relais"]} for k, v in choix(essai).items()} != demande \
+                or (apres.langue, apres.devise, apres.courtier) != (langue, compte["devise"], compte["courtier"]):
             raise ValueError("reglages.toml est écrit d'une façon que la page ne sait pas modifier. Change-le à la main")
         os.replace(essai, chemin)
     finally:

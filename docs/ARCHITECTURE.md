@@ -17,7 +17,7 @@ flowchart LR
     IA --> Q["qwen.py"]
     T["reglages.toml"] --> RG["backend/reglages.py"]
     RG --> IA
-    L["frontend/langues/fr.json"] --> F
+    L["frontend/langues/<br/>fr.json, en.json"] --> F
     L --> TX["backend/textes.py"]
     TX --> J
     IA --> CL["claude.py"]
@@ -34,11 +34,11 @@ flowchart LR
 
 ## Rôle des dossiers
 
-- `frontend/` : page statique, feuilles de style, scène 3D Three.js (`salle.js`), lecteur d'événements (`app.js`) et scénario de démonstration (`demo.jsonl`). Aucun framework, aucune étape de build, aucune règle métier.
+- `frontend/` : page statique, feuilles de style, scène 3D Three.js (`salle.js`), lecteur d'événements (`app.js`) et scénario de démonstration (`demo.jsonl` et sa traduction `demo.en.jsonl`). Aucun framework, aucune étape de build, aucune règle métier.
 - `backend/` : serveur HTTP local (`serveur.py`), déroulement de la réunion et consignes (`reunion.py`), règles pures de vote et d'extraction JSON (`regles.py`), lecture et écriture du journal (`journal.py`), lancement et arrêt des sous-processus (`processus.py`), constantes de chemins (`chemins.py`), lecture et contrôle de `reglages.toml` (`reglages.py`), phrases fixes dans la langue choisie (`textes.py`), explication du verdict en mots simples avec contrôle des phrases d'IA (`explication.py`), réponse sans vote aux questions qui ne demandent pas d'acheter (`reponse.py`).
 - `backend/ia/` : essai des IA de l'équipe dans l'ordre de `reglages.toml` (`__init__.py`), plus un module par moteur (`qwen.py`, `claude.py`, `agent_run.py`). Chaque adaptateur expose la même fonction `repondre`.
 - `backend/outils/` : scripts de collecte et de suivi (`marche.py`, `veille.py`, `carnet.py`, `moniteur.py`, `disponible.py`) lancés avec `python -m backend.outils.<nom>`, ainsi que `prevision.py`, script PEP 723 autonome lancé avec `uv run --script` pour isoler `torch` et les modèles.
-- `tests/` : suite hors ligne `pytest` et script `generer_demo.py` qui produit `frontend/demo.jsonl` avec les vraies règles de vote.
+- `tests/` : suite hors ligne `pytest` et script `generer_demo.py` qui produit `frontend/demo.jsonl` et `demo.en.jsonl` avec les vraies règles de vote.
 - `data/` : données locales ignorées par Git (journaux de réunions, `carnet.jsonl`, `evaluation_modeles.json`, `moniteur.html`, caches et dépôts externes).
 - `docs/` : documentation d'architecture et conventions de suivi pour les agents.
 
@@ -54,7 +54,7 @@ Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acte
 
 | Type | Émetteur | Champs supplémentaires | Effet dans `frontend/app.js` |
 |---|---|---|---|
-| `debut` | `null` | `montant`, `demo` (optionnel) | Affiche la question au mur et le nom des équipes |
+| `debut` | `null` | `montant`, `devise` (devise du compte, absente = EUR), `demo` (optionnel) | Affiche la question au mur et le nom des équipes |
 | `travaille` | équipe ou `decideur` | aucun | Allume l'écran du poste et anime le personnage |
 | `appel` | équipe ou `decideur` | `etape` (tri, avis, vote, explication), `ia`, `ok`, `duree` en secondes, `entree` et `sortie` en tokens (`null` si inconnus) | Ajoute une ligne dans « Voir le détail » pour chaque essai, y compris les échecs avant un relais |
 | `repos` | équipe ou `decideur` | aucun | Arrête la frappe clavier de l'équipe |
@@ -65,7 +65,7 @@ Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acte
 | `parole` | `decideur` ou `trading` | aucun | Affiche une bulle de parole temporaire |
 | `avis` | `quant`, `veille`, `controle` | `position`, `confiance` | Affiche la thèse initiale de l'équipe |
 | `vote` | votant | `vote` (`oui` ou `non`), `cible` (optionnel, équipe à qui il répond) | Fait lever la pancarte OUI ou NON et relie les deux équipes |
-| `verdict` | `decideur` | `verdict`, `nom`, `ticker`, `prix`, `devise`, `mise_eur`, `perte_max_eur`, `montant_donne`, `stop_prix`, `votes`, `risque`, `evenement`, `sortie`, `liens`, `disponible` (optionnel : `{statut, date}`, `statut` valant `oui`, `introuvable` ou `inconnu`), `explication` (optionnel : liste de `{cle, texte, sources: [{titre, url}]}` dans l'ordre `decision`, `entreprise`, `pourquoi`, `risque`, `argent`, `agir` ; `url` absente pour un vote ou un calcul) | Le Boss se lève et explique chaque étape au rythme du lecteur. Sans `explication`, la page tire les étapes des autres champs. Avec `disponible`, le panneau dit si le titre est dans la liste de Trade Republic |
+| `verdict` | `decideur` | `verdict`, `nom`, `ticker`, `prix`, `devise`, `mise_eur`, `perte_max_eur`, `montant_donne`, `stop_prix`, `votes`, `risque`, `evenement`, `sortie`, `liens`, `disponible` (optionnel : `{statut, date}`, `statut` valant `oui`, `introuvable`, `inconnu` ou `courtier` ; ce dernier porte `courtier` au lieu de `date`), `explication` (optionnel : liste de `{cle, texte, sources: [{titre, url}]}` dans l'ordre `decision`, `entreprise`, `pourquoi`, `risque`, `argent`, `agir` ; `url` absente pour un vote ou un calcul) | Le Boss se lève et explique chaque étape au rythme du lecteur. Sans `explication`, la page tire les étapes des autres champs. Avec `disponible`, le panneau dit si le titre est dans la liste de Trade Republic |
 | `reponse` | `decideur` | `genre` (`definition`, `marche`, `montant`, `hors_sujet`, `aucun_titre` quand aucun titre trouvé n'est dans la liste de Trade Republic), `explication` : liste de `{cle, texte, sources}`, `cle` valant `reponse` ou `a_savoir` | Le Boss se lève et répond. Titre « Réponse du Boss » ou « Hors sujet », ni décision ni mise. Le dernier `a_savoir` (pas un conseil d'achat) reste affiché |
 | `fin` | `null` | aucun | Remet la salle au repos et réactive les boutons. À la question suivante, le Boss retourne s'asseoir et les équipes restent en place |
 
@@ -74,6 +74,8 @@ Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acte
 `Reunion.comprendre` demande à l'IA, en un seul appel, le titre, le montant et un `type`. `regles.type_question` décide du type final : dans le doute, ou avec des mots d'achat ou de vente, c'est `achat`. La table `regles.EQUIPES_PAR_TYPE` fixe les équipes appelées : toutes pour `achat` (réunion complète avec vote), aucune pour `definition` (Boss seul) et `hors_sujet`, Radar et Alpha pour `marche`, Vault et Veto pour `montant`. Hors `achat`, `backend/reponse.py` écrit `reponse.json`, sans avis, vote, verdict ni carnet. `tests/mesurer_tri.py`, à lancer à la main, mesure les erreurs du vrai tri sur `tests/questions_tri.json`.
 
 ## Disponibilité chez Trade Republic
+
+La liste n'est consultée que si `courtier` vaut « Trade Republic ». Sinon : aucune recherche, aucun blocage, statut `courtier`, et la page dit de vérifier chez son courtier.
 
 `backend/outils/disponible.py` lit la [liste publique des titres](https://assets.traderepublic.com/assets/files/FR/Instrument_Universe_FR_fr.pdf), sans compte. Il la télécharge au plus une fois par jour et garde les couples ISIN et nom dans `data/cache/trade_republic.json`. Si le téléchargement échoue, l'ancienne liste sert tant qu'elle a moins de 14 jours, avec sa date. La date affichée est celle du téléchargement.
 
@@ -106,6 +108,12 @@ En recherche d'opportunité (`Reunion.chasser`), le Boss peut proposer une entre
 
 `score` calcule sans rien écrire : `bilan.reunions` et `bilan.equipes` (contre le premier du tri, règle en tête de `carnet.py`, aucune conclusion sous 30 cas, puis « indecis » si l'écart peut venir du hasard), le détail par conseil dans `contre_tri` (rendement net du titre retenu et du premier du tri), et `suite_evenement` (rendement à 5 et 21 séances après la date de l'événement, ou après le jour où on l'a appris s'il était déjà passé).
 
+## Langue et devise
+
+Les consignes données aux IA restent en français. Une phrase commune (`textes.consigne_langue`) demande que les textes destinés à l'utilisateur soient dans la langue choisie. Les clés JSON et les codes (`acheter`, `attendre`, `eviter`, `oui`, `non`, types de question) ne changent jamais : le verdict est le même dans toutes les langues. Un fichier de langue absent ou abîmé ramène la page et le serveur au français, avec un message.
+
+`devise` change l'affichage et les consignes, pas le calcul : la mise est une proportion du montant, et les champs `*_eur` gardent leur nom. Une réunion écrit sa devise dans `debut` et se relit avec elle. Restent en euros : les seuils de liquidité internes, `prix_eur`, `volume_moyen_eur` et le bilan du carnet, qui suppose des montants en euros. Les frais par défaut valent 1 unité de la devise par ordre.
+
 ## Comment étendre le projet
 
 ### Changer l'IA d'une équipe
@@ -114,7 +122,9 @@ Dans la page, bouton « Réglages ». Ou modifier `ia` et `relais` dans `reglage
 
 ### Ajouter une langue
 
-Copier `frontend/langues/fr.json` vers `frontend/langues/en.json`, traduire les valeurs sans toucher aux clés ni aux mots entre accolades, puis mettre `langue = "en"` dans `reglages.toml`. Les tests signalent une clé oubliée. Les consignes données aux IA sont encore en français : leurs phrases le restent donc aussi (ticket #14).
+Copier `frontend/langues/en.json` sous un nom à deux lettres (`es.json`), traduire les valeurs sans toucher aux clés ni aux mots entre accolades. `nom` est le nom de la langue : il s'affiche dans « Réglages » et il est donné aux IA. `page.decimale` et `page.format_argent` règlent l'écriture des montants. La langue apparaît alors dans la page, sans changer le code. Les tests signalent toute clé manquante, en trop, vide ou aux paramètres différents.
+
+Limites : le contrôle des phrases d'IA (`explication.py`) et le tri des questions (`regles.py`) ne connaissent les mots que du français et de l'anglais. La démo d'une nouvelle langue s'ajoute dans `tests/generer_demo.py`, sinon elle reste en français.
 
 ### Ajouter une équipe
 

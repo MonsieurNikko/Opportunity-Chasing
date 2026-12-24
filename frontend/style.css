@@ -46,7 +46,7 @@ dialog .erreur { color: #8a1a0f; }
 dialog .actions { margin-top: 1.5rem; }
 fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1.4rem 0 0; padding: 0; border: 0; min-width: 0; }
 legend { padding: 0; margin-bottom: .5rem; font-weight: 700; }
-fieldset select { margin-top: .3rem; padding: .65rem .8rem; }
+fieldset select, fieldset input { margin-top: .3rem; padding: .65rem .8rem; }
 #famille { color: var(--soleil); }
 
 #suivi { display: flex; flex-direction: column; min-height: 100%; container-type: inline-size; }

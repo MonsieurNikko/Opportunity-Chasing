@@ -17,11 +17,13 @@ test('lit chaque événement valide une fois, dans l’ordre du journal', () => 
   assert.deepEqual(lireLot([parole(8), parole(9)], lot.dernier, acteurs).valides, [parole(9)]);
 });
 
-test('lit tous les événements de la démo', () => {
-  const demo = readFileSync(new URL('../frontend/demo.jsonl', import.meta.url), 'utf8').trim().split('\n').map(JSON.parse);
-  const lot = lireLot(demo, 0, acteurs);
-  assert.deepEqual(lot.ignores, []);
-  assert.deepEqual(lot.valides, demo);
+test('lit tous les événements de la démo, dans chaque langue', () => {
+  for (const fichier of ['demo.jsonl', 'demo.en.jsonl']) {
+    const demo = readFileSync(new URL(`../frontend/${fichier}`, import.meta.url), 'utf8').trim().split('\n').map(JSON.parse);
+    const lot = lireLot(demo, 0, acteurs);
+    assert.deepEqual(lot.ignores, []);
+    assert.deepEqual(lot.valides, demo);
+  }
 });
 
 test('garde les centimes sous dix euros et signale les fractions de centime', () => {

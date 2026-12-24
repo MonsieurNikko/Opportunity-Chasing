@@ -1,4 +1,4 @@
-{"n": 1, "t": 0.0, "type": "debut", "acteur": null, "texte": "J'ai 150 €, je tente quoi ?", "demo": true, "montant": 150}
+{"n": 1, "t": 0.0, "type": "debut", "acteur": null, "texte": "J'ai 150 €, je tente quoi ?", "demo": true, "montant": 150, "devise": "EUR"}
 {"n": 2, "t": 0.3, "type": "travaille", "acteur": "decideur", "texte": "lit la question", "code": "lit_question", "params": {}}
 {"n": 3, "t": 1.9, "type": "repos", "acteur": "decideur", "texte": ""}
 {"n": 4, "t": 2.0, "type": "sujet", "acteur": "decideur", "texte": "NVQL", "ticker": "NVQL", "montant": 150}

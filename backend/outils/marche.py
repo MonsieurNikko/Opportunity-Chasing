@@ -373,7 +373,7 @@ def calculer_mise(
     if frais_ar >= plafond_perte:
         return {
             "ok": False,
-            "erreur": f"Frais aller-retour ({frais_ar:.2f} €) >= 20 % du montant ({plafond_perte:.2f} €).",
+            "erreur": f"Frais aller-retour ({frais_ar:.2f}) >= 20 % du montant ({plafond_perte:.2f}).",
         }
 
     atr14 = float(prix) * (float(atr14_pct) / 100.0)
@@ -389,7 +389,7 @@ def calculer_mise(
     alertes: list[str] = []
     if mise_eur < float(montant) - 1e-6:
         alertes.append(
-            f"Mise réduite de {montant:.2f} € à {mise_eur:.2f} € pour plafonner la perte au stop à 20 % ({plafond_perte:.2f} €)."
+            f"Mise réduite de {montant:.2f} à {mise_eur:.2f} pour plafonner la perte au stop à 20 % ({plafond_perte:.2f})."
         )
     if frais_pct > 2.0:
         alertes.append(f"Frais aller-retour élevés ({frais_pct:.2f} % > 2 % de la mise).")

@@ -12,7 +12,11 @@
 # Les règles du vote ne sont pas ici, exprès : aucun réglage ne permet d'acheter
 # sans les trois votes oui et un prix à jour.
 
-langue = "fr"              # fichier frontend/langues/fr.json
+langue = "fr"              # un fichier de frontend/langues : fr ou en
+
+[compte]
+devise = "EUR"             # EUR, USD, GBP ou CHF : la monnaie de tes montants
+courtier = "Trade Republic"   # texte libre, vide possible. La liste des titres n'est lue que pour Trade Republic
 
 [local]
 adresse = "http://127.0.0.1:8081"   # là où Strata sert Qwen, toujours sur ce PC (8080 est souvent pris)

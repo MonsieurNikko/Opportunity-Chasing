@@ -1,6 +1,6 @@
 // Rejoue le journal de la réunion : en direct, en différé ou en démo. Tout texte reçu passe par textContent.
 import { creerSalle, EQUIPES } from './salle.js';
-import { lireLot, euros, montantsVerdict } from './lecture.js';
+import { lireLot, euros, montantsVerdict, DEVISES } from './lecture.js';
 
 const $ = id => document.getElementById(id);
 // Windows peut demander moins de mouvement : la page obéit, sauf si le lecteur choisit ici le contraire.
@@ -8,17 +8,26 @@ const systemeCalme = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const calme = systemeCalme && localStorage.getItem('animations') !== 'oui';
 const jeton = document.querySelector('meta[name=jeton]').content;
 // Tous les textes viennent de langues/<langue>.json. Le serveur écrit la langue choisie dans <html lang>.
-const langue = document.documentElement.lang;
-const TEXTES = await (await fetch(`langues/${langue}.json`)).json();
+const racine = document.documentElement;
+let langue = racine.lang, abimee = racine.dataset?.langueAbimee;
+const lireLangue = async code => (await fetch(`langues/${code}.json`)).json();
+let TEXTES;
+try { TEXTES = await lireLangue(langue); if (!TEXTES?.page || !TEXTES.journal || !TEXTES.equipes) throw new Error(); }
+catch { abimee = langue; langue = racine.lang = 'fr'; TEXTES = await lireLangue(langue); }
+const devise = DEVISES.includes(racine.dataset?.devise) ? racine.dataset.devise : 'EUR';
+let deviseReunion = devise;   // une réunion passée garde la sienne
+const argent = valeur => euros(valeur, langue, deviseReunion);
 const remplir = (modele, params = {}) => modele.replace(/\{(\w+)\}/g, (m, k) => params[k] ?? m);
 const t = (cle, params) => remplir(TEXTES.page[cle], params);
 for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
 for (const a of ['aria-label', 'placeholder']) for (const e of document.querySelectorAll(`[data-t-${a}]`)) e.setAttribute(a, t(e.getAttribute(`data-t-${a}`)));
+if (abimee) { $('avis-langue').textContent = remplir(TEXTES.journal.langue_abimee, { langue: abimee }); $('avis-langue').hidden = false; }
+$('unite').textContent = new Intl.NumberFormat(langue, { style: 'currency', currency: devise, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find(p => p.type === 'currency').value;
 const NOMS = Object.fromEntries(Object.entries(TEXTES.equipes).map(([k, e]) => [k, e.nom]));
 const ACTEURS = Object.keys(NOMS);
 // Une phrase fixe porte un code, traduit ici. Les phrases des IA et les anciennes réunions n'ont que `texte`.
 const phrase = ({ code, params, texte = '' }) => Object.hasOwn(TEXTES.journal, code)
-  ? remplir(TEXTES.journal[code], { ...params, equipes: Array.isArray(params?.equipes) ? params.equipes.map(k => NOMS[k] ?? k).join(', ') : undefined }) : texte;
+  ? remplir(TEXTES.journal[code], { ...params, ...Object.fromEntries(['mise', 'perte'].filter(k => params?.[k] != null).map(k => [k, argent(Number(params[k]))])), equipes: Array.isArray(params?.equipes) ? params.equipes.map(k => NOMS[k] ?? k).join(', ') : undefined }) : texte;
 const COULEURS = { ...Object.fromEntries(Object.entries(EQUIPES).map(([k, e]) => [k, e.couleur])), decideur: '#d8b15c' };
 const element = (nom, texte, parent) => { const e = document.createElement(nom); if (texte) e.textContent = texte; parent?.append(e); return e; };
 const prixLocal = (prix, devise) => { try { return new Intl.NumberFormat(langue, { style: 'currency', currency: devise }).format(prix); } catch { return `${prix.toLocaleString(langue)} ${devise ?? ''}`.trim(); } };
@@ -32,7 +41,7 @@ for (const [cle, nom] of Object.entries(NOMS)) {
 }
 const petit = matchMedia('(max-width: 820px)');
 let orateur = null, salle = null, devant = false;
-try { salle = creerSalle($('toile'), { calme, image: placer, marge: () => petit.matches ? 0 : document.querySelector('.panneau').offsetWidth }); } catch (e) { console.warn(e); $('sans3d').hidden = false; $('toile').hidden = $('etiquettes').hidden = true; }
+try { salle = creerSalle($('toile'), { calme, mots: { oui: t('oui'), non: t('non') }, image: placer, marge: () => petit.matches ? 0 : document.querySelector('.panneau').offsetWidth }); } catch (e) { console.warn(e); $('sans3d').hidden = false; $('toile').hidden = $('etiquettes').hidden = true; }
 window.salle = salle;
 
 function placer() {
@@ -79,7 +88,9 @@ const note = (acteur, texte) => { if (etiquettes[acteur]) etiquettes[acteur].not
 const PAROLES = new Set(['avis', 'vote', 'parole']);
 
 async function jouer(l, ev, instantane) {
-  const { type, acteur } = ev, texte = phrase(ev);
+  const { type, acteur } = ev;
+  if (type === 'debut') deviseReunion = DEVISES.includes(ev.devise) ? ev.devise : 'EUR';
+  const texte = phrase(ev);
   if (type === 'debut') {
     $('drapeau').hidden = !ev.demo;
     $('sujet').textContent = question = texte;
@@ -146,7 +157,7 @@ function etapes(ev, raison) {
 }
 function ecranEtape(cle, ev) {
   const { mise, perte } = montantsVerdict(ev);
-  if (cle === 'argent' && mise && perte !== null) return { haut: t('perte_maximum'), gros: euros(perte, langue), bas: t('ta_mise', { mise: euros(mise, langue) }) };
+  if (cle === 'argent' && mise && perte !== null) return { haut: t('perte_maximum'), gros: argent(perte), bas: t('ta_mise', { mise: argent(mise) }) };
   if (!(entreprise?.courbe?.length > 1)) return null;
   if (cle === 'agir' && ev.verdict === 'acheter' && ev.stop_prix > 0 && ev.prix > 0) return ecranPrix([
     { v: ev.prix, texte: t('tu_achetes'), prix: prixLocal(ev.prix, ev.devise), couleur: '#8fd3a6' }, { v: ev.stop_prix, texte: t('tu_vends'), prix: prixLocal(ev.stop_prix, ev.devise), couleur: '#e39a80' }]);
@@ -174,7 +185,7 @@ function parlerDevant(titre, texte, bouton) {
   $('suite').focus({ preventScroll: true });
 }
 async function expliquer(l, ev, lues, instantane, ecranVerdict) {
-  const toutes = lues.map(e => ({ ...e, texte: e.texte.replaceAll(' €', '\u00a0€') })), liste = $('explication');
+  const toutes = lues.map(e => ({ ...e, texte: e.texte.replace(/ (?=[€$£]|CHF)/g, '\u00a0') })), liste = $('explication');
   const toutEcrire = () => {
     liste.replaceChildren();
     for (const e of toutes) { const li = element('li', '', liste); element('h3', t(`etape_${e.cle}`), li); element('p', e.texte, li); const d = element('div', '', li); d.className = 'sources'; ecrireSources(e.sources, d); }
@@ -213,7 +224,8 @@ async function expliquer(l, ev, lues, instantane, ecranVerdict) {
 // Une ancienne réunion n'a pas ce champ : la ligne reste cachée.
 function montrerDisponible(d) {
   let texte = '';
-  if (d) {
+  if (d?.statut === 'courtier') texte = t(d.courtier ? 'verifie_courtier' : 'verifie_courtier_vide', { courtier: d.courtier });
+  else if (d) {
     const jour = /^\d{4}-\d\d-\d\d$/.test(d.date) ? new Date(d.date) : null;
     if (d.statut === 'oui' && jour) texte = t('tr_oui', { date: jour.toLocaleDateString(langue, { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' }) });
     else texte = t(d.statut === 'introuvable' ? 'tr_introuvable' : 'tr_inconnu');
@@ -254,13 +266,13 @@ async function montrerVerdict(l, ev, raison, instantane) {
   const dl = $('chiffres'); dl.replaceChildren();
   const ligne = (a, b) => { element('dt', a, dl); element('dd', b, dl); };
   const { mise, perte } = montantsVerdict(ev);
-  const miseAffichee = mise === null ? null : euros(mise, langue);
-  const perteAffichee = perte === null ? t('toute_mise') : euros(perte, langue);
+  const miseAffichee = mise === null ? null : argent(mise);
+  const perteAffichee = perte === null ? t('toute_mise') : argent(perte);
   if (miseAffichee !== null) ligne(t('mise'), miseAffichee);
   if (achat) ligne(t('peut_perdre'), perteAffichee);
   const d = $('detail');
   const bloc = (titre, texte) => { if (texte) { element('h3', titre, d); element('p', texte, d); } };
-  for (const [r, v] of Object.entries(ev.votes)) bloc(`${NOMS[r]} : ${v ? t(v.vote) : t('pas_de_vote')}`, v?.phrase || (v ? '' : t('aucun_vote')));
+  for (const [r, v] of Object.entries(ev.votes)) bloc(t('entreprise_prix', { nom: NOMS[r], prix: v ? t(v.vote) : t('pas_de_vote') }), v?.phrase || (v ? '' : t('aucun_vote')));
   bloc(t('risque'), ev.risque);
   bloc(t('evenement'), ev.evenement);
   if (Number.isFinite(ev.stop_prix) && ev.stop_prix > 0) bloc(t('prix_sortie'), t('stop', { prix: prixLocal(ev.stop_prix, ev.devise) }));
@@ -434,7 +446,9 @@ async function rejouer(source) {
   preparer(l);
   const demo = source === 'demo';
   try {
-    const d = await demander(l, demo ? 'demo.jsonl' : etat(source), { brut: demo });
+    // La démo traduite, sinon la française.
+    const d = await (demo && langue !== 'fr' ? demander(l, `demo.${langue}.jsonl`, { brut: true }).catch(() => demander(l, 'demo.jsonl', { brut: true }))
+      : demander(l, demo ? 'demo.jsonl' : etat(source), { brut: demo }));
     if (!active(l)) return;
     const evs = demo ? d.split('\n').filter(x => x.trim()).map(x => {
       try { return JSON.parse(x); } catch { return x; }
@@ -454,7 +468,7 @@ async function chargerPassees(l) {
     if (!active(l)) return;
     const s = $('passees'), choix = s.value;
     s.replaceChildren(new Option(t('choisir'), ''));
-    for (const r of passees) s.add(new Option(`${r.nom} : ${t(r.verdict ?? (r.genre === 'hors_sujet' ? 'hors_sujet' : 'reponse_boss'))}`, r.id));
+    for (const r of passees) s.add(new Option(t('entreprise_prix', { nom: r.nom, prix: t(r.verdict ?? (r.genre === 'hors_sujet' ? 'hors_sujet' : 'reponse_boss')) }), r.id));
     if (passees.some(r => r.id === choix)) s.value = choix;
     $('ouvrir').disabled = !s.value;
     $('bloc-passees').hidden = !passees.length;
@@ -509,10 +523,11 @@ $('arreter').addEventListener('click', async () => {
     suivre(l.source, { reprise: true, message: t('arret_echoue') });   // la réunion continue : on la relit
   }
 });
-// ---------- Réglages : quelle IA pour quelle équipe ----------
+// ---------- Réglages : langue, compte, et quelle IA pour quelle équipe ----------
 const VOTANTS = ['quant', 'veille', 'controle'];
 const nomIA = ia => Object.hasOwn(TEXTES.ias, ia) ? TEXTES.ias[ia] : ia;
-let selections = {};
+let selections = {}, general = '';
+const lireGeneral = () => ({ langue: $('choix-langue').value, compte: { devise: $('choix-devise').value, courtier: $('choix-courtier').value.trim() } });
 function ajusterChoix() {
   for (const { ia, relais } of Object.values(selections)) {   // une IA ne se remplace pas elle-même
     if (relais.value === ia.value) relais.value = '';
@@ -536,6 +551,10 @@ $('regler').addEventListener('click', async () => {
     const d = await demander(lecture, '/reglages');
     if (!d) return;
     selections = {};
+    $('choix-langue').replaceChildren(...Object.entries(d.langues).map(([code, nom]) => new Option(nom, code)));
+    $('choix-devise').replaceChildren(...d.devises.map(x => new Option(x, x)));
+    $('choix-langue').value = d.langue; $('choix-devise').value = d.compte.devise; $('choix-courtier').value = d.compte.courtier;
+    general = JSON.stringify(lireGeneral());
     $('equipes').replaceChildren();
     for (const role of ['decideur', ...VOTANTS]) {
       const bloc = element('fieldset', '', $('equipes'));
@@ -564,8 +583,10 @@ $('choix').addEventListener('submit', async e => {
   $('enregistrer').disabled = true; $('erreur-reglages').hidden = true;
   try {
     const corps = Object.fromEntries(Object.entries(selections).map(([r, s]) => [r, { ia: s.ia.value, relais: s.relais.value }]));
-    if (!await demander(lecture, '/reglages', { corps })) return;
+    const choisi = lireGeneral();
+    if (!await demander(lecture, '/reglages', { corps: { ...corps, ...choisi } })) return;
     $('reglages').close();
+    if (JSON.stringify(choisi) !== general) return location.reload();   // la page repart dans la nouvelle langue
     $('regle').textContent = t('reglages_ok'); $('regle').hidden = false;
   } catch (x) {
     $('erreur-reglages').textContent = x instanceof TypeError ? t('programme_ferme') : x.message;

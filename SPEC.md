@@ -77,6 +77,11 @@ Règles communes
 - Règle du vote manquant et verdict (`backend/regles.py`) : les votants obligatoires sont `quant`, `veille` (Recherche) et `controle`. Une équipe sans avis ne vote pas. Un vote manquant (`null`) sur un votant obligatoire bloque toujours « acheter ». `prevision` vote seulement si au moins un modèle a `peut_voter` et que les modèles validés sont d'accord (oui >= 55 %, non <= 45 %, sinon abstention). Le verdict vaut « eviter » si `controle` et au moins un autre votant votent « non » avec `defaut_grave`, « acheter » si les trois votants obligatoires votent « oui », que `prevision` ne vote pas « non » et que le prix n'est pas périmé, et « attendre » dans tous les autres cas.
 - Si le prix et des avis sont présents, `backend/reunion.py` appelle lui-même `python -m backend.outils.carnet log`.
 
+## reglages.toml : langue et compte
+- `langue` : deux lettres, un fichier de `frontend/langues`. Fichier absent ou abîmé : français, avec un message.
+- `[compte]`, facultatif : `devise` = EUR (défaut), USD, GBP ou CHF ; `courtier` = texte de 40 caractères au plus, « Trade Republic » par défaut, vide possible. Seul « Trade Republic » déclenche `disponible`.
+- Les deux se changent dans la page (`POST /reglages`) sans toucher au reste du fichier. La mise reste calculée comme avant ; `mise_eur` et les champs voisins sont dans la devise du compte.
+
 ## backend/serveur.py
 - `uv run -m backend.serveur` (lancé aussi par `Ouvrir la salle.cmd`) écoute par défaut uniquement sur `127.0.0.1:8765` (avec `--telephone`, aussi sur l'adresse du réseau local, voir docs/ARCHITECTURE.md) (`allow_reuse_address = False`) et sert le dossier `frontend/`. Si le port est déjà occupé par cette application, ouvre simplement le navigateur.
 - Une seule réunion à la fois. Routes : `GET /` et fichiers statiques de `frontend/`, `GET /etat?id=...&depuis=N`, `GET /passees`, `POST /lancer`, `POST /arreter`, et `POST /code` avec `--telephone`.

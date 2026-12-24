@@ -1,0 +1,35 @@
+{"n": 1, "t": 0.0, "type": "debut", "acteur": null, "texte": "I have €150, what should I try?", "demo": true, "montant": 150, "devise": "EUR"}
+{"n": 2, "t": 0.3, "type": "travaille", "acteur": "decideur", "texte": "is reading the question", "code": "lit_question", "params": {}}
+{"n": 3, "t": 1.9, "type": "repos", "acteur": "decideur", "texte": ""}
+{"n": 4, "t": 2.0, "type": "sujet", "acteur": "decideur", "texte": "NVQL", "ticker": "NVQL", "montant": 150}
+{"n": 5, "t": 2.35, "type": "travaille", "acteur": "quant", "texte": "is reading prices and risk", "code": "lit_prix", "params": {}}
+{"n": 6, "t": 2.7, "type": "travaille", "acteur": "trading", "texte": "is working out the stake and the stop", "code": "calcule_mise", "params": {}}
+{"n": 7, "t": 3.05, "type": "travaille", "acteur": "veille", "texte": "is reading company news", "code": "lit_news", "params": {}}
+{"n": 8, "t": 3.4, "type": "travaille", "acteur": "controle", "texte": "is checking the company's cash", "code": "verifie_tresorerie", "params": {}}
+{"n": 9, "t": 3.7, "type": "absent", "acteur": "prevision", "texte": "Models not validated yet: no vote.", "code": "modeles_non_valides", "params": {}}
+{"n": 10, "t": 5.9, "type": "repos", "acteur": "quant", "texte": ""}
+{"n": 11, "t": 6.1, "type": "entreprise", "acteur": "quant", "texte": "Novaquell", "ticker": "NVQL", "prix": 12.4, "devise": "EUR", "courbe": [11.9, 12.6, 12.2, 11.4, 11.7, 10.9, 10.6, 11.1, 10.8, 10.2, 10.5, 10.4, 10.9, 10.7, 11.2, 11.0, 11.6, 11.5, 12.1, 11.8, 12.4]}
+{"n": 12, "t": 6.9, "type": "repos", "acteur": "trading", "texte": ""}
+{"n": 13, "t": 7.4, "type": "repos", "acteur": "controle", "texte": ""}
+{"n": 14, "t": 8.0, "type": "repos", "acteur": "veille", "texte": ""}
+{"n": 15, "t": 8.2, "type": "parole", "acteur": "trading", "texte": "Stake €110. Possible loss: €112.", "code": "mise_calculee", "params": {"mise": "110", "perte": "112"}}
+{"n": 16, "t": 8.4, "type": "travaille", "acteur": "quant", "texte": "is studying the chart", "code": "etudie_graphique", "params": {}}
+{"n": 17, "t": 8.6, "type": "travaille", "acteur": "veille", "texte": "is searching the web", "code": "cherche_web", "params": {}}
+{"n": 18, "t": 11.0, "type": "repos", "acteur": "quant", "texte": ""}
+{"n": 19, "t": 11.1, "type": "avis", "acteur": "quant", "texte": "Three times more trading than usual, and the price has barely moved.", "position": "acheter", "confiance": 64}
+{"n": 20, "t": 12.3, "type": "repos", "acteur": "veille", "texte": ""}
+{"n": 21, "t": 12.4, "type": "avis", "acteur": "veille", "texte": "Its vaccine trial result is due in three weeks. Few articles mention it.", "position": "acheter", "confiance": 61}
+{"n": 22, "t": 12.6, "type": "travaille", "acteur": "controle", "texte": "is looking for the weak point", "code": "cherche_faille", "params": {}}
+{"n": 23, "t": 15.2, "type": "repos", "acteur": "controle", "texte": ""}
+{"n": 24, "t": 15.3, "type": "avis", "acteur": "controle", "texte": "If the trial fails, the stock can lose 60% overnight.", "position": "attendre", "confiance": 55}
+{"n": 25, "t": 15.55, "type": "travaille", "acteur": "quant", "texte": "answers the others and votes", "code": "debat", "params": {}}
+{"n": 26, "t": 15.8, "type": "travaille", "acteur": "veille", "texte": "answers the others and votes", "code": "debat", "params": {}}
+{"n": 27, "t": 16.05, "type": "travaille", "acteur": "controle", "texte": "answers the others and votes", "code": "debat", "params": {}}
+{"n": 28, "t": 17.45, "type": "repos", "acteur": "quant", "texte": ""}
+{"n": 29, "t": 17.55, "type": "vote", "acteur": "quant", "texte": "Trading volume confirms the interest.", "vote": "oui", "cible": "controle"}
+{"n": 30, "t": 18.95, "type": "repos", "acteur": "veille", "texte": ""}
+{"n": 31, "t": 19.05, "type": "vote", "acteur": "veille", "texte": "The date is known and still little discussed.", "vote": "oui", "cible": "controle"}
+{"n": 32, "t": 20.45, "type": "repos", "acteur": "controle", "texte": ""}
+{"n": 33, "t": 20.55, "type": "vote", "acteur": "controle", "texte": "Agreed, with a small stake you can afford to lose entirely.", "vote": "oui", "cible": "veille"}
+{"n": 34, "t": 21.35, "type": "verdict", "acteur": "decideur", "texte": "A dated result, still little discussed, with a small stake.", "verdict": "acheter", "nom": "Novaquell", "ticker": "NVQL", "prix": 12.4, "devise": "EUR", "mise_eur": 110, "perte_max_eur": 112, "montant_donne": true, "stop_prix": 10.1, "votes": {"quant": {"vote": "oui", "phrase": "Trading volume confirms the interest.", "defaut_grave": false}, "veille": {"vote": "oui", "phrase": "The date is known and still little discussed.", "defaut_grave": false}, "controle": {"vote": "oui", "phrase": "Agreed, with a small stake you can afford to lose entirely.", "defaut_grave": false}, "prevision": null}, "risque": "If the trial fails, the stock can lose 60% overnight.", "evenement": "Trial result, in three weeks", "sortie": "The trial is delayed.", "liens": [], "explication": [{"cle": "decision", "texte": "We buy Novaquell, but very small: €110. It's a bet, not a quiet investment.", "sources": [{"titre": "Team vote: 3 yes, 0 no"}]}, {"cle": "entreprise", "texte": "A small company working on a vaccine. In three weeks, we will know if its vaccine works.", "sources": [{"titre": "Company website (made-up example)"}]}, {"cle": "pourquoi", "texte": "Few people are talking about it yet. If the vaccine works, many will want in, and the price can rise.", "sources": [{"titre": "Clinical trials registry (made-up example)"}, {"titre": "Alpha: three times more trading than usual"}]}, {"cle": "risque", "texte": "If the vaccine fails, the price can lose more than half overnight. Nobody knows the result in advance.", "sources": [{"titre": "Veto, based on similar failed trials (made-up example)"}]}, {"cle": "argent", "texte": "€110 to buy and €2 in fees. Act as if that €112 is already lost. If that bothers you, don't buy.", "sources": [{"titre": "Vault's figures, fees included"}]}, {"cle": "agir", "texte": "You buy €110 worth. If the price drops to €10.10, you sell. If the trial is delayed, you sell too.", "sources": [{"titre": "Selling price worked out by Vault"}]}]}
+{"n": 35, "t": 21.85, "type": "fin", "acteur": null, "texte": ""}

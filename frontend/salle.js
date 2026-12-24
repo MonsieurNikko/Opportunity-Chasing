@@ -16,7 +16,7 @@ const surCercle = (deg, r) => new T.Vector3(Math.sin(deg * RAD) * r, 0, Math.cos
 const vers = (a, b, dt, v = 7) => a + (b - a) * (1 - Math.exp(-dt * v));
 const tourner = (a, b, dt, v) => a + (((b - a + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI) * (1 - Math.exp(-dt * v));
 
-export function creerSalle(toile, { calme = false, image, marge = () => 0 } = {}) {
+export function creerSalle(toile, { calme = false, image, marge = () => 0, mots } = {}) {
   const rendu = new T.WebGLRenderer({ canvas: toile, antialias: true, alpha: true, powerPreference: 'high-performance' });
   rendu.shadowMap.enabled = true;
   rendu.shadowMap.type = T.PCFShadowMap;
@@ -391,7 +391,7 @@ export function creerSalle(toile, { calme = false, image, marge = () => 0 } = {}
   function lettres() {
     for (const [v, a] of Object.entries(textures)) {
       a.x.fillStyle = BLANC; a.x.font = `800 94px ${POLICE}`; a.x.textAlign = 'center'; a.x.textBaseline = 'middle';
-      a.x.fillText(v.toUpperCase(), 128, 136); a.t.needsUpdate = true;
+      a.x.fillText((mots?.[v] ?? v).toUpperCase(), 128, 136); a.t.needsUpdate = true;
     }
   }
 
