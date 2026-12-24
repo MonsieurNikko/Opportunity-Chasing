@@ -151,7 +151,7 @@ This rule is not in the settings. It lives in `backend/regles.py`.
 |---|---|
 | 3D room, demo and the Boss's explanation | Done |
 | Sorting questions | 53 test questions (in French), 0 errors with Claude Opus (24 December 2026) and with Claude Sonnet |
-| Full meeting with a vote | One real meeting completed on 23 December 2026 with all three votes, in 6 min 30; Veto takes half of that time |
+| Full meeting with a vote | Two real meetings completed on 23 and 24 December 2026 with all three votes, in 6 min 30 and 7 min 15; Veto takes more than half of that time |
 | Stocks with unusual volume, news, clinical trials, public contracts | Working; some sources sometimes refuse to answer |
 | Live world events (conflicts, cyber, earthquakes, disasters, ports, ships) | Working; a failing source blocks neither the others nor the meeting |
 | Presence of the company in Trade Republic's public list | Recognises the 18 companies tried; cryptos are not in it, and an absence does not prove everything |

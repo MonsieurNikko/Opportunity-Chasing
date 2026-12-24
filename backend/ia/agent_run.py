@@ -57,6 +57,7 @@ def repondre(prompt: str, *, usage: dict | None = None, outils: str = "", agent:
                *(["-m", modele] if modele else []),
                *(["-e", effort] if effort else []),
                f"Lis le fichier {Path(cwd).as_posix()}/consigne.md et suis ses consignes. Ne lis aucun autre fichier. "
+               "Tout est dedans : aucune recherche web, aucun autre outil. "
                "Réponds seulement par l'objet JSON demandé."]
         try:
             sortie = executer(cmd, delai=delai, cwd=cwd)
