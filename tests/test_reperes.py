@@ -1,0 +1,75 @@
+"""Tests hors ligne des cours de marché de Radar : aucun réseau, yfinance remplacé."""
+
+import sys
+import types
+
+import pandas as pd
+
+from backend.outils import reperes as rp
+
+
+def _dates(n, fin="2026-12-24"):
+    return pd.date_range(end=fin, periods=n, freq="B")
+
+
+def test_phrase_cours_avec_variations():
+    serie = pd.Series([85.0, 88.0, 90.0, 91.0, 92.5, 93.94, 90.65], index=_dates(7))
+    assert rp.phrase("Pétrole Brent", "dollars le baril", serie) == (
+        "Pétrole Brent : 90,65 dollars le baril le 2026-12-24, -3,5 % sur une séance, +3,0 % sur cinq séances.")
+
+
+def test_phrase_taux_en_points_sans_cinq_seances():
+    serie = pd.Series([4.20, 4.25], index=_dates(2, "2026-12-24"))
+    assert rp.phrase("Taux américain à 10 ans", "%", serie) == (
+        "Taux américain à 10 ans : 4,25 % le 2026-12-24, +0,05 point sur une séance.")
+
+
+def test_phrase_serie_trop_courte_ou_nan():
+    assert rp.phrase("Or", "dollars l'once", pd.Series([2000.0], index=_dates(1))) is None
+    assert rp.phrase("Or", "dollars l'once", pd.Series([float("nan"), 2000.0], index=_dates(2))) is None
+    assert rp.phrase("Or", "dollars l'once", pd.Series([float("nan"), 2000.0, 2010.0], index=_dates(3))) is not None
+
+
+def test_mouvements_fonds_ecartes_tri_et_malformees():
+    quotes = [
+        {"symbol": "SPY", "shortName": "SPDR", "quoteType": "ETF", "regularMarketPrice": 1.0,
+         "regularMarketChangePercent": 9.0, "regularMarketTime": 1797000000},
+        {"symbol": "AAA", "shortName": "Alpha", "quoteType": "EQUITY", "regularMarketPrice": 10.0,
+         "regularMarketChangePercent": -2.0, "regularMarketTime": 1797000000},
+        {"symbol": "NVDA", "shortName": "NVIDIA Corporation", "quoteType": "EQUITY", "regularMarketPrice": 5.0,
+         "regularMarketChangePercent": 4.1, "regularMarketTime": 1797000000},
+        {"symbol": "BAD", "shortName": "Nan", "quoteType": "EQUITY", "regularMarketPrice": float("nan"),
+         "regularMarketChangePercent": 8.0, "regularMarketTime": 1797000000},
+        "pas un dict",
+        {"symbol": "KEY", "quoteType": "EQUITY"},
+    ]
+    resultat = rp.mouvements(quotes)
+    assert [r["quoi"].split(" : ")[0] for r in resultat] == ["NVIDIA Corporation (NVDA)", "Alpha (AAA)"]
+    assert resultat[0]["quoi"].startswith("NVIDIA Corporation (NVDA) : +4,1 % sur la séance du ")
+    assert resultat[0]["url"] == "https://finance.yahoo.com/quote/NVDA"
+    assert resultat[0]["date"] == resultat[0]["quoi"].split("du ")[1][:10]
+
+
+def test_reperes_download_en_panne_screener_fonctionne(monkeypatch):
+    def download(*args, **kwargs):
+        raise TimeoutError("trop lent")
+
+    def screen(nom, count):
+        assert nom == "most_actives"
+        return {"quotes": [{"symbol": "NVDA", "shortName": "NVIDIA Corporation", "quoteType": "EQUITY",
+                            "regularMarketPrice": 5.0, "regularMarketChangePercent": 4.1,
+                            "regularMarketTime": 1797000000}]}
+
+    monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(download=download, screen=screen))
+    elements, erreurs = rp.reperes()
+    assert erreurs == ["Cours de marché : TimeoutError"]
+    assert len(elements) == 1 and elements[0]["quoi"].startswith("NVIDIA Corporation (NVDA)")
+
+
+def test_reperes_signale_les_absents_et_les_contrats_a_terme(monkeypatch):
+    cours = pd.DataFrame({"BZ=F": [90.0, 88.0], "^GSPC": [7000.0, 7070.0], "^HSI": [float("nan")] * 2}, index=_dates(2))
+    monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(
+        download=lambda *a, **k: {"Close": cours}, screen=lambda *a, **k: {"quotes": []}))
+    elements, erreurs = rp.reperes()
+    assert ["Contrat à terme" in e["quoi"] for e in elements] == [True, False]
+    assert len(erreurs) == 1 and "Hang Seng" in erreurs[0] and "Nikkei" in erreurs[0] and "S&P" not in erreurs[0]

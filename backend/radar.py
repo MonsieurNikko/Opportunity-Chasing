@@ -16,6 +16,7 @@ from backend import reglages
 from backend.chemins import CACHE
 from backend.ia import claude
 from backend.outils import documents as lecture
+from backend.outils.reperes import reperes
 from backend.outils.signaux import MOTS_VIDES, https, regrouper, signaux
 from backend.outils.veille import borner_texte, google, lire, parse_rss, telecharger
 from backend.regles import extraire_json
@@ -105,6 +106,7 @@ def preparer(question, collecte):
     mots_cibles = termes_question(question)
     termes = set(mots_cibles)
     sujets, erreurs = list(collecte.get("sujets", [])), []
+    reperes_mondiaux = {}
     if not termes:
         def couvrir_macro(parametres):
             requete, maximum = parametres
@@ -113,7 +115,8 @@ def preparer(question, collecte):
             except (OSError, ValueError, ParseError) as e:
                 return [], [f"Recherche macro ciblée : {type(e).__name__}"]
 
-        with ThreadPoolExecutor(max_workers=3) as ex:
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            cours = ex.submit(reperes)
             for nouveaux, echecs in ex.map(couvrir_macro, [
                     (["BCE", "taux directeurs", "inflation"], 1),
                     (["Banque du Japon", "taux directeurs", "inflation"], 1),
@@ -121,6 +124,9 @@ def preparer(question, collecte):
                 sujets.extend(s for s in nouveaux if s["titre"].casefold()
                               not in {x["titre"].casefold() for x in sujets})
                 erreurs.extend(echecs)
+            cours_lus, erreurs_cours = cours.result()
+        erreurs.extend(erreurs_cours)
+        reperes_mondiaux = {"reperes": cours_lus}
     if termes and sum(bool(termes & lecture.mots(s["titre"])) for s in sujets) < 3:
         try:
             presents = {s["titre"].casefold() for s in sujets}
@@ -150,7 +156,7 @@ def preparer(question, collecte):
 
     extraits, echecs, _ = telecharger(list(liens.values()), 8 if not termes else 15, lecteur=lire)
     return {**collecte, "sujets": sujets, "documents_web": dict(extraits),
-            "documents_en_erreur": erreurs + echecs}
+            "documents_en_erreur": erreurs + echecs, **reperes_mondiaux}
 
 
 def rechercher(question, collecte, *, repondre=None, complements=2, synthese_web=False):
@@ -193,6 +199,8 @@ def rechercher(question, collecte, *, repondre=None, complements=2, synthese_web
     pertinents = [s for s in sujets if pertinence(s["titre"]) or "cible" in s.get("themes", [])]
     if mots and pertinents:
         sujets = pertinents + [s for s in sujets if s not in pertinents][:4]
+    for r in collecte.get("reperes", []):
+        ajouter(r["quoi"], [r["url"]], r["date"], "cours de marché")
     for sujet in sujets:
         ajouter(sujet["titre"], sujet["liens"][:3], sujet.get("date"), "titre")
     sujets = sorted(sujets, key=lambda s: -pertinence(s["titre"]))
@@ -250,6 +258,8 @@ def rechercher(question, collecte, *, repondre=None, complements=2, synthese_web
                             "Les informations collectées sont des pistes partielles. Signale les lacunes dans "
                             "les grandes échéances économiques. Limite les annonces isolées d'entreprises "
                             "aux événements dont tu peux expliquer l'effet économique significatif. "
+                            "Relie chaque événement aux cours fournis quand c'est utile, en donnant la date du cours. "
+                            "Ne dis jamais qu'un événement cause un mouvement sans source qui le dit. "
                             "Privilégie une douzaine de faits importants.")
         bilan = appeler(equipe.ias[0][1], """Évalue si les documents répondent à la question.
 Résume en français les faits pertinents avec leurs identifiants de sources. Un titre est un signal,

@@ -283,6 +283,7 @@ def test_preparation_mondiale_varie_les_pages_et_garde_les_pannes(monkeypatch):
 
     monkeypatch.setattr(radar, "recherche_cible", cible)
     monkeypatch.setattr(radar, "telecharger", telecharger)
+    monkeypatch.setattr(radar, "reperes", lambda: ([], []))
     themes = ("macro", "macro", "geopolitique", "energie", "marches", "ia_tech")
     donnees = {"sujets": [{"titre": f"{t} {i}", "liens": [f"https://exemple.fr/{t}{i}"], "themes": [t]}
                           for i, t in enumerate(themes)]}
@@ -298,3 +299,33 @@ def test_un_lien_invente_retire_le_fait_sans_perdre_le_rapport():
     resultat = radar.rechercher("Bilan ?", collecte(), repondre=modele, synthese_web=True)
     assert [f["texte"] for f in resultat["faits"]] == ["Bilan annoncé"]
     assert any("Faits retirés" in l and "1" in l for l in resultat["limites"])
+
+
+def test_question_mondiale_joint_les_cours_au_prompt(monkeypatch):
+    cours = {"quoi": "Pétrole Brent : 90,65 dollars le baril le 2026-12-24, -3,5 % sur une séance.",
+             "url": "https://finance.yahoo.com/quote/BZ%3DF", "date": "2026-12-24"}
+    monkeypatch.setattr(radar, "reperes", lambda: ([cours], ["Cours de marché : TimeoutError"]))
+    monkeypatch.setattr(radar, "recherche_cible", lambda termes: [])
+    monkeypatch.setattr(radar, "telecharger", lambda sources, budget, lecteur: ([], [], []))
+    donnees = radar.preparer("Quels événements dans le monde ?", {"sujets": []})
+    assert donnees["reperes"] == [cours]
+    assert "Cours de marché : TimeoutError" in donnees["documents_en_erreur"]
+
+    prompts = []
+
+    def modele(prompt, **options):
+        prompts.append(prompt)
+        return '{"faits":[{"texte":"Pétrole en baisse","sources":[1]}],"limites":[],"manque":""}'
+
+    radar.rechercher("Quels événements dans le monde ?", donnees, repondre=modele)
+    assert "Pétrole Brent : 90,65 dollars le baril le 2026-12-24" in prompts[0]
+
+
+def test_question_ciblee_n_appelle_pas_les_cours(monkeypatch):
+    def interdit():
+        raise AssertionError("reperes ne doit pas être appelé")
+
+    monkeypatch.setattr(radar, "reperes", interdit)
+    monkeypatch.setattr(radar, "recherche_cible", lambda termes: [])
+    monkeypatch.setattr(radar, "telecharger", lambda sources, budget, lecteur: ([], [], []))
+    assert "reperes" not in radar.preparer("Micron results guidance", {"sujets": []})
