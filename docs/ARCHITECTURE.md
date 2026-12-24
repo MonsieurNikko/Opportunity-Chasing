@@ -84,7 +84,7 @@ La collecte des annonces monétaires utilise le [flux officiel de la Fed](https:
 
 Le modèle principal de `equipes.veille` évalue le dossier. Si un fait important manque ou si la collecte est vide, le modèle de relais (à défaut, le principal) effectue une recherche ciblée de 120 secondes au maximum. Radar vérifie la provenance des liens dans les résultats de WebSearch. Le modèle principal reprend la synthèse si la recherche apporte des éléments nouveaux. Il peut aussi mener un second complément si une lacune importante persiste. Le budget se règle avec `--complements` (0 à 3, 2 par défaut). Les lacunes restantes figurent dans les limites du résumé.
 
-Le résultat JSON contient les faits, les liens, les limites et les compteurs disponibles par appel. Avec le budget par défaut, un rapport complet demande un seul appel et une question complexe peut en demander jusqu'à cinq.
+Le résultat JSON contient les faits, les liens, les limites et les compteurs disponibles par appel. Il contient aussi `pistes` : zéro à cinq entreprises cotées à regarder, chacune avec ses sources, sans ordre d'achat ni de vente. Avec le budget par défaut, un rapport complet demande un seul appel et une question complexe peut en demander jusqu'à cinq.
 
 L'option expérimentale `--synthese-web` permet au modèle principal de consulter les sources manquantes et de rendre le résumé dans le même appel. Elle réduit les relectures du dossier. Avec cette option, `--complements 0` coupe l'accès web pendant la synthèse et toute autre valeur l'autorise dans la limite de durée de cet appel. Les liens web doivent figurer dans la trace de recherche.
 

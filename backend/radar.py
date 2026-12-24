@@ -20,11 +20,17 @@ from backend.outils import documents as lecture
 from backend.outils.reperes import reperes
 from backend.outils.signaux import MOTS_VIDES, https, regrouper, signaux
 from backend.outils.veille import borner_texte, google, lire, parse_rss, telecharger
-from backend.regles import extraire_json
+from backend.regles import extraire_json, jour_iso
 
 
 CACHE_VERSION = 3
 DELAI_COURS = 10
+ORDRE = re.compile(r"(?i)\b(?:achetez|vendez|investissez|(?:il faut|tu devrais|vous devriez|je (?:te |vous )?conseille d[e']) ?(?:acheter|vendre|investir))\b")
+TICKER = re.compile(r"[A-Z0-9.^=-]{1,15}")
+
+
+def nettoyer(texte):
+    return " ".join(texte.split()) if isinstance(texte, str) else None
 
 
 def collecter(fichier=CACHE / "radar.json", *, actualiser=False):
@@ -143,7 +149,7 @@ def preparer(question, collecte):
     if termes and sum(bool(termes & lecture.mots(s["titre"])) for s in sujets) < 3:
         try:
             presents = {s["titre"].casefold() for s in sujets}
-            sujets.extend(s for s in recherche_cible(mots_cibles) if s["titre"].casefold() not in presents)
+            sujets.extend(s for s in recherche_cible([*mots_cibles[:3], "bourse"]) if s["titre"].casefold() not in presents)
         except (OSError, ValueError, ParseError) as e:
             erreurs.append(f"Recherche RSS ciblée : {type(e).__name__}")
     sujets.sort(key=lambda s: (-len(termes & lecture.mots(s["titre"])),
@@ -300,13 +306,31 @@ Sans conseil financier. Évalue aussi la fiabilité des faits principaux : si un
 ne repose que sur un titre ou une source secondaire, si une échéance essentielle reste inconnue,
 ou si des sources se contredisent sur un fait important, demande une vérification ciblée de ces points
 dans manque. Laisse manque vide si aucun complément ne peut améliorer utilement la réponse.
+Le lecteur est un débutant qui s'intéresse à la bourse. Un secteur (la santé, l'énergie…) désigne ses entreprises cotées. Écarte une nouvelle qui ne peut pas toucher d'entreprise cotée. Pour un secteur, couvre ses principales entreprises, les bénéfices attendus, le niveau des prix en bourse et les risques.
+Phrases courtes, mots simples, explique chaque terme technique. Deux ou trois phrases par fait.
+Une hausse ou une baisse prévue donne son niveau et sa date de départ. Sinon ne la cite pas.
+Termine par zéro à cinq pistes : des entreprises cotées précises à regarder, jamais un fonds, reliées aux faits. pourquoi : ce qui se passe maintenant. risque : ce qui pourrait mal tourner. date : prochaine date connue au format AAAA-MM-JJ, sinon vide ; evenement : ce qui est prévu ce jour-là. Zéro piste est une bonne réponse si rien n'est solide. N'écris jamais d'acheter, de vendre ou d'attendre.
 Uniquement du JSON, sans URL dans le texte :
-{"faits":[{"texte":"...","sources":[1]}],"limites":["..."],"manque":""}""" + "\n" + instruction,
+{"faits":[{"texte":"...","sources":[1]}],"limites":["..."],"manque":"","pistes":[{"entreprise":"...","ticker":"...","pourquoi":"...","risque":"...","date":"","evenement":"...","sources":[1]}]}""" + "\n" + instruction,
                         en_lignes(),
                         "faits", "WebSearch,WebFetch" if avec_web else "")
         if (not isinstance(bilan["faits"], list) or not isinstance(bilan.get("manque"), str)
                 or not isinstance(bilan.get("limites"), list) or not all(isinstance(s, str) for s in bilan["limites"])):
             raise ValueError("Résumé illisible")
+        def resoudre(ids):
+            """Liens des sources, ou None si une seule n'est pas retrouvée."""
+            if not isinstance(ids, list):
+                return None
+            urls = []
+            for i in ids:
+                if type(i) is int and 1 <= i <= len(liens):
+                    urls.append(liens[i - 1])
+                elif avec_web and isinstance(i, str) and i in sources_web and https(i):
+                    urls.append(i)
+                else:
+                    return None
+            return urls
+
         faits, ecartes = {}, 0
         for fait in bilan["faits"]:
             if not isinstance(fait, dict) or not isinstance(fait.get("texte"), str):
@@ -314,13 +338,8 @@ Uniquement du JSON, sans URL dans le texte :
             ids = fait.get("sources")
             if not isinstance(ids, list) or not ids:
                 raise ValueError("Source inconnue dans le résumé")
-            urls = []
-            for i in ids:
-                if type(i) is int and 1 <= i <= len(liens):
-                    urls.append(liens[i - 1])
-                elif avec_web and isinstance(i, str) and i in sources_web and https(i):
-                    urls.append(i)
-            if len(urls) < len(ids):  # une preuve non retrouvée : on retire ce fait, pas tout le rapport
+            urls = resoudre(ids)
+            if urls is None:  # une preuve non retrouvée : on retire ce fait, pas tout le rapport
                 ecartes += 1
                 continue
             if not fait["texte"].strip() or "://" in fait["texte"]:
@@ -332,14 +351,38 @@ Uniquement du JSON, sans URL dans le texte :
             raise ValueError("Source inconnue dans le résumé")
         if ecartes:
             bilan["limites"].append(f"Faits retirés car leur source n'a pas été retrouvée : {ecartes}.")
+        pistes, retirees, tickers = [], 0, set()
+        brutes = bilan.get("pistes")
+        for brute in brutes if isinstance(brutes, list) else []:
+            if len(pistes) == 5:
+                break
+            brute = brute if isinstance(brute, dict) else {}
+            entreprise, ticker, pourquoi, risque, evenement = (
+                nettoyer(brute.get(k)) for k in ("entreprise", "ticker", "pourquoi", "risque", "evenement"))
+            urls = resoudre(brute.get("sources"))
+            if (not all((entreprise, ticker, pourquoi, risque)) or not TICKER.fullmatch(ticker)
+                    or any("://" in x for x in (entreprise, pourquoi, risque, evenement or ""))
+                    or ORDRE.search(pourquoi) or ORDRE.search(risque) or not urls):
+                retirees += 1
+                continue
+            if ticker in tickers:
+                continue
+            tickers.add(ticker)
+            jour = jour_iso(brute.get("date"))
+            if not jour or jour < date.today().isoformat():
+                jour, evenement = "", ""
+            pistes.append(dict(entreprise=entreprise, ticker=ticker, pourquoi=pourquoi, risque=risque,
+                               date=jour, evenement=evenement or "", sources=list(dict.fromkeys(urls))))
+        if retirees:
+            bilan["limites"].append(f"Pistes retirées, faute de source ou de forme correcte : {retirees}.")
         manque = " ".join(bilan["manque"].split())
         if not faits and not manque:
             manque = borner_texte(question)
         return dict(faits=[dict(texte=t, sources=list(s)) for t, s in faits.items()],
-                    limites=bilan["limites"], manque=manque)
+                    limites=bilan["limites"], manque=manque, pistes=pistes)
 
     bilan = (evaluer(avec_web=bool(complements)) if synthese_web else
-             evaluer() if documents else dict(faits=[], limites=[], manque=borner_texte(question)))
+             evaluer() if documents else dict(faits=[], limites=[], manque=borner_texte(question), pistes=[]))
     tentatives = set()
     for tour in range(0 if synthese_web else complements):
         manque = bilan["manque"]
@@ -373,7 +416,8 @@ Si rien n'est vérifiable, retourne une liste vide. Uniquement du JSON :
             break
     if bilan["manque"]:
         limites.append(bilan["manque"])
-    return dict(date=date.today().isoformat(), faits=bilan["faits"], limites=bilan["limites"] + limites,
+    return dict(date=date.today().isoformat(), faits=bilan["faits"], pistes=bilan["pistes"],
+                limites=bilan["limites"] + limites,
                 collecte=dict(evenements_examines=evenements_examines, evenements_disponibles=len(agenda),
                               sources_en_erreur=len(collecte.get("sources_en_erreur", [])),
                               documents_en_erreur=len(collecte.get("documents_en_erreur", []))),

@@ -1,4 +1,5 @@
 import json
+from datetime import date, timedelta
 
 import pytest
 
@@ -371,3 +372,86 @@ def test_cours_trop_lents_signales_sans_attendre(monkeypatch):
     resultat = radar.preparer("Quels événements dans le monde ?", {"sujets": []})
     fin.set()
     assert resultat["reperes"] == [] and "Cours de marché : trop lents" in resultat["documents_en_erreur"]
+
+
+def modele_avec(pistes):
+    def modele(prompt, **options):
+        if options["outils"]:
+            options["sources"].add("https://exemple.fr/communique")
+        return json.dumps({"faits": [{"texte": "Bilan", "sources": [1]}], "limites": [], "manque": "", "pistes": pistes})
+    return modele
+
+
+def piste(**changements):
+    return {**dict(entreprise="Exemple SA", ticker="EXM.PA", pourquoi="Bilan publié", risque="Recul des ventes",
+                   date="", evenement="", sources=[1]), **changements}
+
+
+def test_piste_valable_gardee_avec_ses_urls():
+    futur = (date.today() + timedelta(days=30)).isoformat()
+    resultat = radar.rechercher("Bilan ?", collecte(), repondre=modele_avec(
+        [piste(date=futur, evenement="Résultats annuels", sources=[1, "https://exemple.fr/communique"])]),
+        synthese_web=True)
+    assert resultat["pistes"] == [dict(entreprise="Exemple SA", ticker="EXM.PA", pourquoi="Bilan publié",
+                                       risque="Recul des ventes", date=futur, evenement="Résultats annuels",
+                                       sources=["https://exemple.fr/bilan", "https://exemple.fr/communique"])]
+    assert not any("Pistes retirées" in x for x in resultat["limites"])
+
+
+def test_pistes_malformees_retirees_et_comptees():
+    pistes = [piste(sources=[99]), piste(pourquoi="Achetez maintenant"), piste(ticker="EX AM"),
+              piste(risque="Il faut\ninvestir pour gagner")]
+    resultat = radar.rechercher("Bilan ?", collecte(), repondre=modele_avec(pistes))
+    assert resultat["pistes"] == []
+    assert "Pistes retirées, faute de source ou de forme correcte : 4." in resultat["limites"]
+
+
+def test_date_passee_ou_invalide_videe_piste_gardee():
+    passee = (date.today() - timedelta(days=1)).isoformat()
+    pistes = [piste(ticker="AAA", date=passee, evenement="Ancien résultat"),
+              piste(ticker="BBB", date="20991231", evenement="Format compact"),
+              piste(ticker="CCC", date="2999-02-30", evenement="Date impossible")]
+    resultat = radar.rechercher("Bilan ?", collecte(), repondre=modele_avec(pistes))
+    assert [(p["ticker"], p["date"], p["evenement"]) for p in resultat["pistes"]] == [
+        ("AAA", "", ""), ("BBB", "", ""), ("CCC", "", "")]
+
+
+def test_doublon_de_ticker_garde_la_premiere():
+    resultat = radar.rechercher("Bilan ?", collecte(), repondre=modele_avec(
+        [piste(pourquoi="Première"), piste(pourquoi="Seconde")]))
+    assert [p["pourquoi"] for p in resultat["pistes"]] == ["Première"]
+    assert not any("Pistes retirées" in x for x in resultat["limites"])
+
+
+def test_cle_pistes_absente_donne_liste_vide(monkeypatch):
+    monkeypatch.setattr(radar.claude, "repondre", lambda prompt, **options: '{"faits":[],"limites":[],"manque":""}')
+    assert radar.rechercher("Bilan ?", collecte())["pistes"] == []
+    monkeypatch.setattr(radar.claude, "repondre", lambda prompt, **options: '{"documents":[]}')
+    assert radar.rechercher("Bilan ?", {})["pistes"] == []
+
+
+def test_recherche_ciblee_ajoute_bourse(monkeypatch):
+    termes_vus = []
+    monkeypatch.setattr(radar, "recherche_cible", lambda termes: termes_vus.append(termes) or [])
+    monkeypatch.setattr(radar, "telecharger", lambda *a, **k: ([], [], []))
+    radar.preparer("Il y a quelque chose d'intéressant dans la santé ?", {"sujets": []})
+    assert termes_vus == [["santé", "bourse"]]
+
+
+@pytest.mark.parametrize("synthese_web", [False, True])
+def test_prompt_parle_d_entreprises_cotees(synthese_web):
+    prompts = []
+
+    def modele(prompt, **options):
+        prompts.append(prompt)
+        return '{"faits":[],"limites":[],"manque":""}'
+
+    radar.rechercher("Bilan ?", collecte(), repondre=modele, synthese_web=synthese_web)
+    assert "entreprises cotées" in prompts[0]
+
+
+@pytest.mark.parametrize("texte, ordre", [("Merck achète un concurrent", False), ("Le groupe veut vendre sa filiale", False),
+                                          ("Achetez avant janvier", True), ("Il faut acheter ce titre", True),
+                                          ("Je te conseille d'acheter", True)])
+def test_un_rachat_nest_pas_un_ordre(texte, ordre):
+    assert bool(radar.ORDRE.search(texte)) == ordre
