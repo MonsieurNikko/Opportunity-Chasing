@@ -91,3 +91,17 @@ def test_une_action_malformee_ne_cache_pas_les_autres_et_la_panne_est_signalee(m
         raise OSError("panne")
     monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(download=panne, screen=panne))
     assert rp.reperes() == ([], ["Cours de marché : OSError", "Actions les plus échangées : OSError"])
+
+
+def test_un_symbole_oublie_par_yahoo_est_redemande_une_fois(monkeypatch):
+    demandes = []
+
+    def download(symboles, **options):
+        demandes.append(symboles)
+        return {"Close": pd.DataFrame({s: [100.0, 101.0]
+                                       if s != "^HSI" or len(demandes) > 1 else [float("nan")] * 2 for s in symboles},
+                                      index=_dates(2))}
+    monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(download=download, screen=lambda *a, **k: {"quotes": []}))
+    elements, erreurs = rp.reperes()
+    assert len(elements) == 12 and demandes[1:] == [["^HSI"]]
+    assert erreurs == ["Actions les plus échangées : aucune exploitable"]
