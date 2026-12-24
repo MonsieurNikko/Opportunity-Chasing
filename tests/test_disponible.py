@@ -110,8 +110,9 @@ def test_un_sigle_est_cherche_en_premier(monde, monkeypatch):
         assert disponible.verifier("TSM", "Taiwan Semiconductor Manufacturing")["statut"] == statut
     memes = [{"symbol": "TSMC34.SA", "longname": "Taiwan Semiconductor Manufacturing"}]
     monkeypatch.setattr(disponible.yf, "Search", Recherche({"tsmc": memes}))
-    with pytest.raises(ValueError):
-        disponible.chercher("TSM", "Taiwan Semiconductor Manufacturing", [("US0000000001", "TSMC Materials")])
+    for autre in ("TSMC Materials", "TSMC Holdings"):
+        with pytest.raises(ValueError):
+            disponible.chercher("TSM", "Taiwan Semiconductor Manufacturing", [("US0000000001", autre)])
     heure, lente = [0.0], Recherche({"tsmc": []})
     monkeypatch.setattr(disponible.time, "monotonic", lambda: heure[0])
     monkeypatch.setattr(disponible.yf, "Search", lambda q, timeout, **_: heure.__setitem__(0, heure[0] + min(7.4, timeout)) or lente(q))

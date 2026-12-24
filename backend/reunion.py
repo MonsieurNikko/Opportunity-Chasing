@@ -71,10 +71,11 @@ def refus_prevision() -> str | None:
 def reduire(x, maximum: int = 20):
     """Garde les longues listes courtes : les IA n'ont pas à relire 300 essais."""
     if isinstance(x, dict):
-        return {k: reduire(v, maximum) for k, v in x.items() if k != "sources_en_erreur"}
+        # un lien coupé ne s'ouvre plus
+        return {k: v if k == "url" and lien_web(v) else reduire(v, maximum) for k, v in x.items() if k != "sources_en_erreur"}
     if isinstance(x, list):
         return [reduire(v, maximum) for v in x[:maximum]]
-    return x[:300] if isinstance(x, str) and not lien_web(x) else x  # un lien coupé ne s'ouvre plus
+    return x[:300] if isinstance(x, str) else x
 
 
 def texte_json(x) -> str:

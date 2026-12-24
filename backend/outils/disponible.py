@@ -116,8 +116,8 @@ def chercher(ticker, nom, titres):
             if ticker in symboles:
                 return isin, n
             if not symboles and est_sigle(m):  # Yahoo ne connaît pas l'ISIN de TSMC : son sigle doit mener au même nom complet
-                # sigle seul : « TSMC Materials » serait une autre société
-                if cible and len(m) == 1 and any(normaliser(q.get("longname") or "") == cible for q in yahoo(m[0])):
+                # sigle seul : « TSMC Materials » ou « TSMC Holdings » serait une autre société
+                if cible and normaliser(n) == m[0] and any(normaliser(q.get("longname") or "") == cible for q in yahoo(m[0])):
                     return isin, n
                 panne = ValueError(f"{n} ressemble au titre, mais Yahoo ne le confirme pas")
         except Exception as e:
