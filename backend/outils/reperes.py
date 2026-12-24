@@ -205,10 +205,13 @@ def completer(pistes):
 
     def lire():
         for i in rang:
-            try:
-                lues[i] = dict(yf.Ticker(pistes[i]["ticker"]).info)
-            except Exception:  # panne : la piste reste, sans chiffres
-                pass
+            for _ in range(2):  # Yahoo oublie parfois un symbole : une seule nouvelle demande
+                try:
+                    lues[i] = dict(yf.Ticker(pistes[i]["ticker"]).info)
+                    if lues[i].get("longName") or lues[i].get("shortName"):
+                        break
+                except Exception:  # panne : la piste reste, sans chiffres
+                    pass
 
     fils = [threading.Thread(target=lire, daemon=True) for _ in range(min(5, len(pistes)))]
     for fil in fils:

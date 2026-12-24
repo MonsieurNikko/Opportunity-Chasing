@@ -314,7 +314,7 @@ Place un fait sur le contexte général : dernière décision de la banque centr
 Le lecteur ne voit pas les documents : ne parle jamais de dossier, de cours fournis ni de vérification à faire dans les faits, les pistes ou les limites. Mets cela dans manque. Un doute qui compte pour le lecteur se dit clairement dans limites.
 Le premier fait répond directement à la question, en une ou deux phrases.
 Phrases courtes, mots simples, explique chaque terme technique. Deux ou trois phrases par fait.
-Une hausse ou une baisse prévue donne son niveau et sa date de départ, dans les faits, les pistes et les limites. Sinon ne la cite pas.
+Une hausse ou une baisse prévue donne son niveau et sa date de départ, dans les faits, les pistes et les limites. Si l'entreprise n'a pas donné de chiffre, écris « sans chiffre annoncé ». Sinon ne la cite pas.
 Ne donne jamais le PER d'une entreprise précise, ni dans un fait ni dans une piste : le programme l'ajoute. Celui d'un secteur est utile.
 Si plusieurs pistes dépendent du même thème, dis dans limites qu'elles peuvent baisser ensemble.
 Termine par zéro à cinq pistes : des entreprises cotées précises à regarder, jamais un fonds, reliées aux faits. ticker : symbole Yahoo Finance de la place principale, avec son suffixe (Sanofi : SAN.PA, car SAN est Santander ; ASML : ASML.AS ; Apple : AAPL). pourquoi : ce qui se passe maintenant. risque : ce qui pourrait mal tourner. date : prochaine date connue au format AAAA-MM-JJ, sinon vide ; evenement : ce qui est prévu ce jour-là. Zéro piste est une bonne réponse si rien n'est solide. N'écris jamais d'acheter, de vendre ou d'attendre.

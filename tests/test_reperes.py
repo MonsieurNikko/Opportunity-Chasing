@@ -206,3 +206,13 @@ def test_prix_de_londres_en_livres():
     from backend.outils.reperes import _chiffres
     c = _chiffres("BA.L", {"currentPrice": 2163.0, "currency": "GBp"}, date(2026, 12, 24))
     assert (c["prix"], c["devise"]) == (21.63, "GBP")
+
+
+def test_symbole_oublie_par_yahoo_redemande_une_fois(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    from backend.outils.reperes import completer
+    reponses = [{}, {"longName": "Novo Nordisk A/S", "quoteType": "EQUITY", "currentPrice": 273.95, "currency": "DKK"}]
+    monkeypatch.setitem(sys.modules, "yfinance", SimpleNamespace(Ticker=lambda t: SimpleNamespace(info=reponses.pop(0))))
+    pistes, retirees = completer([{"entreprise": "Novo Nordisk", "ticker": "NOVO-B.CO"}])
+    assert pistes[0]["chiffres"]["prix"] == 273.95 and not retirees and not reponses
