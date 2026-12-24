@@ -131,6 +131,41 @@ def evenements(d):
     return [json.loads(x) for x in (d / "evenements.jsonl").read_text(encoding="utf-8").splitlines()]
 
 
+def test_chasse_et_reunion_transmettent_le_monde_et_les_noms_affiches(tmp_path):
+    f = faux(carnet=[])
+    prompts, boss = {}, []
+    monde = {"ports": [{"titre": "Port fermé"}]}
+
+    def script(nom, *args):
+        if args[0] == "news":
+            return {"monde": monde}
+        return f["script"](nom, *args)
+
+    def claude(prompt, *_):
+        boss.append(prompt)
+        return ['{"ticker": null}', '{"ticker": "TEST", "phrase": "Son port est fermé."}', '{"pourquoi": {}}'][len(boss) - 1]
+
+    def demander(role, prompt, dossier, etape):
+        prompts[role, etape] = prompt
+        return f["demander"](role, prompt, dossier, etape)
+
+    d = reunion.Reunion(tmp_path, demander, script, claude).tenir("Trouve une opportunité avec 150 €", 150)
+    assert d["ticker"] == "TEST" and d["verdict"] == "acheter"
+    for prompt in [*boss[1:], *prompts.values()]:
+        assert '"ports": [{"titre": "Port fermé"}]' in prompt and "lien direct" in prompt
+    assert "directement exposée" in boss[1]
+
+    def equipes(prompt, balise):
+        return set(json.loads(prompt.split(f"<{balise}>")[1].split(f"</{balise}>")[0]))
+
+    assert equipes(prompts["controle", "avis"], "avis_des_autres") == {"Alpha", "Radar"}
+    for role in regles.VOTANTS:
+        vote = prompts[role, "vote"]
+        assert equipes(vote, "avis_de_tous") == {"Alpha", "Radar", "Veto"}
+        assert all(c in vote for c in ("quant = Alpha", "veille = Radar", "controle = Veto"))
+    assert equipes(boss[-1], "avis") == equipes(boss[-1], "votes") == {"Alpha", "Radar", "Veto"}
+
+
 def test_reunion_complete(tmp_path):
     carnet = []
     d = reunion.Reunion(tmp_path, **faux(carnet=carnet)).tenir("question", None)

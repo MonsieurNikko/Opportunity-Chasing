@@ -15,6 +15,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import zlib
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
@@ -57,12 +58,12 @@ SECOURS = [  # sans catalogue
 ]
 
 
-def flux_du_catalogue(chemin):
+def flux_du_catalogue(chemin, categories_par_theme=CATEGORIES):
     """[(theme, source, url)] ; lève une exception si le catalogue est absent ou illisible."""
     texte = chemin.read_text(encoding="utf-8")
     variantes = json.JSONDecoder().raw_decode(texte, texte.index("= ") + 2)[0]["variantFeeds"]
     flux = []
-    for theme, categories in CATEGORIES.items():
+    for theme, categories in categories_par_theme.items():
         for categorie in categories:
             variante, nom = categorie.split("/")
             flux += [(theme, f["name"], f["url"]) for f in variantes.get(variante, {}).get(nom, [])
@@ -138,7 +139,14 @@ def parse_rss(xml, theme, source):
     return articles
 
 
-def telecharger(flux, duree=DUREE_MAX):
+def lire_rss(theme, source, url, timeout):
+    articles = parse_rss(lire(url, timeout=timeout, maxi=MAX_FLUX), theme, source)
+    if not articles:
+        raise ValueError("aucun article daté")
+    return articles
+
+
+def telecharger(flux, duree=DUREE_MAX, lecteur=lire_rss):
     """(articles, erreurs, nb_ok). 16 fils, 2 au plus par domaine, durée totale bornée."""
     voies = {}
     for i, f in enumerate(flux):
@@ -158,13 +166,12 @@ def telecharger(flux, duree=DUREE_MAX):
                 if reste <= 0:
                     return
                 try:
-                    trouves = parse_rss(lire(f[2], timeout=min(10, reste), maxi=MAX_FLUX), f[0], f[1])
-                    resultats[f] = trouves or ValueError("aucun article daté")
+                    resultats[f] = lecteur(*f, min(10, reste))
                 except Exception as e:
                     resultats[f] = e
 
     # fils « daemon » : un serveur qui traîne ne retarde pas la sortie au-delà de la durée
-    fils = [threading.Thread(target=travailler, daemon=True) for _ in range(16)]
+    fils = [threading.Thread(target=travailler, daemon=True) for _ in range(min(16, len(flux)))]
     for t in fils:
         t.start()
     for t in fils:
@@ -228,10 +235,174 @@ def nom_entreprise(ticker):
     return " ".join(mots).rstrip(",")
 
 
+SOURCES_MONDE = [
+    ("cyber", "The Record", "https://therecord.media/feed"),
+    ("cyber", "DataBreaches", "https://databreaches.net/feed/"),
+    ("seismes", "USGS", "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.geojson"),
+    ("catastrophes", "GDACS", "https://www.gdacs.org/gdacsapi/api/events/geteventlist/MAP?eventtype=EQ,FL,WF,DR,TC,VO"),
+    ("ports", "IMF PortWatch", "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/"
+     "portwatch_disruptions_database/FeatureServer/0/query?where=1%3D1&outFields=*&orderByFields=fromdate%20DESC"
+     "&resultRecordCount=20&returnGeometry=false&f=json"),
+    ("navires", "UKMTO", "https://hormuz.data-tracking.net/api/incidents"),
+]
+CONFLIT = re.compile(r"\b(wars?|warfare|airstrikes?|strikes?|missiles?|invasions?|invades?|bombings?|bombardments?|"
+                     r"shelling|offensives?|ceasefire|guerres?|frappes?|bombardements?|cessez-le-feu|"
+                     r"(drone|military|armed|rocket) attacks?|attaques? (armées?|de drones?))\b", re.I)
+GRAVITES = {"red": 3, "orange": 2, "green": 1}
+
+
+def lien_web(url):
+    if not isinstance(url, str) or not url or len(url) > 2000 or re.search(r"[\s<>\"'\x00-\x1f\x7f]", url):
+        return False
+    try:
+        u = urllib.parse.urlsplit(url)
+    except ValueError:
+        return False
+    return u.scheme in ("http", "https") and bool(u.hostname) and not u.username and not u.password
+
+
+def borner_texte(x):
+    return " ".join(x.split())[:300] if isinstance(x, str) else ""
+
+
+def lire_monde(theme, source, url, timeout):
+    if theme in ("conflits", "cyber"):
+        return [a for a in lire_rss(theme, source, url, timeout)
+                if lien_web(a["url"]) and (theme == "cyber" or CONFLIT.search(a["titre"]))]
+
+    donnees = json.loads(lire(url, timeout=timeout, maxi=10_000_000 if theme == "catastrophes" else 5_000_000))
+    maintenant = datetime.now(timezone.utc)
+    evenements = []
+
+    def ajouter(titre, date, lien, lieu=None, gravite=None):
+        titre = borner_texte(titre)
+        if not titre or not lien_web(lien):
+            return
+        if not date.tzinfo:
+            date = date.replace(tzinfo=timezone.utc)
+        age = maintenant - date
+        if age < -timedelta(hours=1) or theme in ("seismes", "navires") and age >= timedelta(days=7):
+            return
+        e = {"theme": theme, "titre": titre, "date": date.astimezone(timezone.utc).isoformat(timespec="seconds"),
+             "url": lien, "source": borner_texte(source)}
+        lieu = borner_texte(lieu)
+        if lieu:
+            e["lieu"] = lieu
+        if nombre(gravite) is not None or (texte(gravite) and gravite.lower() in GRAVITES):
+            e["gravite"] = gravite
+        evenements.append(e)
+
+    if theme == "navires":
+        table, chaines = donnees["t"], donnees["s"]
+        colonnes, indices = table["c"], table["k"]
+        for ligne in table["r"]:
+            try:
+                # Seules les colonnes de « k » contiennent des indices. L'horodatage est en secondes.
+                incident = dict(zip(colonnes, ligne))
+                for i in indices:
+                    v = ligne[i]
+                    if v is not None:
+                        if type(v) is not int or v < 0:
+                            raise ValueError("indice invalide")
+                        incident[colonnes[i]] = chaines[v]
+                ts = nombre(incident["ts"])
+                if ts is None:
+                    raise ValueError("horodatage invalide")
+                ajouter(incident["text"], datetime.fromtimestamp(ts, timezone.utc),
+                        "https://www.ukmto.org/", incident.get("place"))
+            except (KeyError, IndexError, TypeError, ValueError, OSError, OverflowError):
+                continue
+        return evenements
+
+    limite_ports = (maintenant - timedelta(days=30)).timestamp() * 1000
+    for element in donnees["features"]:
+        try:
+            p = element["attributes" if theme == "ports" else "properties"]
+            if theme == "ports":
+                fin = p.get("todate")
+                fin_n = nombre(fin)
+                if fin is None or (fin_n is not None and fin_n > limite_ports):
+                    debut = nombre(p.get("fromdate"))
+                    if debut is None:
+                        continue
+                    ajouter(p.get("htmlname") or p.get("eventname"),
+                            datetime.fromtimestamp(debut / 1000, timezone.utc),
+                            "https://portwatch.imf.org/", p.get("country"), p.get("alertlevel"))
+            elif theme == "seismes":
+                magnitude = nombre(p.get("mag"))
+                if (magnitude or 0) >= 6 or p.get("alert") in ("orange", "red"):
+                    horodatage = nombre(p.get("time"))
+                    if horodatage is None:
+                        continue
+                    ajouter(p.get("title"), datetime.fromtimestamp(horodatage / 1000, timezone.utc),
+                            p.get("url"), p.get("place"), magnitude)
+            elif str(p.get("alertlevel") or "").lower() in ("orange", "red") and str(p.get("iscurrent")).lower() == "true":
+                ajouter(p.get("name"), lire_date(p.get("fromdate")), p["url"]["report"],
+                        p.get("country"), p.get("alertlevel"))
+        except (KeyError, IndexError, TypeError, ValueError, OSError, OverflowError, AttributeError):
+            continue
+    return evenements
+
+
+def priorite(e):
+    niveau = e.get("gravite", 0)
+    return (GRAVITES[niveau.lower()] if isinstance(niveau, str) else niveau), e["date"]
+
+
+def monde():
+    try:
+        conflits = flux_du_catalogue(CATALOGUE, {"conflits": ["full/crisis", "full/middleeast"]})
+    except Exception:
+        conflits = [("conflits", *SECOURS[0][1:])]
+    conflits = list({f[2]: f for f in reversed(conflits)}.values())[::-1][:10]
+    liste, erreurs, _ = telecharger(SOURCES_MONDE + conflits, 15, lire_monde)
+    par_theme = {}
+    for e in liste:
+        par_theme.setdefault(e["theme"], []).append(e)
+    for theme, evenements in par_theme.items():
+        if theme in ("conflits", "cyber"):
+            evenements = trier(evenements, datetime.now(timezone.utc), maxi=6)
+        else:
+            evenements.sort(key=priorite, reverse=True)
+            vus, uniques = set(), []
+            for e in evenements:
+                cle = (re.sub(r"\W+", " ", e["titre"].lower()).strip(), e["url"])
+                if cle not in vus:
+                    vus.add(cle)
+                    uniques.append(e)
+            evenements = uniques[:6]
+        par_theme[theme] = evenements[:6]
+        for e in par_theme[theme]:
+            e.pop("theme", None)
+            e["titre"], e["source"] = borner_texte(e["titre"]), borner_texte(e["source"])
+    return par_theme, erreurs
+
+
 def news(ticker=None):
-    erreurs, couverture = [], None
     if ticker:
         ticker = verifier_ticker(ticker)
+    debut = time.monotonic()
+    ex = ThreadPoolExecutor(1)
+    tache = ex.submit(monde)
+    try:
+        sortie = actualites(ticker)
+    except Exception:
+        ex.shutdown(wait=False, cancel_futures=True)
+        raise
+    try:
+        sortie["monde"], erreurs = tache.result(timeout=max(1, 16 - (time.monotonic() - debut)))
+        sortie["sources_en_erreur"] += [e[:300] for e in erreurs]
+    except Exception as e:
+        sortie["monde"] = {}
+        sortie["sources_en_erreur"].append(f"monde : {e}"[:300])
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
+    return sortie
+
+
+def actualites(ticker):
+    erreurs, couverture = [], None
+    if ticker:
         crypto = re.fullmatch(r"(\w+)-(USD|EUR)", ticker)
         if crypto:
             requete = f"{crypto[1]} crypto"
@@ -433,8 +604,8 @@ def classer(texte):
 
 
 def nombre(x):
-    """float fini ou None (pas de NaN dans le JSON)."""
-    return float(x) if isinstance(x, (int, float)) and abs(x) < float("inf") else None
+    """float fini ou None (pas de NaN ni bool dans le JSON)."""
+    return float(x) if type(x) in (int, float) and abs(x) < float("inf") else None
 
 
 def flux_libre(t):

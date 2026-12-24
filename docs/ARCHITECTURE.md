@@ -82,6 +82,14 @@ Sans titre nommé, l'IA propose 3 titres au plus et la réunion garde le premier
 
 Limites : `introuvable` n'est pas une preuve. Un titre nommé autrement dans la liste (TSMC par exemple) ou dont Yahoo ne rend pas le symbole (autre place de cotation) peut être manqué. Un nom identique suffit, sans contrôle de la classe d'actions. La liste ne dit pas si un ordre passe au moment voulu.
 
+## Événements du monde en direct
+
+`backend/outils/veille.py` ajoute la clé `monde` à chaque appel `news` (avec ou sans ticker), en parallèle des flux habituels. Chaque source est lue avec un délai de 10 s (15 s pour l'ensemble). Une ligne mal formée est écartée sans perdre le reste de la source ; une source en panne va dans `sources_en_erreur` ; si tout échoue, `monde` vaut `{}` et la réunion continue. Seules les URL `http`/`https` (sans identifiants, bornées à 2000 caractères) passent, et les textes externes sont bornés à 300 caractères.
+
+Les six thèmes retiennent au plus 6 événements, classés par gravité puis par date : conflits (flux `full/crisis` et `full/middleeast` du catalogue World Monitor, repli BBC World), cyber (The Record, DataBreaches), séismes (USGS), catastrophes (GDACS), perturbations de ports (IMF PortWatch) et incidents maritimes (UKMTO, Crown copyright, Open Government Licence v3.0). Aucun code de World Monitor (AGPL) n'est copié ni exécuté.
+
+En recherche d'opportunité (`Reunion.chasser`), le Boss peut proposer une entreprise cotée directement exposée à un événement de `monde` à condition d'en expliquer le lien. Sur un titre demandé par son nom, les consignes demandent d'ignorer tout événement sans lien direct expliqué. Dans les prompts, les avis et votes utilisent les noms affichés dans `frontend/langues/` (Alpha, Radar, Veto, Boss, Vault, Oracle).
+
 ## Contrat du carnet
 
 `data/carnet.jsonl` est en ajout seul : une ligne par conseil, jamais modifiée. Champs de base : `date`, `ticker`, `verdict`, `confiance`, `raison`, `montant`, `sortie`, `prix`, `devise`, `date_prix`, `monde_prix`. Une réunion ajoute les champs suivants par l'option `--reunion=<JSON>`. Les anciennes lignes ne les ont pas et restent lisibles.

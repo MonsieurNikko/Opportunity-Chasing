@@ -89,7 +89,7 @@ flowchart LR
     R --> AR["agent-run et Antigravity<br/>votre forfait Google"] --> GE["Gemini 4 Carbon et Neon"]
     R --> CO["agent-run et Codex<br/>votre forfait ChatGPT"] --> GP["GPT-6.3 Astra"]
     R -.->|"optionnel"| S["Strata<br/>sur votre PC"] --> QW["Qwen 4"]
-    R --> PY["Scripts Python<br/>gratuits"] --> YF["Yahoo Finance, flux de news,<br/>essais cliniques, SEC"]
+    R --> PY["Scripts Python<br/>gratuits"] --> YF["Yahoo Finance, flux de news,<br/>événements du monde, essais, SEC"]
 ```
 
 Aucune clé d'API payante n'est nécessaire : Claude, Gemini et GPT utilisent vos forfaits, avec leurs limites. Par défaut, votre question et le dossier de la réunion partent chez Anthropic, Google et OpenAI. Si vous choisissez Qwen dans « Réglages », le texte de ces équipes reste sur votre PC.
@@ -131,6 +131,7 @@ Cette règle n'est pas dans les réglages. Elle se trouve dans `backend/regles.p
 | Tri des questions | 53 questions d'essai, 0 erreur avec Claude Sonnet ; pas encore mesuré avec Claude Opus |
 | Réunion complète avec vote | Une réunion réelle terminée le 23 décembre 2026 avec les trois votes, en 6 min 30 ; Veto prend la moitié de ce temps |
 | Actions au volume inhabituel, news, essais cliniques, contrats publics | Fonctionnent ; certaines sources refusent parfois de répondre |
+| Événements du monde en direct (conflits, cyber, séismes, catastrophes, ports, navires) | Fonctionnent ; une source en panne ne bloque ni les autres ni la réunion |
 | Présence du titre dans la liste publique de Trade Republic | Fonctionne sur 17 titres essayés sur 18 ; les cryptos n'y figurent pas, et une absence ne prouve pas tout |
 | Choix de l'IA de chaque équipe dans la page | Fait |
 | Carnet, qui compare les conseils à un tri automatique | Testé, encore vide |
@@ -165,6 +166,12 @@ git -C data/worldmonitor checkout 6a684da7f7104be1b76cceb623419b9b587a855f
 
 World Monitor fournit la liste des flux de news. Son code n'est ni copié ni exécuté. Le dossier `data/` reste sur votre PC.
 
+### Sources des données
+
+- **Catalogue de flux de news** : World Monitor (liste de flux seulement, aucun code copié ni exécuté).
+- **Événements du monde en direct** (sans clé) : flux RSS publics pour les conflits, The Record et DataBreaches pour la cyber, USGS pour les séismes, GDACS pour les catastrophes, IMF PortWatch pour les ports, et UKMTO pour les incidents maritimes (Crown copyright, Open Government Licence v3.0).
+- **Marchés et entreprises** : Yahoo Finance, ClinicalTrials.gov, USAspending, arXiv, Hacker News, liste publique de Trade Republic.
+
 ## Qwen 4 local avec Strata (facultatif)
 
 [Strata](https://github.com/Niko1221/Strata) (licence MIT) permet de faire tourner Qwen 4 sur votre PC pour Boss, Alpha ou Veto si vous le choisissez dans « Réglages » (ou `reglages.toml`). Il n'est plus utilisé par défaut. Le premier lancement télécharge environ 27 Go. Le modèle occupe ensuite 10 à 11 Go de mémoire sur la carte graphique, et beaucoup de mémoire vive pendant son chargement : fermez les jeux avant.
@@ -193,7 +200,7 @@ Ouvrez Claude Code dans ce dossier, puis :
 | `uv run -m backend.outils.marche snapshot NVDA` | Prix et risque d'une action |
 | `uv run -m backend.outils.marche mise 150 NVDA` | Mise conseillée, frais et perte possible |
 | `uv run -m backend.outils.marche backtest` | Test sur le passé |
-| `uv run -m backend.outils.veille news NVDA` | News d'une entreprise |
+| `uv run -m backend.outils.veille news NVDA` | News d'une entreprise et événements du monde en direct |
 | `uv run -m backend.outils.veille essais` | Essais cliniques à venir |
 | `uv run -m backend.outils.veille contrats` | Contrats publics récents |
 | `uv run -m backend.outils.veille recherche` | Publications scientifiques |
