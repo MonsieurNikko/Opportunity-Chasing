@@ -26,9 +26,9 @@ def relever(sortie, usage):
 
 
 def lire_recherche(sortie, sources):
-    """Seuls les liens de WebSearch peuvent servir de nouvelles références à Radar."""
+    """Références permises à Radar : les liens rendus par WebSearch et les pages ouvertes avec succès par WebFetch."""
     resultat = None
-    recherches = set()
+    recherches, ouvertes = set(), {}
     for ligne in sortie.splitlines():
         if not ligne.strip():
             continue
@@ -41,6 +41,11 @@ def lire_recherche(sortie, sources):
             if (message.get("type") == "assistant" and bloc.get("type") == "tool_use"
                     and bloc.get("name") == "WebSearch" and bloc.get("id")):
                 recherches.add(bloc["id"])
+            if message.get("type") == "assistant" and bloc.get("type") == "tool_use" and bloc.get("name") == "WebFetch":
+                ouvertes[bloc.get("id")] = (bloc.get("input") or {}).get("url")
+            if (message.get("type") == "user" and bloc.get("type") == "tool_result" and not bloc.get("is_error")
+                    and isinstance(ouvertes.get(bloc.get("tool_use_id")), str)):
+                sources.add(ouvertes[bloc["tool_use_id"]])
             if (message.get("type") != "user" or bloc.get("type") != "tool_result"
                     or bloc.get("tool_use_id") not in recherches or bloc.get("is_error")):
                 continue
@@ -68,7 +73,7 @@ def repondre(prompt: str, *, usage: dict | None = None, outils: str = "", agent:
            "--setting-sources", "", "--no-session-persistence", "--output-format", "json"]
     if sources is not None:
         cmd[-1] = "stream-json"
-        cmd += ["--verbose", "--max-turns", "5"]
+        cmd += ["--verbose", "--max-turns", "10"]
     cmd += ["--effort", effort or ("xhigh" if delai > 120 else "medium")]
     if outils:
         cmd += ["--allowedTools", outils]
