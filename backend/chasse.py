@@ -21,6 +21,11 @@ PRIX_UTILES = ("nom", "secteur", "activite", "devise", "prix", "capitalisation",
 SANTE_UTILE = ("devise", "tresorerie", "flux_libre_annuel", "mois_de_tresorerie", "dette", "vente_a_decouvert_pct")
 
 
+def avec_montant(montant: float | None) -> tuple[str, ...]:
+    """Pour que l'objectif lu par les équipes couvre les frais."""
+    return () if montant is None else ("--montant", str(montant))
+
+
 def lire_pistes(d: dict, *cles: str) -> dict[str, str]:
     """{ticker: phrase} dans l'ordre de l'IA, sans doublon ni symbole invalide."""
     pistes: dict[str, str] = {}
@@ -56,7 +61,7 @@ Réponds par un seul objet JSON : {{"ticker": "symbole Yahoo", "phrase": "pourqu
     return dict(list(pistes.items())[:MAX_PISTES])
 
 
-def lire_fiche(r, ticker: str) -> dict:
+def lire_fiche(r, ticker: str, montant: float | None) -> dict:
     """Une panne ne touche que sa ligne. Un titre absent chez le courtier n'est pas lu plus loin."""
     def lire(*args):
         try:
@@ -68,15 +73,15 @@ def lire_fiche(r, ticker: str) -> dict:
     dispo = r.statut_courtier(lambda: lire("disponible", ticker))
     prix = sante = None
     if dispo["statut"] != "introuvable":
-        prix = lire("marche", "snapshot", ticker)
+        prix = lire("marche", "snapshot", ticker, *avec_montant(montant))
         if not ticker.endswith(("-EUR", "-USD")):
             sante = lire("veille", "sante", ticker)
     return {"dispo": dispo, "prix": prix, "sante": sante, "rejet": motif_rejet(dispo["statut"], prix, sante)}
 
 
-def comparer(r, pistes: dict[str, str]) -> dict[str, dict]:
+def comparer(r, pistes: dict[str, str], montant: float | None) -> dict[str, dict]:
     with ThreadPoolExecutor(4) as ex:  # Yahoo bloque ceux qui demandent trop à la fois
-        fiches = dict(zip(pistes, ex.map(lambda t: lire_fiche(r, t), pistes)))
+        fiches = dict(zip(pistes, ex.map(lambda t: lire_fiche(r, t, montant), pistes)))
     if any(not f["rejet"] and f["dispo"]["statut"] != "inconnu" for f in fiches.values()):
         for f in fiches.values():
             if not f["rejet"] and f["dispo"]["statut"] == "inconnu":
@@ -158,7 +163,7 @@ Réponds par un seul objet JSON : {{"ticker": "symbole", "phrase": "...", "autre
     return finalistes[0], pistes[finalistes[0]], {}
 
 
-def chasser(r, question: str, consignes: str, encoder, reduire) -> str | None:
+def chasser(r, question: str, montant: float | None, consignes: str, encoder, reduire) -> str | None:
     """Le titre à étudier, ou None si aucun ne passe les contrôles. Remplit r.etudiees, r.dispo et r.recherche."""
     with ThreadPoolExecutor(3) as ex:
         taches = {"scan": ex.submit(r.equipe, "quant", "cherche_actions", r.script, "marche", "scan"),
@@ -174,7 +179,7 @@ def chasser(r, question: str, consignes: str, encoder, reduire) -> str | None:
 
     q = f"<question>{encoder(question)}</question>"
     pistes = lister(r, consignes, q, encoder(reduire(trouve)))
-    fiches = r.equipe("quant", "compare_entreprises", comparer, r, pistes) or {}
+    fiches = r.equipe("quant", "compare_entreprises", comparer, r, pistes, montant) or {}
     noms = {t: (f["prix"] or {}).get("nom") or t for t, f in fiches.items()}
     restantes = sorted((t for t, f in fiches.items() if not f["rejet"]), key=lambda t: solidite(fiches[t]))
     tableau = {t: resume(fiches[t], pistes[t]) for t in restantes}

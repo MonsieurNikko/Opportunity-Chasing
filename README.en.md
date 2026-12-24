@@ -106,7 +106,7 @@ In the page, click "Settings" and choose an AI and a backup for each team. You c
 [equipes.controle]
 ia = "antigravity/gemini-4-carbon-high"
 relais = ""
-delai = 420
+delai = 900
 ```
 
 `ia` is the main AI, `relais` the backup, `delai` the time limit in seconds.

@@ -30,7 +30,7 @@ def test_reglages_livres_valides():
     ('ia = "antigravity/gemini-4-carbon-high"', 'ia = "copilote"', "equipes.controle, ia"),
     ('[equipes.veille]\nia = "claude/opus"', '[equipes.veille]\nia = "antigravity"', "equipes.veille, ia"),  # le web ne va jamais à une IA qui lit le PC
     ('ia = "claude/opus"', 'ia = "qwen/gros"', "« qwen » seul"),
-    ("delai = 420", "delai = 5", "delai"),
+    ("delai = 900", "delai = 5", "delai"),
     ("127.0.0.1:8081", "exemple.com:8081", "rester sur ce PC"),
     ("127.0.0.1:8081", "127.0.0.1:8081@exemple.com:80", "rester sur ce PC"),
     ('langue = "fr"', 'langue = "français"', "deux lettres"),

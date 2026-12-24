@@ -104,7 +104,7 @@ Dans la page, cliquez sur « Réglages » et choisissez une IA et un remplaçant
 [equipes.controle]
 ia = "antigravity/gemini-4-carbon-high"
 relais = ""
-delai = 420
+delai = 900
 ```
 
 | Équipe | Noms acceptés |

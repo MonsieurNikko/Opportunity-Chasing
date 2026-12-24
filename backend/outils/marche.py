@@ -278,28 +278,37 @@ def calculer_metriques_historique(
     }
 
 
-def calculer_objectif(df: pd.DataFrame, atr14_pct: float | None, seances: int) -> dict[str, Any] | None:
-    """Prix à atteindre pour gagner 2 fois la distance au stop, et ce que le titre a fait dans le passé (fonction pure)."""
+def calculer_objectif(df: pd.DataFrame, atr14_pct: float | None, seances: int, frais_pct: float = 0.0) -> dict[str, Any] | None:
+    """Prix à atteindre pour gagner 2 fois la perte au stop, et ce que le titre a fait dans le passé (fonction pure).
+
+    `frais_pct` : aller-retour en % de la mise. Gain net = 2 x perte nette, donc gain - f = 2 x (stop + f)."""
     if not _est_fini(atr14_pct) or atr14_pct <= 0 or not {"High", "Low"}.issubset(df.columns):
         return None
-    stop, gain = STOP_ATR * atr14_pct / 100, 2 * STOP_ATR * atr14_pct / 100
+    frais = frais_pct / 100
+    stop = STOP_ATR * atr14_pct / 100
+    gain = 2 * stop + 3 * frais
     close, haut, bas = (df[c].astype(float).to_numpy() for c in ("Close", "High", "Low"))
-    issues = {"objectif": 0, "stop": 0, "aucun": 0}
+    issues, resultats = {"objectif": 0, "stop": 0, "aucun": 0}, 0.0
     for i in range(len(close) - seances):
         touche_bas = bas[i + 1:i + 1 + seances] <= close[i] * (1 - stop)
         touche_haut = haut[i + 1:i + 1 + seances] >= close[i] * (1 + gain)
         j_bas = touche_bas.argmax() if touche_bas.any() else seances
         j_haut = touche_haut.argmax() if touche_haut.any() else seances
         # Les deux le même jour : l'ordre est inconnu, on compte le stop.
-        issues["aucun" if j_bas == j_haut == seances else "objectif" if j_haut < j_bas else "stop"] += 1
+        issue = "aucun" if j_bas == j_haut == seances else "objectif" if j_haut < j_bas else "stop"
+        issues[issue] += 1
+        resultats += {"objectif": gain, "stop": -stop, "aucun": close[i + seances] / close[i] - 1}[issue] - frais
     departs = sum(issues.values())
     passe = {f"{k}_pct": round(100 * v / departs) for k, v in issues.items()} if departs >= DEPARTS_MIN else None
     return {
         "objectif_prix": _arrondir(close[-1] * (1 + gain), 4),
         "hausse_necessaire_pct": _arrondir(gain * 100, 1),
         "delai": "3 mois",
+        "frais_compris": frais > 0,
         "passe_2_ans": passe,
-        "note": "Objectif hors frais, pas une prévision. passe_2_ans : issue atteinte en premier dans les 3 mois, pour un achat fait chaque jour passé.",
+        "resultat_moyen_passe_pct": _arrondir(100 * resultats / departs, 1) if passe else None,
+        "note": ("Frais déjà comptés dans l'objectif : ne les retire pas une deuxième fois. " if frais > 0 else "Objectif hors frais. ") + "Pas une prévision. "
+                "resultat_moyen_passe_pct : gain ou perte moyens par achat, avec sortie au stop, à l'objectif ou après 3 mois ; un saut de prix ferait pire. passe_2_ans : issue atteinte en premier dans les 3 mois, pour un achat fait chaque jour passé.",
     }
 
 
@@ -606,8 +615,8 @@ def _extraire_prochains_resultats(ticker_obj: yf.Ticker, info: dict[str, Any]) -
     return None
 
 
-def snapshot(ticker: str) -> dict[str, Any]:
-    """Récupère les indicateurs complets d'un ticker sans jamais lever ni quitter."""
+def snapshot(ticker: str, montant: float | None = None) -> dict[str, Any]:
+    """Récupère les indicateurs complets d'un ticker sans jamais lever ni quitter. Avec un montant, l'objectif couvre les frais."""
     if not ticker or not isinstance(ticker, str) or not ticker.strip():
         return {"ok": False, "erreur": "Ticker manquant."}
     sym = ticker.strip().upper()
@@ -651,6 +660,7 @@ def snapshot(ticker: str) -> dict[str, Any]:
             except ValueError:
                 pass
 
+        prevue = calculer_mise(montant, metriques["prix"], metriques["atr14_pct"]) if montant is not None else {}
         return {
             "ok": True,
             "ticker": sym,
@@ -675,7 +685,7 @@ def snapshot(ticker: str) -> dict[str, Any]:
             "courbe": [_arrondir(float(v), 4) for v in df["Close"].iloc[-126:].iloc[::-3][::-1]],  # six mois, pour l'écran de la salle
             "volume_moyen_eur": metriques["volume_moyen_eur"],
             "ecart_plus_haut_52s_pct": metriques["ecart_plus_haut_52s_pct"],
-            "objectif_2x": calculer_objectif(df, metriques["atr14_pct"], 90 if est_crypto else 63),
+            "objectif_2x": calculer_objectif(df, metriques["atr14_pct"], 90 if est_crypto else 63, prevue.get("frais_pct") or 0.0),
             "prochains_resultats": prochains,
             "alertes": metriques["alertes"],
         }
@@ -1132,6 +1142,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p_snap = sub.add_parser("snapshot")
     p_snap.add_argument("ticker")
+    p_snap.add_argument("--montant", type=float)
 
     p_scan = sub.add_parser("scan")
     p_scan.add_argument("--limite", type=int, default=10)
@@ -1145,7 +1156,7 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     if args.commande == "snapshot":
-        res = snapshot(args.ticker)
+        res = snapshot(args.ticker, args.montant)
     elif args.commande == "scan":
         res = scan(limite=args.limite)
     elif args.commande == "mise":

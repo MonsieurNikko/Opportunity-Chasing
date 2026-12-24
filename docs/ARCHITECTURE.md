@@ -35,7 +35,7 @@ flowchart LR
 ## Rôle des dossiers
 
 - `frontend/` : page statique, feuilles de style, scène 3D Three.js (`salle.js`), lecteur d'événements (`app.js`) et scénario de démonstration (`demo.jsonl` et sa traduction `demo.en.jsonl`). Aucun framework, aucune étape de build, aucune règle métier.
-- `backend/` : serveur HTTP local (`serveur.py`), déroulement de la réunion et consignes (`reunion.py`), règles pures de vote et d'extraction JSON (`regles.py`), lecture et écriture du journal (`journal.py`), lancement et arrêt des sous-processus (`processus.py`), constantes de chemins (`chemins.py`), lecture et contrôle de `reglages.toml` (`reglages.py`), phrases fixes dans la langue choisie (`textes.py`), explication du verdict en mots simples avec contrôle des phrases d'IA (`explication.py`), réponse sans vote aux questions qui ne demandent pas d'acheter (`reponse.py`).
+- `backend/` : serveur HTTP local (`serveur.py`), déroulement de la réunion et consignes (`reunion.py`), règles pures de vote et d'extraction JSON (`regles.py`), lecture et écriture du journal (`journal.py`), lancement et arrêt des sous-processus (`processus.py`), constantes de chemins (`chemins.py`), lecture et contrôle de `reglages.toml` (`reglages.py`), phrases fixes dans la langue choisie (`textes.py`), recherche large et choix d'une entreprise (`chasse.py`), explication du verdict en mots simples avec contrôle des phrases d'IA (`explication.py`), réponse sans vote aux questions qui ne demandent pas d'acheter (`reponse.py`).
 - `backend/ia/` : essai des IA de l'équipe dans l'ordre de `reglages.toml` (`__init__.py`), plus un module par moteur (`qwen.py`, `claude.py`, `agent_run.py`). Chaque adaptateur expose la même fonction `repondre`.
 - `backend/outils/` : scripts de collecte et de suivi (`marche.py`, `veille.py`, `carnet.py`, `moniteur.py`, `disponible.py`) lancés avec `python -m backend.outils.<nom>`, ainsi que `prevision.py`, script PEP 723 autonome lancé avec `uv run --script` pour isoler `torch` et les modèles.
 - `tests/` : suite hors ligne `pytest` et script `generer_demo.py` qui produit `frontend/demo.jsonl` et `demo.en.jsonl` avec les vraies règles de vote.
@@ -65,13 +65,24 @@ Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acte
 | `parole` | `decideur` ou `trading` | aucun | Affiche une bulle de parole temporaire |
 | `avis` | `quant`, `veille`, `controle` | `position`, `confiance` | Affiche la thèse initiale de l'équipe |
 | `vote` | votant | `vote` (`oui` ou `non`), `cible` (optionnel, équipe à qui il répond) | Fait lever la pancarte OUI ou NON et relie les deux équipes |
-| `verdict` | `decideur` | `verdict`, `nom`, `ticker`, `prix`, `devise`, `mise_eur`, `perte_max_eur`, `montant_donne`, `stop_prix`, `votes`, `risque`, `evenement`, `sortie`, `liens`, `disponible` (optionnel : `{statut, date}`, `statut` valant `oui`, `introuvable`, `inconnu` ou `courtier` ; ce dernier porte `courtier` au lieu de `date`), `explication` (optionnel : liste de `{cle, texte, sources: [{titre, url}]}` dans l'ordre `decision`, `entreprise`, `pourquoi`, `risque`, `argent`, `agir` ; `url` absente pour un vote ou un calcul) | Le Boss se lève et explique chaque étape au rythme du lecteur. Sans `explication`, la page tire les étapes des autres champs. Avec `disponible`, le panneau dit si le titre est dans la liste de Trade Republic |
+| `verdict` | `decideur` | `verdict`, `nom`, `ticker`, `prix`, `devise`, `mise_eur`, `perte_max_eur`, `montant_donne`, `stop_prix`, `votes`, `risque`, `evenement`, `sortie`, `liens`, `disponible` (optionnel : `{statut, date}`, `statut` valant `oui`, `introuvable`, `inconnu` ou `courtier` ; ce dernier porte `courtier` au lieu de `date`), `explication` (optionnel : liste de `{cle, texte, sources: [{titre, url}]}` dans l'ordre `decision`, `comparaison` (recherche large seulement), `entreprise`, `pourquoi`, `risque`, `argent`, `agir` ; `url` absente pour un vote ou un calcul) | Le Boss se lève et explique chaque étape au rythme du lecteur. Sans `explication`, la page tire les étapes des autres champs. Avec `disponible`, le panneau dit si le titre est dans la liste de Trade Republic |
 | `reponse` | `decideur` | `genre` (`definition`, `marche`, `montant`, `hors_sujet`, `aucun_titre` quand aucun titre trouvé n'est dans la liste de Trade Republic), `explication` : liste de `{cle, texte, sources}`, `cle` valant `reponse` ou `a_savoir` | Le Boss se lève et répond. Titre « Réponse du Boss » ou « Hors sujet », ni décision ni mise. Le dernier `a_savoir` (pas un conseil d'achat) reste affiché |
 | `fin` | `null` | aucun | Remet la salle au repos et réactive les boutons. À la question suivante, le Boss retourne s'asseoir et les équipes restent en place |
 
 ## Tri des questions
 
 `Reunion.comprendre` demande à l'IA, en un seul appel, le titre, le montant et un `type`. `regles.type_question` décide du type final : dans le doute, ou avec des mots d'achat ou de vente, c'est `achat`. La table `regles.EQUIPES_PAR_TYPE` fixe les équipes appelées : toutes pour `achat` (réunion complète avec vote), aucune pour `definition` (Boss seul) et `hors_sujet`, Radar et Alpha pour `marche`, Vault et Veto pour `montant`. Hors `achat`, `backend/reponse.py` écrit `reponse.json`, sans avis, vote, verdict ni carnet. `tests/mesurer_tri.py`, à lancer à la main, mesure les erreurs du vrai tri sur `tests/questions_tri.json`.
+
+## Recherche large
+
+Sans entreprise nommée, `backend/chasse.py` prépare le choix avant les avis :
+
+1. Le Boss dresse la liste, avec le web, et décide du nombre (20 au plus). Un secteur nommé dans la question est respecté.
+2. Pour chaque titre, quatre à la fois : courtier, prix et historique, santé financière. `regles.motif_rejet` écarte un titre introuvable chez le courtier, un fonds, un prix absent ou périmé, moins de 100 000 € échangés par jour, ou moins de 6 mois de trésorerie.
+3. Le Boss choisit les finalistes (6 au plus). Radar fait une recherche web séparée sur chacun.
+4. Le Boss retient une seule entreprise. Les équipes l'étudient et votent. Un « non » ne fait jamais essayer la suivante : chercher jusqu'à obtenir un « oui » fausserait le résultat.
+
+`verdict` et `reponse` portent alors `etudiees` : liste de `{ticker, nom, raison}`. Une raison d'IA dont un chiffre n'est pas dans les données lues est remplacée par une phrase fixe. `comparaison.json` garde les fiches et les recherches. La recherche préalable est donnée aux équipes hors du dossier, car elle ne prouve aucun chiffre. Si le Boss tombe en panne, le titre retenu est celui qui a le moins d'alertes, puis le meilleur passé.
 
 ## Disponibilité chez Trade Republic
 
@@ -81,7 +92,7 @@ La liste n'est consultée que si `courtier` vaut « Trade Republic ». Sinon : a
 
 `oui` : le nom est identique (formes juridiques, « (A) » et « (ADR) » ignorés), ou un des 6 ISIN au nom proche rend le symbole demandé dans la recherche Yahoo. `introuvable` : la liste est lue et aucun des deux cas. `inconnu` : liste, nom ou recherche en panne, et les cryptos.
 
-Sans titre nommé, l'IA propose 3 titres au plus et la réunion garde le premier `oui`, sinon le premier `inconnu`, avant tout avis. Avec un titre nommé, `introuvable` n'arrête pas la réunion et ne change pas les votes.
+Sans titre nommé, chaque entreprise comparée est vérifiée : `introuvable` est écartée, et `inconnu` aussi dès qu'une autre est à `oui`. Avec un titre nommé, `introuvable` n'arrête pas la réunion et ne change pas les votes.
 
 Limites : `introuvable` n'est pas une preuve. Un titre nommé autrement dans la liste (TSMC par exemple) ou dont Yahoo ne rend pas le symbole (autre place de cotation) peut être manqué. Un nom identique suffit, sans contrôle de la classe d'actions. La liste ne dit pas si un ordre passe au moment voulu.
 

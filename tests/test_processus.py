@@ -122,7 +122,7 @@ def test_un_texte_ne_sort_pas_de_ses_balises(tmp_path):
     r = reunion.Reunion(tmp_path, claude=lambda p, *_: prompts.append(p) or '{"ticker": null}', script=lambda *a: {"ok": True, "titre": piege})
     r.comprendre(piege)
     with pytest.raises(ValueError):
-        chasse.chasser(r, piege, reunion.regles(), reunion.texte_json, reunion.reduire)
+        chasse.chasser(r, piege, None, reunion.regles(), reunion.texte_json, reunion.reduire)
     assert len(prompts) == 2 and not any("<ordre>" in p for p in prompts)
 
 

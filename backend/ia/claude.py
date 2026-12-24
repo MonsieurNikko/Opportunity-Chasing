@@ -28,6 +28,8 @@ def repondre(prompt: str, *, usage: dict | None = None, outils: str = "", agent:
     """Claude sans accès au PC : au plus la recherche web. La consigne passe par l'entrée standard."""
     cmd = [shutil.which("claude") or "claude", "-p", "--model", modele or "sonnet", "--tools", outils, "--strict-mcp-config",
            "--setting-sources", "", "--no-session-persistence", "--output-format", "json"]
+    # Le dernier mot du Boss doit tomber vite (90 s) ; tout le reste a le temps de réfléchir.
+    cmd += ["--effort", "xhigh" if delai > 120 else "medium"]
     if outils:
         cmd += ["--allowedTools", outils]
     try:

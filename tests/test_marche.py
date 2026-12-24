@@ -517,3 +517,12 @@ def test_objectif_deux_fois_la_perte_et_ce_que_le_titre_a_fait() -> None:
     assert marche.calculer_objectif(prix(plat, 1.3, .8), 4.0, 63)["passe_2_ans"]["stop_pct"] == 100  # les deux le même jour
     assert marche.calculer_objectif(prix(plat[:182]), 4.0, 63)["passe_2_ans"] is None  # 119 départs
     assert marche.calculer_objectif(prix(plat), None, 63) is None
+
+
+def test_objectif_net_de_frais():
+    df = pd.DataFrame({"Close": [100.0] * 200, "High": [100.5] * 200, "Low": [99.5] * 200})
+    brut, net = marche.calculer_objectif(df, 3.0, 63), marche.calculer_objectif(df, 3.0, 63, 1.33)
+    assert (brut["frais_compris"], net["frais_compris"]) == (False, True)
+    assert net["hausse_necessaire_pct"] - 1.33 == pytest.approx(2 * (7.5 + 1.33), abs=.06)  # gain net = 2 fois la perte nette
+    assert net["objectif_prix"] > brut["objectif_prix"]
+    assert (brut["resultat_moyen_passe_pct"], net["resultat_moyen_passe_pct"]) == (0, -1.3)  # rien ne bouge : on perd les frais

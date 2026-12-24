@@ -28,22 +28,22 @@ delai = 180                # secondes laissées aux scripts de prix et de news
 [equipes.decideur]
 ia = "claude/opus"
 relais = "claude/sonnet"   # prend la suite si la première IA est éteinte ou répond mal
-delai = 420                # secondes laissées à chaque IA
+delai = 900                # secondes laissées à chaque IA
 
 # Radar : cherche les news. Claude seulement : il lit le web sans accès aux fichiers du PC.
 [equipes.veille]
 ia = "claude/opus"
 relais = "claude/sonnet"
-delai = 420
+delai = 900
 
 # Alpha : analyse les prix.
 [equipes.quant]
 ia = "codex/gpt-6.3-astra-high"
 relais = "antigravity/gemini-4-neon-medium"
-delai = 420
+delai = 900
 
 # Veto : traque les erreurs. Garde un autre modèle que Radar et Alpha : il verra d'autres défauts.
 [equipes.controle]
 ia = "antigravity/gemini-4-carbon-high"
 relais = ""                # vide = pas de remplaçant, l'équipe ne vote pas en cas de panne
-delai = 420
+delai = 900
