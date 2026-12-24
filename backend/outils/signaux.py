@@ -10,10 +10,16 @@ from datetime import datetime, timedelta, timezone
 
 from backend.outils.veille import (CATALOGUE, EN_PLUS, SECOURS, borner_texte,
                                   flux_du_catalogue, google, hacker_news, lien_web, lire,
-                                  lire_date, parse_rss, telecharger)
+                                  parse_rss, telecharger)
 
 THEMES_RARES = ('ia_tech', 'science_sante', 'energie', 'matieres', 'marches')
-MOTS_VIDES = set('the a an and of to in on for with by from as is at its it after over new says said le la les de des du un une et en pour sur dans'.split())
+MOTS_VIDES = set('the a an and of to in on for with by from as is at its it after over new says said le la les de des du un une et en pour sur dans '
+                'reasons buy sell stock stocks shares top best news today why how what this that will could'.split())
+# Ils recopient les autres : seuls, ils valent une source ; à côté d'un vrai journal, ils ne comptent pas.
+RELAIS = re.compile(r'yahoo|aol|msn|google news|newswire|business ?wire|accesswire|tradingview|seeking alpha', re.I)
+BRUIT = re.compile(r'law firm|investor alert|shareholder alert|class action|lead plaintiff|year in review|in review$|'
+                   r'most.clicked|\btop \d+\b|\b\d+ (best|stocks|things|reasons)\b|\bmy (daughter|son|husband|wife|mother|father|parents)\b|for retirement', re.I)
+FONDS = re.compile(r'\b(etf|exchange traded fund|mutual fund|closed-end fund|investment fund)\b', re.I)
 COMMUNAUTES = [
     ('communaute', 'ApeWisdom', 'https://apewisdom.io/api/v1.0/filter/all-stocks/page/1'),
     ('communaute', 'Hacker News', 'https://hn.algolia.com/'),
@@ -24,6 +30,10 @@ CLINIQUE = 'https://clinicaltrials.gov/api/v2/studies'
 
 def https(url):
     return lien_web(url) and url.startswith('https://')
+
+
+def editeur(nom):
+    return re.sub(r'^the |\.com$|\.co\.uk$| (news|world|business|markets|online)$', '', nom.casefold().removeprefix('www.')).strip()
 
 
 def utc(date):
@@ -45,7 +55,7 @@ def regrouper(articles, maintenant):
 
     for a in articles:
         date = utc(a['date'])
-        if not a['titre'] or not a['source'] or not maintenant - timedelta(days=3) <= date <= maintenant + timedelta(hours=1):
+        if not a['titre'] or not a['source'] or BRUIT.search(a['titre']) or not maintenant - timedelta(days=3) <= date <= maintenant + timedelta(hours=1):
             continue
         cle = re.sub(r'\W+', ' ', a['titre'].casefold()).strip()
         tokens = set(cle.split()) - MOTS_VIDES
@@ -55,7 +65,7 @@ def regrouper(articles, maintenant):
         mots.append(tokens)
         candidats = Counter(j for mot in tokens for j in index[mot])
         for j, commun in candidats.items():
-            if cle == groupes[j][1] or (commun >= 3 and commun / len(tokens | mots[j]) >= 0.6):
+            if cle == groupes[j][1] or (commun >= 3 and commun / len(tokens | mots[j]) >= 0.5):
                 parents[racine(i)] = racine(j)
         for mot in tokens:
             index[mot].append(i)
@@ -78,9 +88,11 @@ def regrouper(articles, maintenant):
                 liens.append(a['url'])
         # Un titre syndiqué ne fournit qu'une voix, même sur plusieurs sites.
         for noms in sorted(titres.values(), key=lambda s: (len(s), sorted(s))):
-            if not any(n.casefold() in sources for n in noms):
-                nom = min(noms)
-                sources[nom.casefold()] = nom
+            if not any(editeur(n) in sources for n in noms):
+                nom = min(noms, key=lambda n: (bool(RELAIS.search(n)), n))
+                sources[editeur(nom)] = nom
+        directes = {k: n for k, n in sources.items() if not RELAIS.search(n)}
+        sources = directes or dict(list(sources.items())[:1])
         premier = groupe[0][0]
         sujet = dict(titre=premier['titre'], sources=sorted(sources.values()), nombre=len(sources),
                      themes=sorted(themes), date=utc(premier['date']).isoformat(timespec='seconds'), liens=liens[:3])
@@ -90,11 +102,14 @@ def regrouper(articles, maintenant):
     sujets.sort(key=lambda s: (s['nombre'], s['date'], s['titre']), reverse=True)
     retenus, compte = [], Counter()
 
-    def retenir(s):
-        if s not in retenus and len(retenus) < 40 and all(compte[t] < 6 for t in s['themes']):
+    def retenir(s, maxi=6):
+        if s not in retenus and len(retenus) < 40 and all(compte[t] < maxi for t in s['themes']):
             retenus.append(s)
             compte.update(s['themes'])
 
+    for s in sujets:  # d'abord ce que plusieurs journaux confirment, en gardant deux places aux nouvelles peu reprises
+        if s['nombre'] > 1:
+            retenir(s, 4)
     for theme in THEMES_RARES:
         for s in [s for s in sujets if s['nombre'] == 1 and theme in s['themes']][:2]:
             retenir(s)
@@ -126,8 +141,7 @@ def communaute(source, url, timeout, depuis):
     for x in lignes:
         if not isinstance(x, dict):
             continue
-        if any(m in str(x.get(k, '')).lower() for k in ('instrument_type', 'instrument_class', 'asset_type', 'type', 'title', 'name')
-               for m in ('etf', 'exchange traded fund', 'mutual fund', 'closed-end fund', 'investment fund')):
+        if FONDS.search(f"{x.get('title', '')} {x.get('name', '')}"):
             continue
         e = dict(source=source, preuve=False)
         titre = borner_texte(x.get('titre') or x.get('title') or x.get('name'))
@@ -176,9 +190,10 @@ def agenda_clinique(url, timeout, aujourd_hui, jours):
             nct = ident['nctId']
             titre = borner_texte(ident['briefTitle'])
             completion = p['statusModule']['primaryCompletionDateStruct']
-            date = lire_date(completion['date']).date()
-            if titre and re.fullmatch(r'NCT\d{8}', nct) and aujourd_hui <= date <= fin:
-                resultat.append(dict(date=date.isoformat(), quoi=borner_texte('Fin primaire Phase 3 : ' + titre),
+            date = completion['date']  # parfois le mois seul : on le garde tel quel
+            if titre and re.fullmatch(r'NCT\d{8}', nct) and re.fullmatch(r'\d{4}-\d\d(-\d\d)?', date) \
+                    and str(aujourd_hui)[:len(date)] <= date <= str(fin)[:len(date)]:
+                resultat.append(dict(date=date, quoi=borner_texte('Fin primaire Phase 3 : ' + titre),
                                      url='https://clinicaltrials.gov/study/' + nct, confirme=completion.get('type') == 'ACTUAL'))
         except (KeyError, TypeError, ValueError):
             continue
@@ -195,7 +210,7 @@ def signaux(jours=14):
     except Exception as e:
         erreurs.append(f'catalogue : {e}')
         flux = SECOURS + EN_PLUS + [('matieres', 'Google News matieres', google('critical minerals supply chain'))]
-    flux = [f for f in flux if https(f[2])]
+    flux = list({f[2]: f for f in flux if https(f[2])}.values())
 
     def lecteur(theme, source, url, timeout):
         if theme == 'communaute':

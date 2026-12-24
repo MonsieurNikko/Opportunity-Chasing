@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta, timezone
 
 from backend.outils import signaux
@@ -57,3 +58,29 @@ def test_panne_et_reponse_malformee(monkeypatch, tmp_path):
     assert sortie['agenda'] == []
     for source in ('Google Trends', 'ApeWisdom', 'ClinicalTrials.gov'):
         assert any(source in erreur for erreur in sortie['sources_en_erreur'])
+
+
+def test_relais_bruit_et_sujets_distincts():
+    articles = [article('Nvidia launches Blackwell chips servers', 'CNBC'), article('Nvidia launches Blackwell chips servers now', 'CNBC.com'),
+                article('Nvidia launches Blackwell chips for servers here', 'Yahoo Finance'), article('INVESTOR ALERT: law firm probes Nvidia', 'PR Newswire'),
+                article('3 reasons to buy Nvidia stock', 'D'), article('3 reasons to buy Apple stock', 'E')]
+    sujets = signaux.regrouper(articles, MAINTENANT)
+    assert [(s['nombre'], len(s['sources'])) for s in sujets] == [(1, 1)]
+
+
+def test_une_nouvelle_confirmee_passe_avant_les_rares():
+    mots = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf']
+    articles = [article(f'{m} chip plant opening {m}{x}', x) for m in mots for x in ('A1', 'B1')] + [article(f'{m}rare', 'C1') for m in mots]
+    sujets = signaux.regrouper(articles, MAINTENANT)
+    assert sum(s['nombre'] == 2 for s in sujets) == 4 and sum(s.get('peu_repris', False) for s in sujets) == 2
+
+
+def test_communaute_et_agenda(monkeypatch):
+    lignes = [dict(ticker='BIG', name='Grande', mentions=100, mentions_24h_ago=99), dict(ticker='UP', name='Metformin Co', mentions='30', mentions_24h_ago='1'),
+              dict(ticker='SPY', name='S&P 500 ETF Trust', mentions=90, mentions_24h_ago=1)]
+    monkeypatch.setattr(signaux, 'lire', lambda *a, **k: json.dumps({'results': lignes}))
+    assert [e['ticker'] for e in signaux.communaute('ApeWisdom', 'https://x.test', 5, MAINTENANT)] == ['UP', 'BIG']
+    etudes = [{'protocolSection': {'identificationModule': {'nctId': f'NCT0000000{i}', 'briefTitle': 'Essai'},
+                                   'statusModule': {'primaryCompletionDateStruct': {'date': d}}}} for i, d in enumerate(('2026-12-23', '2026-12-30', '2027-01', '2027-09'))]
+    monkeypatch.setattr(signaux, 'lire', lambda *a, **k: json.dumps({'studies': etudes}))
+    assert [e['date'] for e in signaux.agenda_clinique('https://x.test', 5, MAINTENANT.date(), 30)] == ['2026-12-30', '2027-01']
