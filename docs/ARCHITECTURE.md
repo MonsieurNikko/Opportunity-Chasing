@@ -35,7 +35,7 @@ flowchart LR
 ## Rôle des dossiers
 
 - `frontend/` : page statique, feuilles de style, scène 3D Three.js (`salle.js`), lecteur d'événements (`app.js`) et scénario de démonstration (`demo.jsonl` et sa traduction `demo.en.jsonl`). Aucun framework, aucune étape de build, aucune règle métier.
-- `backend/` : serveur HTTP local (`serveur.py`), déroulement de la réunion et consignes (`reunion.py`), règles pures de vote et d'extraction JSON (`regles.py`), lecture et écriture du journal (`journal.py`), lancement et arrêt des sous-processus (`processus.py`), constantes de chemins (`chemins.py`), lecture et contrôle de `reglages.toml` (`reglages.py`), phrases fixes dans la langue choisie (`textes.py`), recherche large et choix d'une entreprise (`chasse.py`), explication du verdict en mots simples avec contrôle des phrases d'IA (`explication.py`), réponse sans vote aux questions qui ne demandent pas d'acheter (`reponse.py`).
+- `backend/` : serveur HTTP local (`serveur.py`), déroulement de la réunion et consignes (`reunion.py`), règles pures de vote et d'extraction JSON (`regles.py`), lecture et écriture du journal (`journal.py`), lancement et arrêt des sous-processus (`processus.py`), constantes de chemins (`chemins.py`), lecture et contrôle de `reglages.toml` (`reglages.py`), phrases fixes dans la langue choisie (`textes.py`), appel de Radar et choix d'une de ses entreprises (`chasse.py`), explication du verdict en mots simples avec contrôle des phrases d'IA (`explication.py`), réponse sans vote aux questions qui ne demandent pas d'acheter (`reponse.py`).
 - `backend/ia/` : essai des IA de l'équipe dans l'ordre de `reglages.toml` (`__init__.py`), plus un module par moteur (`qwen.py`, `claude.py`, `agent_run.py`). Chaque adaptateur expose la même fonction `repondre`.
 - `backend/outils/` : scripts de collecte et de suivi (`marche.py`, `veille.py`, `carnet.py`, `moniteur.py`, `disponible.py`) lancés avec `python -m backend.outils.<nom>`, ainsi que `prevision.py`, script PEP 723 autonome lancé avec `uv run --script` pour isoler `torch` et les modèles.
 - `tests/` : suite hors ligne `pytest` et script `generer_demo.py` qui produit `frontend/demo.jsonl` et `demo.en.jsonl` avec les vraies règles de vote.
@@ -62,16 +62,17 @@ Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acte
 | `absent` | équipe | aucun | Indique que l'équipe n'a pas de mise ou de vote, ou qu'elle n'est pas appelée (`pas_besoin`, `rien_a_calculer`) |
 | `sujet` | `decideur` | `ticker`, `montant` | Annonce le symbole retenu pour la réunion |
 | `entreprise` | `quant` ou `controle` | `ticker`, `prix`, `devise`, `courbe` | Affiche le nom, le prix et la courbe de six mois au mur |
+| `radar` | `veille` | `sources` (celles de la réponse directe), `faits` (liste de `{texte, sources}`), `pistes` (zéro à cinq `{entreprise, ticker, pourquoi, risque, date, evenement, sources, chiffres}`), `limites` ; `texte` porte la réponse directe | Affiche le rapport de Radar dès qu'il est prêt, sans attendre le vote |
 | `parole` | toute équipe | `cible` (optionnel, équipe à qui elle répond pendant un débat) | Affiche une bulle de parole temporaire |
 | `avis` | `quant`, `veille`, `controle` | `position`, `confiance` | Affiche la thèse initiale de l'équipe |
 | `vote` | votant | `vote` (`oui` ou `non`), `cible` (optionnel, équipe à qui il répond) | Fait lever la pancarte OUI ou NON et relie les deux équipes |
-| `verdict` | `decideur` | `verdict`, `nom`, `ticker`, `prix`, `devise`, `mise_eur`, `perte_max_eur`, `montant_donne`, `stop_prix`, `votes`, `risque`, `evenement`, `sortie`, `liens`, `disponible` (optionnel : `{statut, date}`, `statut` valant `oui`, `introuvable`, `inconnu` ou `courtier` ; ce dernier porte `courtier` au lieu de `date`), `explication` (optionnel : liste de `{cle, texte, sources: [{titre, url}]}` dans l'ordre `decision`, `comparaison` (recherche large seulement), `entreprise`, `pourquoi`, `risque`, `argent`, `agir` ; `url` absente pour un vote ou un calcul) | Le Boss se lève et explique chaque étape au rythme du lecteur. Sans `explication`, la page tire les étapes des autres champs. Avec `disponible`, le panneau dit si le titre est dans la liste de Trade Republic |
+| `verdict` | `decideur` | `verdict`, `nom`, `ticker`, `prix`, `devise`, `mise_eur`, `perte_max_eur`, `montant_donne`, `stop_prix`, `votes`, `risque`, `evenement`, `sortie`, `liens`, `disponible` (optionnel : `{statut, date}`, `statut` valant `oui`, `introuvable`, `inconnu` ou `courtier` ; ce dernier porte `courtier` au lieu de `date`), `explication` (optionnel : liste de `{cle, texte, sources: [{titre, url}]}` dans l'ordre `decision`, `comparaison` (question ouverte seulement), `entreprise`, `pourquoi`, `risque`, `argent`, `agir` ; `url` absente pour un vote ou un calcul) | Le Boss se lève et explique chaque étape au rythme du lecteur. Sans `explication`, la page tire les étapes des autres champs. Avec `disponible`, le panneau dit si le titre est dans la liste de Trade Republic |
 | `reponse` | `decideur` | `genre` (`definition`, `marche`, `montant`, `hors_sujet`, `aucun_titre` quand aucun titre trouvé n'est dans la liste de Trade Republic), `explication` : liste de `{cle, texte, sources}`, `cle` valant `reponse` ou `a_savoir` | Le Boss se lève et répond. Titre « Réponse du Boss » ou « Hors sujet », ni décision ni mise. Le dernier `a_savoir` (pas un conseil d'achat) reste affiché |
 | `fin` | `null` | aucun | Remet la salle au repos et réactive les boutons. À la question suivante, le Boss retourne s'asseoir et les équipes restent en place |
 
 ## Radar — Recherche d’informations
 
-Le [prototype #34](https://github.com/MonsieurNikko/Opportunity-Chasing/issues/34) fonctionne indépendamment de la salle. Python automatise la collecte et prépare les sources. Les modèles évaluent ce qui manque et rédigent le résumé.
+La salle appelle Radar pour une question sans entreprise nommée (voir « Question ouverte »). Il se lance aussi seul en ligne de commande. Python automatise la collecte et prépare les sources. Les modèles évaluent ce qui manque et rédigent le résumé.
 
 ```powershell
 python -m backend.radar --collecte-seule
@@ -94,17 +95,16 @@ Le script `tests/mesurer_radar.py` mesure la collecte, la préparation, le pic m
 
 `Reunion.comprendre` demande à l'IA, en un seul appel, le titre, le montant et un `type`. `regles.type_question` décide du type final : dans le doute, ou avec des mots d'achat ou de vente, c'est `achat`. La table `regles.EQUIPES_PAR_TYPE` fixe les équipes appelées : toutes pour `achat` (réunion complète avec vote), aucune pour `definition` (Boss seul) et `hors_sujet`, Radar et Alpha pour `marche`, Vault et Veto pour `montant`. Hors `achat`, `backend/reponse.py` écrit `reponse.json`, sans avis, vote, verdict ni carnet. `tests/mesurer_tri.py`, à lancer à la main, mesure les erreurs du vrai tri sur `tests/questions_tri.json`.
 
-## Recherche large
+## Question ouverte
 
 Sans entreprise nommée, `backend/chasse.py` prépare le choix avant les avis :
 
-1. Le Boss dresse la liste, avec le web, et décide du nombre (20 au plus). Un secteur nommé dans la question est respecté.
-2. Pour chaque titre, quatre à la fois : courtier, prix et historique, santé financière. `regles.motif_rejet` écarte un titre introuvable chez le courtier, un fonds, un prix absent ou périmé, moins de 100 000 € échangés par jour, ou moins de 6 mois de trésorerie.
-3. Le Boss choisit les finalistes (6 au plus). Radar fait une recherche web séparée sur chacun.
-4. Alpha, Radar et Veto débattent en deux tours : chacun défend une finaliste et attaque les autres, puis répond et choisit. Deux voix suffisent (`regles.compter_choix`). Sans majorité ou en cas de pannes, le Boss tranche.
-5. Les équipes étudient cette seule entreprise et votent. Un « non » ne fait jamais essayer la suivante : chercher jusqu'à obtenir un « oui » fausserait le résultat.
+1. Radar reçoit la question telle quelle et mène sa recherche (`backend.radar`, un appel avec le web, environ 2 minutes). Son rapport part aussitôt vers la page (événement `radar`) et dans `radar.json`. En panne ou sans piste, la réunion s'arrête avec un message : aucune entreprise de secours n'est proposée. Pour une question de type `marche`, ce rapport est la réponse et la réunion s'arrête là, sans vote.
+2. Pour chaque piste, quatre à la fois : courtier, prix et historique, santé financière. `regles.motif_rejet` écarte un titre introuvable chez le courtier, un fonds, un prix absent ou périmé, moins de 100 000 € échangés par jour, ou moins de 6 mois de trésorerie.
+3. Alpha, Radar et Veto débattent en deux tours : chacun défend une piste et attaque les autres, puis répond et choisit. Deux voix suffisent (`regles.compter_choix`). Sans majorité ou en cas de pannes, le Boss tranche.
+4. Les équipes étudient cette seule entreprise et votent. Un « non » ne fait jamais essayer la suivante : chercher jusqu'à obtenir un « oui » fausserait le résultat.
 
-`verdict` et `reponse` portent alors `etudiees` : liste de `{ticker, nom, raison}`. Une raison d'IA dont un chiffre n'est pas dans les données lues est remplacée par une phrase fixe. `comparaison.json` garde les fiches et les recherches. La recherche préalable est donnée aux équipes hors du dossier, car elle ne prouve aucun chiffre. Si le Boss tombe en panne, le titre retenu est celui qui a le moins d'alertes, puis le meilleur passé.
+`verdict` et `reponse` portent alors `etudiees` : liste de `{ticker, nom, raison}`. Une raison d'IA dont un chiffre n'est pas dans les données lues est remplacée par une phrase fixe. `comparaison.json` garde les fiches et les recherches. Le travail de Radar est donné aux équipes hors du dossier, car il ne prouve aucun chiffre. Si le Boss tombe en panne, le titre retenu est celui qui a le moins d'alertes, puis le meilleur passé. Le tri automatique (`marche scan`) tourne en parallèle uniquement pour le carnet, qui compare plus tard son premier titre au choix de la réunion.
 
 ## Débat avant le vote
 
@@ -128,7 +128,7 @@ Limites : `introuvable` n'est pas une preuve. Un titre nommé autrement dans la 
 
 Les six thèmes retiennent au plus 6 événements, classés par gravité puis par date : conflits (flux `full/crisis` et `full/middleeast` du catalogue World Monitor, repli BBC World), cyber (The Record, DataBreaches), séismes (USGS), catastrophes (GDACS), perturbations de ports (IMF PortWatch) et incidents maritimes (UKMTO, Crown copyright, Open Government Licence v3.0). Aucun code de World Monitor (AGPL) n'est copié ni exécuté.
 
-En recherche d'opportunité (`Reunion.chasser`), le Boss peut proposer une entreprise cotée directement exposée à un événement de `monde` à condition d'en expliquer le lien. Sur un titre demandé par son nom, les consignes demandent d'ignorer tout événement sans lien direct expliqué. Dans les prompts, les avis et votes utilisent les noms affichés dans `frontend/langues/` (Alpha, Radar, Veto, Boss, Vault, Oracle).
+Les consignes demandent d'ignorer tout événement sans lien direct expliqué. Dans les prompts, les avis et votes utilisent les noms affichés dans `frontend/langues/` (Alpha, Radar, Veto, Boss, Vault, Oracle).
 
 ## Contrat du carnet
 
@@ -141,7 +141,7 @@ En recherche d'opportunité (`Reunion.chasser`), le Boss peut proposer une entre
 | `retenu` | Ticker retenu par la réunion |
 | `votes` | `oui`, `non` ou `absent` pour chaque équipe |
 | `evenement` | `{texte, type, date, source, appris_le}` ou `null`. Radar donne `type` dans une liste fixe et `date` seulement si le jour exact est publié ; sinon `null` |
-| `essais` | Tickers des essais cliniques vus pendant la recherche, ou `null` |
+| `essais` | Anciennes lignes : tickers des essais cliniques vus pendant la recherche. `null` depuis que Radar propose les entreprises |
 
 `score` calcule sans rien écrire : `bilan.reunions` et `bilan.equipes` (contre le premier du tri, règle en tête de `carnet.py`, aucune conclusion sous 30 cas, puis « indecis » si l'écart peut venir du hasard), le détail par conseil dans `contre_tri` (rendement net du titre retenu et du premier du tri), et `suite_evenement` (rendement à 5 et 21 séances après la date de l'événement, ou après le jour où on l'a appris s'il était déjà passé).
 

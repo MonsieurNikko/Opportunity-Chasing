@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 import re
 import sys
 
-from backend import explication, textes
+from backend import chasse, explication, textes
 from backend.outils.marche import VOLATILITE_ABERRANTE_PCT
 from backend.regles import EQUIPES_PAR_TYPE, extraire_json, mise_valide, prix_valide, sans_champs
 
@@ -50,14 +50,13 @@ Réponds par un seul objet JSON, « sources » contenant les numéros des articl
     return x
 
 
-def marche(r, question: str, ticker: str | None, encoder, reduire) -> tuple[list, str]:
+def marche(r, question: str, ticker: str, encoder, reduire) -> tuple[list, str]:
     """(explication, nom). Les adresses des articles restent en Python : l'IA ne cite que des numéros."""
     with ThreadPoolExecutor(2) as ex:
-        t_prix = ex.submit(r.equipe, "quant", "lit_prix", r.script, "marche", "snapshot", ticker) if ticker else None
-        t_news = ex.submit(r.equipe, "veille", "lit_news" if ticker else "lit_news_monde",
-                           r.script, "veille", "news", *([ticker] if ticker else []))
-        prix, news = t_prix.result() if t_prix else None, t_news.result()
-    nom = ticker or question[:60]
+        t_prix = ex.submit(r.equipe, "quant", "lit_prix", r.script, "marche", "snapshot", ticker)
+        t_news = ex.submit(r.equipe, "veille", "lit_news", r.script, "veille", "news", ticker)
+        prix, news = t_prix.result(), t_news.result()
+    nom = ticker
     courbe = prix.pop("courbe", None) if prix else None
     if prix_valide(prix):
         nom = prix.get("nom") or ticker
@@ -137,6 +136,10 @@ def repondre(r, genre: str, question: str, ticker: str | None, montant: float | 
     elif genre == "definition":
         x = rediger(r, genre, encoder(question), "{}", set())
         etapes = [("reponse", x["texte"].strip() if x else textes.dire("rep_indisponible"), [])]
+    elif genre == "marche" and not ticker:  # question large : le rapport de Radar est la réponse
+        rapport = chasse.enqueter(r, question)
+        fait = rapport["faits"][0] if rapport else None
+        etapes = [("reponse", fait["texte"], chasse.liens(fait["sources"])) if fait else ("reponse", textes.dire("radar_panne"), [])]
     elif genre == "marche":
         etapes, nom = marche(r, question, ticker, encoder, reduire)
     elif manque:

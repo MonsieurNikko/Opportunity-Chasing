@@ -13,7 +13,7 @@ from tempfile import NamedTemporaryFile
 from urllib.parse import parse_qs, urlencode, urlsplit
 from xml.etree.ElementTree import ParseError
 
-from backend import reglages
+from backend import reglages, textes
 from backend.chemins import CACHE
 from backend.ia import claude
 from backend.outils import documents as lecture
@@ -67,6 +67,8 @@ MOTS_QUESTION = MOTS_VIDES | set(
     "impact impacts mondial mondiaux mondiale mondiales prochains prochaines mois "
     "actualité actualités nouvelle nouvelles actuel actuelle actuels actuelles aujourd hui "
     "qu se passe passer créer creer actus actu surveiller voir important importants importante importantes "
+    "ai investis trouve trouver moi où placer mon argent veux gagner vite penses achète acheter regarder donne donner "
+    "meilleur meilleure meilleurs meilleures action actions gambit euros "
     "économie économique économiques marché marchés financier financière financiers financières global globale".split())
 
 
@@ -295,9 +297,13 @@ def rechercher(question, collecte, *, repondre=None, complements=2, synthese_web
                             "Ne dis jamais qu'un événement cause un mouvement sans source qui le dit. "
                             "La dernière décision de la Fed, l'inflation américaine et le taux à 10 ans doivent figurer "
                             "dans les faits, ou leur absence dans les limites. "
-                            "Privilégie une douzaine de faits importants.")
-        bilan = appeler(equipe.ias[0][1], """Évalue si les documents répondent à la question.
-Résume en français les faits pertinents avec leurs identifiants de sources. Un titre est un signal,
+                            "Privilégie une douzaine de faits importants. "
+                            "Si la question demande où placer une somme, le lecteur a déjà choisi : il veut parier sur "
+                            "des entreprises précises, avec de l'argent qu'il peut perdre. Réponds par ce qui bouge dans "
+                            "le monde et par les entreprises que cela touche, avec leurs risques. Ne propose ni livret, "
+                            "ni fonds, ni épargne. Ni le prix d'une action ni son pays ne doivent guider le choix.")
+        bilan = appeler(equipe.ias[0][1], "Évalue si les documents répondent à la question.\n"
+                        f"Résume en {textes.langue(textes.langue_choisie())['nom'].lower()} " """les faits pertinents avec leurs identifiants de sources. Un titre est un signal,
 pas une confirmation. Un même titre relayé par plusieurs sites ne vaut qu'un seul signal.
 Regroupe les doublons et écarte les digressions. Garde les contradictions, les incertitudes
 et les faits peu repris s'ils changent la réponse. Distingue dates estimées et confirmées.

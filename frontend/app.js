@@ -30,7 +30,8 @@ const phrase = ({ code, params, texte = '' }) => Object.hasOwn(TEXTES.journal, c
   ? remplir(TEXTES.journal[code], { ...params, ...Object.fromEntries(['mise', 'perte'].filter(k => params?.[k] != null).map(k => [k, argent(k === 'perte' ? perteHaute(Number(params[k])) : Number(params[k]))])), equipes: Array.isArray(params?.equipes) ? params.equipes.map(k => NOMS[k] ?? k).join(', ') : undefined }) : texte;
 const COULEURS = { ...Object.fromEntries(Object.entries(EQUIPES).map(([k, e]) => [k, e.couleur])), decideur: '#d8b15c' };
 const element = (nom, texte, parent) => { const e = document.createElement(nom); if (texte) e.textContent = texte; parent?.append(e); return e; };
-const prixLocal = (prix, devise) => { try { return new Intl.NumberFormat(langue, { style: 'currency', currency: devise }).format(prix); } catch { return `${prix.toLocaleString(langue)} ${devise ?? ''}`.trim(); } };
+// GBp : des pence, pas des livres. Intl les lirait comme des livres.
+const prixLocal = (prix, devise) => { if (devise === 'GBp') { prix /= 100; devise = 'GBP'; } try { return new Intl.NumberFormat(langue, { style: 'currency', currency: devise, currencyDisplay: 'narrowSymbol' }).format(prix); } catch { return `${prix.toLocaleString(langue)} ${devise ?? ''}`.trim(); } };
 
 // ---------- Salle ----------
 const etiquettes = {};
@@ -125,15 +126,79 @@ async function jouer(l, ev, instantane) {
     if (type === 'vote') { salle?.voter(acteur, ev.vote, instantane); note(acteur, ''); $('phase').textContent = t('votent'); }
     else if (type === 'avis') { note(acteur, t(`avis_${ev.position}`)); $('phase').textContent = t('donnent_avis'); }
     noter(acteur, type === 'vote' ? `${t(ev.vote).toUpperCase()}. ${texte}` : texte);
-    if (!instantane && !l.rapide) {
-      dire(acteur, texte, ev.cible);
-      await attendre(l, Math.min(5200, 1700 + texte.length * 26));
-      if (!active(l)) return;
-      dire(null);
-    }
+    if (!await parler(l, acteur, texte, instantane, ev.cible)) return;
+  } else if (type === 'radar') {
+    montrerRadar(ev, texte);
+    noter(acteur, texte);
+    if (!await parler(l, acteur, texte, instantane)) return;
   } else if (type === 'verdict') await montrerVerdict(l, ev, texte, instantane);
   else if (type === 'reponse') await montrerReponse(l, ev, texte, instantane);
   else if (type === 'fin') terminer(texte);
+}
+
+// Une parole reste dans la bulle le temps de la lire. Faux si la lecture a changé entre-temps.
+async function parler(l, acteur, texte, instantane, cible) {
+  if (instantane || l.rapide) return true;
+  dire(acteur, texte, cible);
+  await attendre(l, Math.min(5200, 1700 + texte.length * 26));
+  if (!active(l)) return false;
+  dire(null);
+  return true;
+}
+
+// ---------- Radar : le rapport de recherche ----------
+let pisteParTicker = new Map();
+const site = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
+const pourcent = v => new Intl.NumberFormat(langue, { style: 'percent', signDisplay: 'always', maximumFractionDigits: 0 }).format(v / 100);
+// Une source par site. Les chiffres viennent de Yahoo, ajouté en dernier.
+function sourcesRadar(urls, yahoo) {
+  const candidates = (Array.isArray(urls) ? urls : []).map(url => ({ url, titre: site(url) }));
+  if (typeof yahoo === 'string') candidates.push({ url: yahoo, titre: 'Yahoo' });
+  const vus = new Set();
+  return candidates.filter(s => {
+    const nom = site(s.url);
+    if (typeof s.url !== 'string' || !/^https:\/\//.test(s.url) || !nom || vus.has(nom)) return false;
+    vus.add(nom); return true;
+  });
+}
+function montrerRadar(ev, reponse) {
+  $('radar-reponse').textContent = reponse;
+  ecrireSources(sourcesRadar(ev.sources), $('radar-sources'));
+  $('radar-pistes').replaceChildren(); $('radar-faits').replaceChildren(); $('radar-limites').replaceChildren();
+  pisteParTicker = new Map();
+  for (const p of ev.pistes) {
+    const li = element('li', '', $('radar-pistes')), c = p.chiffres && typeof p.chiffres === 'object' ? p.chiffres : {};
+    element('b', p.entreprise, li);
+    const raison = element('p', '', li); raison.className = 'raison';  // vide jusqu'au choix des équipes
+    const chiffres = [
+      Number.isFinite(c.prix) && prixLocal(c.prix, c.devise),
+      Number.isFinite(c.multiple_benefices) && t('radar_benefices', { n: c.multiple_benefices.toLocaleString(langue, { maximumFractionDigits: 1 }) }),
+      Number.isFinite(c.variation_1an_pct) && t('radar_variation', { n: pourcent(c.variation_1an_pct) })
+    ].filter(Boolean);
+    if (chiffres.length) element('p', chiffres.join(' · '), li);
+    if (typeof p.pourquoi === 'string' && p.pourquoi) element('p', p.pourquoi, li);
+    if (typeof p.risque === 'string' && p.risque) element('p', t('radar_risque', { risque: p.risque }), li);
+    const jour = /^\d{4}-\d\d-\d\d$/.test(p.date) && !Number.isNaN(Date.parse(p.date)) ? new Date(p.date).toLocaleDateString(langue, { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    element('p', jour ? [t('radar_date', { date: jour }), typeof p.evenement === 'string' ? p.evenement : ''].filter(Boolean).join('. ') : t('radar_date_inconnue'), li);
+    const sources = element('div', '', li); sources.className = 'sources';
+    ecrireSources(sourcesRadar(p.sources, c.source), sources);
+    pisteParTicker.set(p.ticker, raison);
+  }
+  for (const f of ev.faits) {
+    const li = element('li', '', $('radar-faits'));
+    element('p', f.texte, li);
+    const sources = element('div', '', li); sources.className = 'sources';
+    ecrireSources(sourcesRadar(f.sources), sources);
+  }
+  for (const limite of ev.limites) element('li', limite, $('radar-limites'));
+  $('radar-titre-limites').hidden = !ev.limites.length;
+  $('radar-tout').hidden = !(ev.faits.length || ev.limites.length);
+  $('radar').hidden = false;
+}
+function viderRadar() {
+  $('radar').hidden = true; $('radar-portee').textContent = ''; $('radar-reponse').textContent = '';
+  for (const id of ['radar-sources', 'radar-pistes', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
+  pisteParTicker = new Map();
 }
 
 // ---------- La télé et l'explication du Boss ----------
@@ -238,8 +303,11 @@ function montrerDisponible(d) {
 function montrerEtudiees(etudiees) {
   const liste = $('liste-etudiees'), lues = Array.isArray(etudiees) ? etudiees.filter(e => typeof e?.nom === 'string' && typeof e.raison === 'string') : [];
   liste.replaceChildren();
-  for (const e of lues) { const li = element('li', '', liste); element('b', e.nom, li); element('p', e.raison, li); }
-  $('etudiees').hidden = !lues.length;
+  // Une entreprise que Radar a déjà montrée garde sa raison sous sa piste, sans deuxième liste.
+  const restantes = [];
+  for (const e of lues) { const piste = pisteParTicker.get(e.ticker); if (piste) piste.textContent = e.raison; else restantes.push(e); }
+  for (const e of restantes) { const li = element('li', '', liste); element('b', e.nom, li); element('p', e.raison, li); }
+  $('etudiees').hidden = !restantes.length;
 }
 function montrerAppels(appels) {
   if (!appels.length) return;
@@ -294,6 +362,7 @@ async function montrerVerdict(l, ev, raison, instantane) {
   $('details').hidden = false;
   montrerDisponible(ev.disponible);
   montrerEtudiees(ev.etudiees);
+  $('radar-portee').textContent = t('radar_portee', { nom: ev.nom });
   montrerNote('');
   $('resultat').hidden = false;
   $('verdict').focus();
@@ -383,7 +452,7 @@ function ranger() {
 function preparer(l) {
   ranger();
   entreprise = null; question = ''; montrerNote(''); $('explique').hidden = true; $('passer').textContent = t('aller_verdict');
-  entreePrix = null;
+  entreePrix = null; viderRadar();
   $('suivi').classList.remove('instantane');
   $('annonce').textContent = '';
   $('etiquettes').classList.remove('la');

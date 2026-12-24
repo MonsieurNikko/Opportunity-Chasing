@@ -63,6 +63,20 @@ h2 { font-size: clamp(1.9rem, 2.7vw, 2.75rem); line-height: 1.04; letter-spacing
 #etudiees { margin-top: 1.5rem; max-width: 38ch; }
 #etudiees ul { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .6rem; }
 #etudiees p { color: var(--doux); line-height: 1.42; }
+#radar { margin-top: 1.5rem; max-width: 38ch; }
+#radar h3 { margin: 0 0 .1rem; font-size: 1.0625rem; font-weight: 700; color: var(--soleil); }
+#radar #radar-portee { margin-top: .3rem; color: var(--doux); }
+#radar #radar-reponse { margin-top: .6rem; color: var(--clair); line-height: 1.42; text-wrap: pretty; overflow-wrap: anywhere; }
+#radar ul { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .9rem; }
+#radar #radar-pistes { margin-top: 1.4rem; gap: 1.8rem; }
+#radar-pistes > li > b { font-size: 1.1875rem; }
+#radar-pistes > li > p { margin-top: .4rem; }
+#radar-pistes .raison:empty { display: none; }
+#radar-pistes .raison { color: var(--clair); }
+#radar li p { color: var(--doux); line-height: 1.42; overflow-wrap: anywhere; }
+#radar h4 { margin: 1rem 0 0; font-size: 1rem; font-weight: 700; }
+#radar .sources { display: flex; flex-wrap: wrap; gap: 0 .8rem; margin-top: .4rem; font-size: .9375rem; }
+#radar .sources a { color: var(--clair); text-underline-offset: .2em; }
 #mise-en-garde { margin-top: .7rem; font-size: .85em; font-weight: 700; }
 #resultat .boss { margin: 1.6rem 0 0; font-size: 1.35rem; font-weight: 700; }
 #explication { list-style: none; padding: 0; margin: .9rem 0 0; display: grid; gap: 1rem; max-width: 38ch; }
@@ -145,7 +159,7 @@ body[data-etat="boss"] #bulle::after { left: -21px; top: 42%; bottom: auto; bord
   body[data-etat="boss"] #toile { height: 34dvh; }
   body[data-etat="boss"] #bulle { position: static; width: auto; margin: 0 .75rem 1rem; padding: 1.15rem 1.25rem 1.3rem; font-size: 1.1875rem; }
   body[data-etat="boss"] #bulle > b { font-size: 1.5rem; }
-  body[data-etat="boss"]:has(#explique[hidden]) :is(#resultat, #details, #sujet, #phase) { display: none; }
+  body[data-etat="boss"]:has(#explique[hidden]) :is(#resultat, #radar, #details, #sujet, #phase) { display: none; }
   #suite { width: 100%; min-height: 48px; }
   .actions button { min-height: 44px; }
   dialog { padding: 1.25rem; }

@@ -119,6 +119,19 @@ def test_programme_en_erreur_refuse_meme_avec_un_vote(monkeypatch):
         processus.script("marche", "snapshot", "TEST")
 
 
+def faux_radar(*tickers, **plus):
+    """Un rapport de Radar qui propose ces titres. `plus` change une piste : AAA={"risque": "..."}."""
+    pistes = [{"entreprise": f"Société {t}", "ticker": t, "pourquoi": f"piste {t}", "risque": "Dette.", "date": "2099-01-05",
+               "evenement": "Résultats", "sources": ["https://www.x.test/a"], **plus.get(t, {})} for t in tickers]
+
+    def radar(question, cherche):
+        cherche()
+        return {"faits": [{"texte": "Oui, à suivre.", "sources": ["https://www.x.test/f"]}, {"texte": "Port fermé.", "sources": ["https://x.test/p"]}],
+                "pistes": pistes, "limites": ["Prévisions fragiles."], "a_verifier": "note interne",
+                "appels": [{"modele": "opus", "input_tokens": 9, "output_tokens": 3}]}
+    return radar
+
+
 def faux(vote_controle="oui", controle_muet=False, carnet=None, marche=None):
     def script(nom, *args):
         if nom == "carnet":
@@ -158,17 +171,17 @@ def test_chasse_et_reunion_transmettent_le_monde_et_les_noms_affiches(tmp_path):
 
     def claude(prompt, *_):
         boss.append(prompt)
-        return ['{"ticker": null}', '{"ticker": "TEST", "phrase": "Son port est fermé."}', '{"evenement": ""}', '{"pourquoi": {}}'][len(boss) - 1]
+        return ['{"ticker": null}', '{"pourquoi": {}}'][len(boss) - 1]
 
     def demander(role, prompt, dossier, etape):
         prompts[role, etape] = prompt
         return f["demander"](role, prompt, dossier, etape)
 
-    d = reunion.Reunion(tmp_path, demander, script, claude).tenir("Trouve une opportunité avec 150 €", 150)
+    d = reunion.Reunion(tmp_path, demander, script, claude, radar=faux_radar("TEST")).tenir("Trouve une opportunité avec 150 €", 150)
     assert d["ticker"] == "TEST" and d["verdict"] == "acheter"
-    for prompt in [boss[1], boss[-1], *prompts.values()]:
+    for prompt in [boss[-1], *prompts.values()]:
         assert '"ports":[{"titre":"Port fermé"}]' in prompt and "lien direct" in prompt
-    assert "directement exposée" in boss[1]
+    assert '"pourquoi":"piste TEST"' in prompts["quant", "avis"] and "note interne" not in "".join(prompts.values())
 
     def equipes(prompt, balise):
         return set(json.loads(prompt.split(f"<{balise}>")[1].split(f"</{balise}>")[0]))
@@ -493,7 +506,7 @@ def test_carnet_recoit_candidats_votes_et_evenement(tmp_path):
     carnet = []
     scan = {"ok": True, "candidats": [{"ticker": "PREM", "devise": "USD"}, {"ticker": "TEST", "devise": "EUR"}]}
     f = faux(carnet=carnet, controle_muet=True, marche={"scan": iter([scan])})
-    f["claude"] = lambda prompt, *_: '{"ticker": null}' if "symbole Yahoo Finance" in prompt else '{"ticker": "TEST"}'
+    f |= {"claude": lambda *_: '{"ticker": null}', "radar": faux_radar("TEST")}
     demander = f["demander"]
     url = "https://x.test/a"
     f["demander"] = lambda role, p, d, etape: json.dumps(

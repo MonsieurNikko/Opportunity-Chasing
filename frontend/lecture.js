@@ -14,7 +14,7 @@ function complet(ev, acteurs) {
     case 'travaille': case 'repos': case 'panne': case 'absent': case 'parole':
       return true;
     case 'appel':
-      return ['tri', 'debat', 'avis', 'vote', 'explication'].includes(ev.etape) && texte(ev.ia) && Boolean(ev.ia)
+      return ['recherche', 'tri', 'debat', 'avis', 'vote', 'explication'].includes(ev.etape) && texte(ev.ia) && Boolean(ev.ia)
         && typeof ev.ok === 'boolean' && montant(ev.duree)
         && [ev.entree, ev.sortie].every(n => n == null || (Number.isSafeInteger(n) && n > 0));
     case 'sujet':
@@ -27,6 +27,10 @@ function complet(ev, acteurs) {
       return DECISIONS.includes(ev.position);
     case 'vote':
       return VOTES.includes(ev.vote);
+    case 'radar':
+      return Array.isArray(ev.faits) && ev.faits.every(f => objet(f) && texte(f.texte))
+        && Array.isArray(ev.pistes) && ev.pistes.every(p => objet(p) && texte(p.entreprise) && Boolean(p.entreprise) && texte(p.ticker) && Boolean(p.ticker))
+        && Array.isArray(ev.limites) && ev.limites.every(texte);
     case 'reponse':
       return GENRES.includes(ev.genre) && Array.isArray(ev.explication);
     case 'verdict':

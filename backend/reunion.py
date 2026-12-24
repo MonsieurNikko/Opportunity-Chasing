@@ -93,14 +93,15 @@ def texte_json(x) -> str:
 class Reunion:
     roles = ROLES  # pour backend.chasse, qui ne peut pas importer ce module
 
-    def __init__(self, dossier: Path, demander=None, script=script, claude=None, noter=True, chercheur=None, debattre=None):
+    def __init__(self, dossier: Path, demander=None, script=script, claude=None, noter=True, radar=None, debattre=None):
         self.dossier, self.j = dossier, Journal(dossier)
         self.demander = demander or partial(ia.demander, journal=self.j)
         self.claude = claude or partial(ia.petite_tache, journal=self.j)
-        # Avec le web. Une fausse IA donnée par un test sert aussi ici : jamais d'appel réel par surprise.
-        self.chercheur = chercheur or ((lambda role, *a: claude(*a)) if claude else partial(ia.chercher, journal=self.j))
+        # Une fausse IA donnée par un test ne lance jamais le vrai Radar : sans `radar`, il est en panne.
+        self.radar = radar or (None if claude else chasse.radar_reel)
         self.debattre = debattre or (None if claude else partial(ia.debattre, journal=self.j))  # None : pas de tour de débat
         self.script, self.noter = script, noter
+        self.arret = "aucune_solide"
         self.etudiees, self.recherche = [], None  # remplis par backend.chasse quand aucune entreprise n'est nommée
         self.dispo = None  # {statut, date} une fois le titre cherché chez Trade Republic
 
@@ -163,7 +164,7 @@ Réponds par un seul objet JSON : {{"ticker": "..."|null, "montant": nombre|null
             return reponse.repondre(self, compris["type"], question, compris["ticker"], montant, texte_json, reduire)
         ticker = compris["ticker"] or chasse.chasser(self, question, montant, regles(), texte_json, reduire)
         if ticker is None:  # ni avis, ni vote, ni verdict
-            code = "tr_aucun" if self.etudiees and all(e["raison"] == textes.dire("ec_introuvable") for e in self.etudiees) else "aucune_solide"
+            code = "tr_aucun" if self.etudiees and all(e["raison"] == textes.dire("ec_introuvable") for e in self.etudiees) else self.arret
             return reponse.publier(self, "aucun_titre", question, question[:60], [("reponse", textes.dire(code), [])], etudiees=self.etudiees)
         self.j("sujet", "decideur", ticker, ticker=ticker, montant=montant)
 
@@ -355,7 +356,7 @@ Utilise les codes uniquement dans « cible » ({cibles}).
                 args.append(f"--montant={achat['mise_eur']}")
             url = next((x["url"] for x in d["liens"]), None)
             args.append("--reunion=" + json.dumps({  # court et en ASCII : limite de ligne de commande de Windows
-                "essais": getattr(self, "essais", None), "candidats": getattr(self, "candidats", None),  # None : titre demandé par son nom, pas de tri
+                "candidats": getattr(self, "candidats", None),  # None : titre demandé par son nom, pas de tri
                 "votes": {r: (v or {}).get("vote", "absent") for r, v in votes.items()},
                 **{k: (avis.get("veille") or {}).get(k) for k in ("evenement", "evenement_date", "evenement_type")},
                 "source": url if url and len(url) <= 2000 else None}))

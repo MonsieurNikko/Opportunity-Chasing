@@ -54,3 +54,12 @@ test('écarte les étiquettes qui se touchent, sans bouger les autres', () => {
   const r = ecarter([b(100, 10), b(110, 15), b(120, 20), b(300, 12), b(100, 10, 0)]);
   assert.deepEqual(r.map(e => e.y), [10, 33, 56, 12, 10]);
 });
+
+test('accepte un rapport Radar et une étape « recherche », refuse une piste sans ticker', () => {
+  const piste = { entreprise: 'Sanofi', ticker: 'SAN.PA', pourquoi: 'x', risque: 'y', date: '', evenement: '', sources: [], chiffres: { prix: 100.8, devise: 'EUR' } };
+  const radar = { n: 6, t: 1, type: 'radar', acteur: 'veille', texte: 'Réponse.', faits: [{ texte: 'Fait', sources: ['https://a.fr/x'] }], pistes: [piste], limites: ['Limite'] };
+  const appel = { n: 10, t: 1, type: 'appel', acteur: 'veille', texte: '', etape: 'recherche', ia: 'claude/sonnet', ok: true, duree: 2, entree: null, sortie: null };
+  const lot = lireLot([radar, { ...radar, n: 7, pistes: [{ ...piste, ticker: '' }] }, { ...radar, n: 8, faits: [null] }, { ...radar, n: 9, limites: [3] }, appel], 0, acteurs);
+  assert.deepEqual(lot.valides.map(e => e.n), [6, 10]);
+  assert.equal(lot.ignores.length, 3);
+});
