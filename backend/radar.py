@@ -297,11 +297,13 @@ def rechercher(question, collecte, *, repondre=None, complements=2, synthese_web
                             "Ne dis jamais qu'un événement cause un mouvement sans source qui le dit. "
                             "La dernière décision de la Fed, l'inflation américaine et le taux à 10 ans doivent figurer "
                             "dans les faits, ou leur absence dans les limites. "
-                            "Privilégie une douzaine de faits importants. "
+                            "Classe les faits du plus utile au moins utile pour le lecteur. Regroupe les taux et l'inflation "
+                            "en un seul fait qui dit ce que cela change pour les actions et donne les prochaines dates connues. "
                             "Si la question demande où placer une somme, le lecteur a déjà choisi : il veut parier sur "
                             "des entreprises précises, avec de l'argent qu'il peut perdre. Réponds par ce qui bouge dans "
                             "le monde et par les entreprises que cela touche, avec leurs risques. Ne propose ni livret, "
-                            "ni fonds, ni épargne. Ni le prix d'une action ni son pays ne doivent guider le choix.")
+                            "ni fonds, ni épargne. Ni le prix d'une action ni son pays ne doivent guider le choix. "
+                            "Si des actions coûtent plus que la somme, nomme-les toutes dans limites et dis qu'il faut un courtier qui vend des fractions d'action.")
         bilan = appeler(equipe.ias[0][1], "Évalue si les documents répondent à la question.\n"
                         f"Résume en {textes.langue(textes.langue_choisie())['nom'].lower()} " """les faits pertinents avec leurs identifiants de sources. Un titre est un signal,
 pas une confirmation. Un même titre relayé par plusieurs sites ne vaut qu'un seul signal.
@@ -318,12 +320,14 @@ dans manque. Laisse manque vide si aucun complément ne peut améliorer utilemen
 Le lecteur est un débutant qui s'intéresse à la bourse. Un secteur (la santé, l'énergie…) désigne ses entreprises cotées. Écarte une nouvelle qui ne peut pas toucher d'entreprise cotée. Pour un secteur, couvre ses principales entreprises, les bénéfices attendus, le niveau des prix en bourse et les risques. Donne aussi les grandes nouvelles des deux dernières semaines : autorisations, rachats, échecs.
 Place un fait sur le contexte général : dernière décision de la banque centrale, inflation, et ce que cela change pour ce secteur.
 Le lecteur ne voit pas les documents : ne parle jamais de dossier, de cours fournis ni de vérification à faire dans les faits, les pistes ou les limites. Mets cela dans manque. Un doute qui compte pour le lecteur se dit clairement dans limites.
-Le premier fait répond directement à la question, en une ou deux phrases.
-Phrases courtes, mots simples, explique chaque terme technique. Deux ou trois phrases par fait.
+Le premier fait répond directement à la question, en deux ou trois phrases courtes : ce qui se passe, puis, s'il y a des pistes, celle que les sources appuient le mieux parmi celles étudiées, et pourquoi. Ne la présente pas comme la meilleure.
+Phrases courtes, mots simples, explique chaque terme technique. Une idée par phrase, 20 mots au plus, trois phrases au plus par fait et par champ d'une piste. Huit faits au plus : écarte ceux qui ne changent pas la conclusion.
+Pas de nom de molécule, d'essai ou de produit sans dire à quoi il sert. Une piste se comprend sans avoir lu les faits.
+Dates à part, deux chiffres au plus par fait et par champ d'une piste : garde ceux qui changent la conclusion et dis ce qu'ils veulent dire.
 Une hausse ou une baisse prévue donne son niveau et sa date de départ, dans les faits, les pistes et les limites. Si l'entreprise n'a pas donné de chiffre, écris « sans chiffre annoncé ». Sinon ne la cite pas.
 Ne donne jamais le PER d'une entreprise précise, ni dans un fait ni dans une piste : le programme l'ajoute. Celui d'un secteur est utile.
-Si plusieurs pistes dépendent du même thème, dis dans limites qu'elles peuvent baisser ensemble.
-Termine par zéro à cinq pistes : des entreprises cotées précises à regarder, jamais un fonds, reliées aux faits. ticker : symbole Yahoo Finance de la place principale, avec son suffixe (Sanofi : SAN.PA, car SAN est Santander ; ASML : ASML.AS ; Apple : AAPL). pourquoi : ce qui se passe maintenant. risque : ce qui pourrait mal tourner. date : prochaine date connue au format AAAA-MM-JJ, sinon vide ; evenement : ce qui est prévu ce jour-là. Zéro piste est une bonne réponse si rien n'est solide. N'écris jamais d'acheter, de vendre ou d'attendre.
+Au plus deux pistes par thème (l'intelligence artificielle, l'obésité, le pétrole…). Si plusieurs pistes dépendent du même thème, dis dans limites qu'elles peuvent baisser ensemble.
+Termine par zéro à cinq pistes : des entreprises cotées précises à regarder, jamais un fonds, reliées aux faits. ticker : symbole Yahoo Finance de la place principale, avec son suffixe (Sanofi : SAN.PA, car SAN est Santander ; ASML : ASML.AS ; Apple : AAPL) ; pour une entreprise d'Asie aussi cotée à New York, le symbole de New York (TSMC : TSM). Classe-les de la mieux à la moins bien appuyée par les sources. pourquoi : ce qui se passe maintenant, puis ce qui pourrait encore faire monter l'action, et si une forte hausse récente en tient peut-être déjà compte. risque : ce qui pourrait mal tourner. date : prochaine date connue au format AAAA-MM-JJ, sinon vide ; evenement : ce qui est prévu ce jour-là. Zéro piste est une bonne réponse si rien n'est solide. N'écris jamais d'acheter, de vendre ou d'attendre.
 Uniquement du JSON, sans URL dans le texte :
 {"faits":[{"texte":"...","sources":[1]}],"limites":["..."],"manque":"","pistes":[{"entreprise":"...","ticker":"...","pourquoi":"...","risque":"...","date":"","evenement":"...","sources":[1]}]}""" + "\n" + instruction,
                         en_lignes(),
