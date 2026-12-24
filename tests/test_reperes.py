@@ -184,10 +184,10 @@ def test_completer_delai_depasse_garde_les_pistes(monkeypatch):
     monkeypatch.setattr(rp, "DELAI_COMPLETION", 0.2)
     monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(Ticker=Ticker))
     try:
-        gardees, retirees = rp.completer([dict(entreprise="Nom", ticker="LENT"), dict(entreprise="Nom", ticker="OK")])
+        gardees, retirees = rp.completer([dict(entreprise="Nom", ticker="OK"), dict(entreprise="Nom", ticker="LENT")])
     finally:
         bloque.set()
-    assert retirees == [] and [("chiffres" in p) for p in gardees] == [False, True]
+    assert retirees == [] and [("chiffres" in p) for p in gardees] == [True, False]
 
 
 def test_nom_de_la_piste_et_nom_yahoo():

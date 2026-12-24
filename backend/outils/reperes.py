@@ -6,7 +6,6 @@ Ne rend que des textes et des liens, et n'écrit aucun fichier."""
 import math
 import re
 import threading
-import time
 import unicodedata
 from datetime import datetime, timezone
 from urllib.parse import quote
@@ -201,21 +200,18 @@ def completer(pistes):
         return pistes, []
 
     lues = [None] * len(pistes)
-    rang = iter(range(len(pistes)))
 
     def lire():
-        for i in rang:
+        # L'une après l'autre : en parallèle, Yahoo refuse parfois une connexion et le fil reste bloqué dessus.
+        for i, piste in enumerate(pistes):
             try:
-                lues[i] = dict(yf.Ticker(pistes[i]["ticker"]).info)
+                lues[i] = dict(yf.Ticker(piste["ticker"]).info)
             except Exception:  # panne : la piste reste, sans chiffres
                 pass
 
-    fils = [threading.Thread(target=lire, daemon=True) for _ in range(min(5, len(pistes)))]
-    for fil in fils:
-        fil.start()
-    fin = time.monotonic() + DELAI_COMPLETION
-    for fil in fils:
-        fil.join(max(0, fin - time.monotonic()))
+    fil = threading.Thread(target=lire, daemon=True)
+    fil.start()
+    fil.join(DELAI_COMPLETION)
     gardees, retirees = [], []
     aujourdhui = datetime.now(timezone.utc).date()
     for piste, info in zip(pistes, list(lues)):

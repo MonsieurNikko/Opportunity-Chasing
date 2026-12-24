@@ -312,8 +312,11 @@ dans manque. Laisse manque vide si aucun complément ne peut améliorer utilemen
 Le lecteur est un débutant qui s'intéresse à la bourse. Un secteur (la santé, l'énergie…) désigne ses entreprises cotées. Écarte une nouvelle qui ne peut pas toucher d'entreprise cotée. Pour un secteur, couvre ses principales entreprises, les bénéfices attendus, le niveau des prix en bourse et les risques. Donne aussi les grandes nouvelles des deux dernières semaines : autorisations, rachats, échecs.
 Place un fait sur le contexte général : dernière décision de la banque centrale, inflation, et ce que cela change pour ce secteur.
 Le lecteur ne voit pas les documents : ne parle jamais de dossier, de cours fournis ni de vérification à faire dans les faits, les pistes ou les limites. Mets cela dans manque. Un doute qui compte pour le lecteur se dit clairement dans limites.
+Le premier fait répond directement à la question, en une ou deux phrases.
 Phrases courtes, mots simples, explique chaque terme technique. Deux ou trois phrases par fait.
-Une hausse ou une baisse prévue donne son niveau et sa date de départ. Sinon ne la cite pas.
+Une hausse ou une baisse prévue donne son niveau et sa date de départ, dans les faits, les pistes et les limites. Si l'entreprise n'a pas donné de chiffre, écris « sans chiffre annoncé ». Sinon ne la cite pas.
+Ne donne jamais le PER d'une entreprise précise, ni dans un fait ni dans une piste : le programme l'ajoute. Celui d'un secteur est utile.
+Si plusieurs pistes dépendent du même thème, dis dans limites qu'elles peuvent baisser ensemble.
 Termine par zéro à cinq pistes : des entreprises cotées précises à regarder, jamais un fonds, reliées aux faits. ticker : symbole Yahoo Finance de la place principale, avec son suffixe (Sanofi : SAN.PA, car SAN est Santander ; ASML : ASML.AS ; Apple : AAPL). pourquoi : ce qui se passe maintenant. risque : ce qui pourrait mal tourner. date : prochaine date connue au format AAAA-MM-JJ, sinon vide ; evenement : ce qui est prévu ce jour-là. Zéro piste est une bonne réponse si rien n'est solide. N'écris jamais d'acheter, de vendre ou d'attendre.
 Uniquement du JSON, sans URL dans le texte :
 {"faits":[{"texte":"...","sources":[1]}],"limites":["..."],"manque":"","pistes":[{"entreprise":"...","ticker":"...","pourquoi":"...","risque":"...","date":"","evenement":"...","sources":[1]}]}""" + "\n" + instruction,
@@ -437,6 +440,10 @@ Si rien n'est vérifiable, retourne une liste vide. Uniquement du JSON :
                     date.fromisoformat(piste["date"]) - date.fromisoformat(chiffres["resultats"])).days <= 7:
                 # même rendez-vous : la date sourcée de la piste l'emporte sur celle de Yahoo
                 piste["chiffres"] = {k: v for k, v in chiffres.items() if not k.startswith("resultats")}
+            elif piste["date"] and chiffres.get("resultats") and chiffres["resultats"] < piste["date"]:
+                piste.update(date=chiffres["resultats"], evenement="Prochains résultats"
+                             + (" (date estimée)" if chiffres["resultats_estimes"] else "")
+                             + (f". Ensuite, le {piste['date']} : {piste['evenement']}" if piste["evenement"] else ""))
     return dict(date=date.today().isoformat(), faits=bilan["faits"], pistes=bilan["pistes"],
                 a_verifier=bilan["manque"],  # pour l'équipe, pas pour le lecteur
                 limites=bilan["limites"] + limites,
