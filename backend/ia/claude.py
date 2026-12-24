@@ -5,20 +5,38 @@ Ne choisit pas quand prendre le relais et n'écrit aucun fichier."""
 
 from __future__ import annotations
 
-from pathlib import Path
 import shutil
 
-from backend.processus import executer
+from backend.processus import EchecCommande, executer
 from backend.regles import extraire_json
 
 
-def repondre(prompt: str, *, consigne: Path | None = None, outils: str = "", agent: str = "", modele: str = "", delai: int = 420) -> str:
+def relever(sortie, usage):
+    try:
+        d = extraire_json(sortie, "usage")["usage"]
+    except RuntimeError:
+        return
+    if usage is None or not isinstance(d, dict):
+        return
+    entrees = [d.get("input_tokens"), d.get("cache_creation_input_tokens", 0), d.get("cache_read_input_tokens", 0)]
+    if all(type(n) is int and n >= 0 for n in entrees):
+        usage["input_tokens"] = sum(entrees)
+    usage["output_tokens"] = d.get("output_tokens")
+
+
+def repondre(prompt: str, *, usage: dict | None = None, outils: str = "", agent: str = "", modele: str = "", delai: int = 420) -> str:
     """Claude sans accès au PC : au plus la recherche web. La consigne passe par l'entrée standard."""
     cmd = [shutil.which("claude") or "claude", "-p", "--model", modele or "sonnet", "--tools", outils, "--strict-mcp-config",
            "--setting-sources", "", "--no-session-persistence", "--output-format", "json"]
     if outils:
         cmd += ["--allowedTools", outils]
-    d = extraire_json(executer(cmd, prompt, delai=delai), "result")
+    try:
+        sortie = executer(cmd, prompt, delai=delai)
+    except EchecCommande as e:
+        relever(e.sortie, usage)
+        raise
+    relever(sortie, usage)
+    d = extraire_json(sortie, "result")
     if d.get("is_error"):
         raise RuntimeError(str(d["result"])[:200])
     return d["result"]

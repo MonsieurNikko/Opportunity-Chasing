@@ -72,6 +72,12 @@ summary::-webkit-details-marker { display: none; }
 #detail h3 { font-size: 1.05rem; margin: 1rem 0 .15rem; }
 #detail p { color: var(--doux); overflow-wrap: anywhere; }
 #detail a { color: var(--clair); text-underline-offset: .2em; }
+#detail table { width: 100%; margin-top: 1rem; border-collapse: collapse; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+#detail caption { text-align: left; font-size: 1.05rem; font-weight: 700; }
+#detail :is(th, td) { text-align: right; padding: .45rem 0 .45rem .45rem; border-bottom: 1px solid var(--creux); }
+#detail th:first-child { text-align: left; padding-left: 0; overflow-wrap: anywhere; }
+#detail td { white-space: nowrap; }
+#detail th span { display: block; color: var(--doux); font-weight: 500; }
 
 #journal { list-style: none; padding: 0; margin: 1.75rem 0; display: grid; gap: .7rem; }
 #journal li { display: grid; gap: .15rem; animation: ligne .35s var(--doux-sortie); }
@@ -136,7 +142,7 @@ body[data-etat="boss"] #bulle::after { left: -21px; top: 42%; bottom: auto; bord
   body[data-etat="boss"] #toile { height: 34dvh; }
   body[data-etat="boss"] #bulle { position: static; width: auto; margin: 0 .75rem 1rem; padding: 1.15rem 1.25rem 1.3rem; font-size: 1.1875rem; }
   body[data-etat="boss"] #bulle > b { font-size: 1.5rem; }
-  body[data-etat="boss"]:has(#explique[hidden]) :is(#resultat, #sujet, #phase) { display: none; }
+  body[data-etat="boss"]:has(#explique[hidden]) :is(#resultat, #details, #sujet, #phase) { display: none; }
   #suite { width: 100%; min-height: 48px; }
   .actions button { min-height: 44px; }
   dialog { padding: 1.25rem; }

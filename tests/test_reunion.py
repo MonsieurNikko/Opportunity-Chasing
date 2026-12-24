@@ -355,6 +355,72 @@ def test_qwen_eteint_ou_illisible_passe_le_relais(monkeypatch, tmp_path):
         assert "RELAIS" in ia.petite_tache("p")
 
 
+def test_appels_du_boss_avec_relais(monkeypatch, tmp_path):
+    heure = [0]
+    monkeypatch.setattr(ia.time, "monotonic", lambda: heure[0])
+    monkeypatch.setattr(ia.reglages, "actuels", lambda: ia.reglages.Reglages("fr", "", 60, {
+        "decideur": ia.reglages.Equipe((("claude", "opus"), ("claude", "sonnet")), 60)}))
+
+    def executer(cmd, prompt, **options):
+        heure[0] += 2
+        if "opus" in cmd:
+            return '{"result":"illisible","usage":{"input_tokens":12,"output_tokens":3}}'
+        return json.dumps({"result": '{"ticker":null}', "usage": {"input_tokens": 15}})
+
+    monkeypatch.setattr(ia.claude, "executer", executer)
+    r = reunion.Reunion(tmp_path)
+    assert r.comprendre("question")["ticker"] is None
+    essais = [json.loads(x) for x in r.j.chemin.read_text(encoding="utf-8").splitlines()]
+    assert [(e["ia"], e["ok"], e["entree"], e["sortie"]) for e in essais] == [
+        ("claude/opus", False, 12, 3), ("claude/sonnet", True, 15, None)]
+    assert all((e["type"], e["acteur"], e["etape"], e["duree"]) == ("appel", "decideur", "tri", 2) for e in essais)
+
+
+@pytest.mark.parametrize("autre, attendu", [("ailleurs", 42), ("ici", None)])
+def test_agent_run_ne_compte_que_son_appel_meme_en_echec(monkeypatch, tmp_path, autre, attendu):
+    monkeypatch.setenv("AGENTS_HOME", str(tmp_path))
+    registre = tmp_path / "ledger.jsonl"
+    registre.write_text('{"id":"autre"}\n', encoding="utf-8")
+
+    def executer(cmd, **options):
+        with registre.open("a", encoding="utf-8") as f:
+            for identifiant, n in (("ici", 42), (autre, 99)):
+                print(json.dumps({"id": identifiant, "agent": "codex", "usage": {"input_tokens": n, "output_tokens": 0}}), file=f)
+        raise processus.EchecCommande("panne", "[agent-run ici codex error exit=1 1s thread=null out_tokens=0 files=0]")
+
+    monkeypatch.setattr(ia.agent_run, "executer", executer)
+    monkeypatch.setattr(ia.reglages, "actuels", lambda: ia.reglages.Reglages("fr", "", 60, {
+        "quant": ia.reglages.Equipe((("codex", ""),), 60)}))
+    r = reunion.Reunion(tmp_path)
+    with pytest.raises(RuntimeError, match="panne"):
+        r.demander("quant", "p", tmp_path, "vote")
+    e = json.loads(r.j.chemin.read_text(encoding="utf-8"))
+    assert (e["acteur"], e["etape"], e["ok"], e["entree"], e["sortie"]) == ("quant", "vote", False, attendu, None)
+
+
+def test_tokens_de_claude_sur_erreur_et_relais_qwen(monkeypatch, tmp_path):
+    from io import BytesIO
+    from types import SimpleNamespace
+
+    def panne(*args, **options):
+        raise processus.EchecCommande("panne", '{"usage":{"input_tokens":10,"cache_read_input_tokens":22,"output_tokens":5}}')
+
+    reglages = ia.reglages.Reglages("fr", "http://localhost", 60, {
+        "decideur": ia.reglages.Equipe((("claude", "opus"), ("qwen", "")), 60)})
+    monkeypatch.setattr(ia.reglages, "actuels", lambda: reglages)
+    monkeypatch.setattr(ia.qwen, "actuels", lambda: reglages)
+    monkeypatch.setattr(ia.claude, "executer", panne)
+    reponses = iter([b'{"data":[{}]}', json.dumps({"choices": [{"message": {"content": '{"texte":"ok"}'}}],
+                     "usage": {"prompt_tokens": 25, "completion_tokens": 2}}).encode()])
+    ouvrir = lambda *a, **k: BytesIO(next(reponses))
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *_: SimpleNamespace(open=ouvrir))
+    r = reunion.Reunion(tmp_path)
+    r.claude("question", "texte", 90)
+    essais = [json.loads(x) for x in r.j.chemin.read_text(encoding="utf-8").splitlines()]
+    assert [(e["etape"], e["ia"], e["ok"], e["entree"], e["sortie"]) for e in essais] == [
+        ("explication", "claude/opus", False, 32, 5), ("explication", "qwen", True, 25, 2)]
+
+
 def test_un_delai_total_borne_toutes_les_ia(monkeypatch):
     heure, recus = [0.0], []
     def lente(prompt, *, delai, **_):

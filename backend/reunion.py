@@ -8,14 +8,14 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
+from functools import partial
 import json
 import math
 from pathlib import Path
 import sys
 
-from backend import explication, reponse, textes
+from backend import explication, ia, reponse, textes
 from backend.chemins import EVALUATION, REUNIONS
-from backend.ia import demander, petite_tache
 from backend.journal import Journal, ecrire
 from backend.outils.veille import verifier_ticker
 from backend.processus import script
@@ -79,13 +79,15 @@ def reduire(x, maximum: int = 20):
 
 def texte_json(x) -> str:
     """Sans « < », un texte ne peut pas fermer la balise qui l'entoure. Le JSON garde le même sens."""
-    return json.dumps(x, ensure_ascii=False).replace("<", "\\u003c")
+    return json.dumps(x, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 
 
 class Reunion:
-    def __init__(self, dossier: Path, demander=demander, script=script, claude=petite_tache, noter=True):
+    def __init__(self, dossier: Path, demander=None, script=script, claude=None, noter=True):
         self.dossier, self.j = dossier, Journal(dossier)
-        self.demander, self.script, self.claude, self.noter = demander, script, claude, noter
+        self.demander = demander or partial(ia.demander, journal=self.j)
+        self.claude = claude or partial(ia.petite_tache, journal=self.j)
+        self.script, self.noter = script, noter
         self.dispo = None  # {statut, date} une fois le titre cherché chez Trade Republic
 
     def equipe(self, acteur: str, code: str, fonction, *args):

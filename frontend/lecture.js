@@ -13,6 +13,10 @@ function complet(ev, acteurs) {
   switch (ev.type) {
     case 'travaille': case 'repos': case 'panne': case 'absent': case 'parole':
       return true;
+    case 'appel':
+      return ['tri', 'avis', 'vote', 'explication'].includes(ev.etape) && texte(ev.ia) && Boolean(ev.ia)
+        && typeof ev.ok === 'boolean' && montant(ev.duree)
+        && [ev.entree, ev.sortie].every(n => n == null || (Number.isSafeInteger(n) && n > 0));
     case 'sujet':
       return texte(ev.ticker) && Boolean(ev.ticker);
     case 'entreprise':

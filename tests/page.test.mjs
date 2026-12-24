@@ -108,6 +108,24 @@ test('reprend le résultat déjà fini dès le premier lot', async contexte => {
   assert.equal(document.activeElement, ids.verdict);
   assert.match(ids.chiffres.children[1].textContent, /0,30\s€/);
   assert.equal(ids.chiffres.children[3].textContent, 'toute ta mise');
+  assert.equal(ids.detail.children.length, 0);
+});
+
+test('le détail distingue la tentative ratée du relais, même sans vote', async contexte => {
+  const appel = { n: 2, t: 1, type: 'appel', acteur: 'decideur', texte: '', etape: 'tri', ia: 'qwen',
+    ok: false, duree: 1.5, entree: null, sortie: null };
+  const relais = { ...appel, n: 3, ok: true, ia: 'claude/opus', entree: 350, sortie: 24 };
+  for (const resultat of [verdict, { ...verdict, type: 'reponse', genre: 'definition', explication: [] }, null]) {
+    const evenements = [debut, appel, relais, resultat, fin].filter(Boolean);
+    const { ids } = await ouvrir(contexte, { [etat()]: lot(evenements) }, id);
+    assert.equal(ids.details.hidden, false);
+    const lignes = ids.detail.lastChild.lastChild.children;
+    assert.deepEqual(lignes.map(l => l.children.map(e => e.textContent)), [
+      ['Boss, tri', '1,5 s', 'Inconnu', 'Inconnu'], ['Boss, tri', '1,5 s', '350', '24']
+    ]);
+    assert.match(lignes[0].children[0].lastChild.textContent, /Qwen.*échec/);
+    assert.equal(lignes[1].children[0].lastChild.textContent, 'Claude Opus');
+  }
 });
 
 test('reprend le direct après une ligne ignorée et garde le prix sans 3D', async contexte => {

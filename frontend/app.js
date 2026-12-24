@@ -221,6 +221,26 @@ function montrerDisponible(d) {
   $('disponible').textContent = texte;
   $('disponible').hidden = !texte;
 }
+function montrerAppels(appels) {
+  if (!appels.length) return;
+  const table = element('table', '', $('detail'));
+  element('caption', t('appels_ia'), table);
+  const titres = element('tr', '', element('thead', '', table));
+  for (const titre of ['appel', 'duree', 'entree', 'sortie']) element('th', t(titre), titres).scope = 'col';
+  const corps = element('tbody', '', table);
+  for (const a of appels) {
+    const ligne = element('tr', '', corps);
+    const nom = element('th', t('appel_equipe', { equipe: NOMS[a.acteur], etape: t(a.etape) }), ligne);
+    nom.scope = 'row';
+    const ia = nomIA(a.ia).split(',')[0];
+    element('span', a.ok ? ia : t('appel_echec', { ia }), nom);
+    const n = a.duree.toLocaleString(langue, { maximumFractionDigits: a.duree < 1 ? 3 : 1 });
+    element('td', t('secondes', { n }), ligne);
+    for (const n of [a.entree, a.sortie]) element('td', n?.toLocaleString(langue) ?? t('inconnu'), ligne);
+  }
+  $('details').hidden = false;
+}
+
 async function montrerVerdict(l, ev, raison, instantane) {
   document.body.dataset.etat = 'verdict';
   dire(null);
@@ -238,7 +258,7 @@ async function montrerVerdict(l, ev, raison, instantane) {
   const perteAffichee = perte === null ? t('toute_mise') : euros(perte, langue);
   if (miseAffichee !== null) ligne(t('mise'), miseAffichee);
   if (achat) ligne(t('peut_perdre'), perteAffichee);
-  const d = $('detail'); d.replaceChildren();
+  const d = $('detail');
   const bloc = (titre, texte) => { if (texte) { element('h3', titre, d); element('p', texte, d); } };
   for (const [r, v] of Object.entries(ev.votes)) bloc(`${NOMS[r]} : ${v ? t(v.vote) : t('pas_de_vote')}`, v?.phrase || (v ? '' : t('aucun_vote')));
   bloc(t('risque'), ev.risque);
@@ -250,6 +270,7 @@ async function montrerVerdict(l, ev, raison, instantane) {
     for (const l of ev.liens) if (typeof l?.url === 'string' && /^https:\/\//.test(l.url)) { const a = element('a', l.titre || l.url, element('p', '', d)); a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
   }
   $('resultat').classList.remove('reponse');
+  montrerAppels(l.appels);
   $('details').hidden = false;
   montrerDisponible(ev.disponible);
   montrerNote('');
@@ -278,8 +299,8 @@ async function montrerReponse(l, ev, raison, instantane) {
   $('verdict').textContent = titre;
   $('verdict').classList.toggle('sans-animation', instantane);
   $('annonce').textContent = note ? `${titre}. ${note}` : titre;
-  $('chiffres').replaceChildren(); $('detail').replaceChildren();
-  $('details').hidden = true;
+  $('chiffres').replaceChildren();
+  montrerAppels(l.appels);
   montrerDisponible();
   montrerNote(note);
   $('resultat').classList.add('reponse');
@@ -292,6 +313,7 @@ async function montrerReponse(l, ev, raison, instantane) {
 }
 
 function terminer(texte) {
+  if ($('resultat').hidden) montrerAppels(lecture.appels);
   if (!lecture.explique) dire(null);
   if (texte) { $('phase').textContent = texte; noter(null, texte); }
   for (const c of ACTEURS) { salle?.etat(c, 'repos'); etiquettes[c].e.classList.remove('pense'); }
@@ -304,9 +326,9 @@ function terminer(texte) {
 // ---------- Commandes ----------
 let lecture;
 const active = l => lecture === l;
-function remplacer(mode, source) {
+function remplacer(mode, source, appels = []) {
   const ancienne = lecture;
-  lecture = { mode, source, controle: new AbortController(), dernier: 0 };
+  lecture = { mode, source, controle: new AbortController(), dernier: 0, appels };
   ancienne?.controle.abort();
   ancienne?.couper?.();
   return lecture;
@@ -345,6 +367,7 @@ function preparer(l) {
   $('etiquettes').classList.remove('la');
   for (const { e, note } of Object.values(etiquettes)) { e.className = 'etiquette'; note.textContent = ''; }
   $('journal').replaceChildren(); $('resultat').hidden = true; $('drapeau').hidden = true;
+  $('detail').replaceChildren(); $('details').hidden = true;
   $('sujet').textContent = t('reunion');
   $('phase').textContent = l.mode === 'replay' ? t('replay_charge') : '';
   $('demande').hidden = true; $('suivi').hidden = false;
@@ -363,6 +386,7 @@ async function derouler(l, evenements, instantane = false) {
   if (lot.valides.length) $('suivi').classList.toggle('instantane', instantane);
   let avant = null;
   for (const ev of lot.valides) {
+    if (ev.type === 'appel') { l.appels.push(ev); continue; }
     if (l.mode === 'replay' && !l.rapide && avant !== null) {
       await attendre(l, Math.min(2600, Math.max(0, (ev.t - avant) * 1000)));
       if (!active(l)) return;
@@ -470,7 +494,7 @@ $('animer').addEventListener('click', () => { localStorage.setItem('animations',
 $('passer').addEventListener('click', () => { lecture.rapide = true; lecture.couper?.(); });
 $('arreter').addEventListener('click', async () => {
   if ($('arreter').disabled) return;
-  const l = remplacer('direct', lecture.source);
+  const l = remplacer('direct', lecture.source, lecture.appels);
   $('arreter').disabled = true;
   $('phase').textContent = t('reunion_arretee');
   ($('resultat').hidden ? $('sujet') : $('verdict')).focus();
@@ -487,7 +511,7 @@ $('arreter').addEventListener('click', async () => {
 });
 // ---------- Réglages : quelle IA pour quelle équipe ----------
 const VOTANTS = ['quant', 'veille', 'controle'];
-const nomIA = ia => TEXTES.ias[ia] ?? ia;
+const nomIA = ia => Object.hasOwn(TEXTES.ias, ia) ? TEXTES.ias[ia] : ia;
 let selections = {};
 function ajusterChoix() {
   for (const { ia, relais } of Object.values(selections)) {   // une IA ne se remplace pas elle-même

@@ -56,6 +56,7 @@ Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acte
 |---|---|---|---|
 | `debut` | `null` | `montant`, `demo` (optionnel) | Affiche la question au mur et le nom des équipes |
 | `travaille` | équipe ou `decideur` | aucun | Allume l'écran du poste et anime le personnage |
+| `appel` | équipe ou `decideur` | `etape` (tri, avis, vote, explication), `ia`, `ok`, `duree` en secondes, `entree` et `sortie` en tokens (`null` si inconnus) | Ajoute une ligne dans « Voir le détail » pour chaque essai, y compris les échecs avant un relais |
 | `repos` | équipe ou `decideur` | aucun | Arrête la frappe clavier de l'équipe |
 | `panne` | équipe ou `decideur` | aucun | Passe l'écran en rouge et note l'erreur |
 | `absent` | équipe | aucun | Indique que l'équipe n'a pas de mise ou de vote, ou qu'elle n'est pas appelée (`pas_besoin`, `rien_a_calculer`) |
@@ -121,7 +122,7 @@ Ajouter sa consigne dans `ROLES` (`backend/reunion.py`), son étape dans `Reunio
 
 ### Ajouter une IA
 
-Créer `backend/ia/<nom>.py` avec la fonction `repondre(prompt, *, consigne=None, outils="", agent="", modele="", delai=420) -> str`, qui lève une exception en cas de panne. L'ajouter à `ADAPTATEURS` (`backend/ia/__init__.py`) et à `PERMISES` (`backend/reglages.py`) pour les équipes qui y ont droit. Radar lit des pages web : ne lui donner qu'une IA sans accès aux fichiers du PC.
+Créer `backend/ia/<nom>.py` avec la fonction `repondre(prompt, *, usage=None, outils="", agent="", modele="", delai=420) -> str`, qui lève une exception en cas de panne. Si le moteur donne ses compteurs, les copier dans le dictionnaire `usage` sous les clés `input_tokens` et `output_tokens`, même en cas d'échec. L'ajouter à `ADAPTATEURS` (`backend/ia/__init__.py`) et à `PERMISES` (`backend/reglages.py`) pour les équipes qui y ont droit. Radar lit des pages web : ne lui donner qu'une IA sans accès aux fichiers du PC.
 
 ### Ajouter un outil
 

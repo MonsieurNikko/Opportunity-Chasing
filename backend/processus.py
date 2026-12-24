@@ -87,6 +87,12 @@ def arreter(p: subprocess.Popen, delai: float = 5) -> bool:
     return True
 
 
+class EchecCommande(RuntimeError):
+    def __init__(self, raison, sortie):
+        super().__init__(raison)
+        self.sortie = sortie  # peut contenir le décompte des tokens même en cas d'échec
+
+
 def executer(cmd: list[str], entree: str = "", *, delai: int, outil: bool = False, cwd=RACINE) -> str:
     # Une IA lancée depuis une session Claude ne doit pas se croire dans cette session.
     env = {k: v for k, v in os.environ.items()
@@ -101,7 +107,7 @@ def executer(cmd: list[str], entree: str = "", *, delai: int, outil: bool = Fals
     finally:
         arreter(p)
     if p.returncode == 75:
-        raise RuntimeError("quota épuisé")
+        raise EchecCommande("quota épuisé", sortie)
     if p.returncode:
         if outil and p.returncode == 1 and sortie.strip():
             verifier_outil(sortie)
@@ -109,7 +115,7 @@ def executer(cmd: list[str], entree: str = "", *, delai: int, outil: bool = Fals
             raison = str(extraire_json(sortie, "result")["result"])[:200]
         except RuntimeError:
             raison = ""
-        raise RuntimeError(raison or (erreurs.strip().splitlines() or [f"code {p.returncode}"])[-1][:200])
+        raise EchecCommande(raison or (erreurs.strip().splitlines() or [f"code {p.returncode}"])[-1][:200], sortie)
     return sortie
 
 

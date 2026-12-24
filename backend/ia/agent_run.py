@@ -5,11 +5,34 @@ Ne décide pas quel agent affecter à une équipe et ne valide pas le JSON retou
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
+import re
 import shutil
 import tempfile
 
-from backend.processus import WINDOWS, executer
+from backend.journal import lire
+from backend.processus import EchecCommande, WINDOWS, executer
+
+
+def relever(sortie, agent, usage):
+    """Le résumé d'agent-run sur stdout identifie l'appel, même en parallèle."""
+    ids = re.findall(r"\[agent-run ([\w-]+) " + re.escape(agent) + r" (?:\w+ )?exit=", sortie)
+    if usage is None or len(ids) != 1:
+        return
+    registre = Path(os.environ.get("AGENTS_HOME") or Path.home() / ".agents") / "ledger.jsonl"
+    try:
+        with registre.open(encoding="utf-8", errors="replace") as f:
+            lignes = [d for ligne in f if ids[0] in ligne and (d := lire(ligne)) and d.get("id") == ids[0]]
+    except OSError:
+        return
+    if len(lignes) != 1 or lignes[0].get("agent") != agent:
+        return
+    d = lignes[0]
+    if isinstance(d.get("usage"), dict):
+        usage.update(input_tokens=d["usage"].get("input_tokens"), output_tokens=d["usage"].get("output_tokens"))
+    if d.get("model") == "défaut":
+        usage["ia"] = agent
 
 
 def trouver_bash() -> str:
@@ -19,7 +42,7 @@ def trouver_bash() -> str:
     return next((str(b) for b in candidats if b.exists()), "bash")
 
 
-def repondre(prompt: str, *, consigne: Path | None = None, outils: str = "", agent: str = "", modele: str = "", delai: int = 420) -> str:
+def repondre(prompt: str, *, usage: dict | None = None, outils: str = "", agent: str = "", modele: str = "", delai: int = 420) -> str:
     bash = trouver_bash()
     # « …-high » avec l'effort moyen de -l 2 est refusé, puis remplacé sans bruit par le modèle par défaut.
     nom, _, effort = modele.rpartition("-")
@@ -29,9 +52,16 @@ def repondre(prompt: str, *, consigne: Path | None = None, outils: str = "", age
     # Dossier vide hors du projet : l'IA n'y trouve que sa consigne. Ce n'est pas une prison (voir docs/ARCHITECTURE.md).
     with tempfile.TemporaryDirectory(prefix="conseil-", ignore_cleanup_errors=True) as cwd:
         (Path(cwd) / "consigne.md").write_text(prompt, encoding="utf-8")
-        return executer([bash, (Path.home() / ".agents/bin/agent-run").as_posix(),
-                         *([] if agent == "codex" else [f"--{agent}"]), "--ro", "-l", "2",  # Codex est l'agent par défaut, sans option à lui
-                         *(["-m", modele] if modele else []),
-                         *(["-e", effort] if effort else []),
-                         f"Lis le fichier {Path(cwd).as_posix()}/consigne.md et suis ses consignes. Ne lis aucun autre fichier. "
-                         "Réponds seulement par l'objet JSON demandé."], delai=delai, cwd=cwd)
+        cmd = [bash, (Path.home() / ".agents/bin/agent-run").as_posix(),
+               *([] if agent == "codex" else [f"--{agent}"]), "--ro", "-l", "2",
+               *(["-m", modele] if modele else []),
+               *(["-e", effort] if effort else []),
+               f"Lis le fichier {Path(cwd).as_posix()}/consigne.md et suis ses consignes. Ne lis aucun autre fichier. "
+               "Réponds seulement par l'objet JSON demandé."]
+        try:
+            sortie = executer(cmd, delai=delai, cwd=cwd)
+        except EchecCommande as e:
+            relever(e.sortie, agent, usage)
+            raise
+        relever(sortie, agent, usage)
+        return sortie
