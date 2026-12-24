@@ -19,8 +19,6 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
-import yfinance as yf
-
 from backend.chemins import CATALOGUE
 
 UA = {"User-Agent": "Mozilla/5.0 (rich-veille)"}
@@ -28,8 +26,9 @@ MAX_ARTICLES, MAX_ARTICLES_TICKER, MAX_PAR_THEME = 100, 60, 15
 MAX_FLUX, DUREE_MAX = 2_000_000, 90
 
 
-def google(requete):
-    q = urllib.parse.urlencode({"q": f"{requete} when:2d", "hl": "en-US", "gl": "US", "ceid": "US:en"})
+def google(requete, *, jours=2, langue="en"):
+    locale = ("fr", "FR", "FR:fr") if langue == "fr" else ("en-US", "US", "US:en")
+    q = urllib.parse.urlencode({"q": f"{requete} when:{jours}d", "hl": locale[0], "gl": locale[1], "ceid": locale[2]})
     return f"https://news.google.com/rss/search?{q}"
 
 
@@ -109,7 +108,7 @@ def decouper(tag):
     return espace.lstrip("{"), nom
 
 
-def parse_rss(xml, theme, source):
+def parse_rss(xml, theme, source, *, avec_extraits=False):
     """RSS 2.0, RDF et Atom. Les balises d'extensions (media:title, media:source...) sont ignorées."""
     articles = []
     for item in ET.fromstring(xml).iter():
@@ -120,6 +119,8 @@ def parse_rss(xml, theme, source):
         # les balises RSS passent avant les balises Atom glissées dans le même article
         for enfant in sorted(item, key=lambda x: decouper(x.tag)[0] == ATOM):
             espace, nom = decouper(enfant.tag)
+            if avec_extraits and (espace, nom) == ("http://purl.org/rss/1.0/modules/content/", "encoded"):
+                champs.setdefault("contenu", (enfant.text or "").strip())
             if not (espace in ("", RSS1, ATOM) or (espace, nom) == (DC, "date")) or (nom == "source" and espace):
                 continue
             champs.setdefault(nom, (enfant.text or "").strip())
@@ -135,7 +136,14 @@ def parse_rss(xml, theme, source):
                              or champs.get("updated"))
         except ValueError:
             continue  # sans date fiable, impossible de garantir « moins de 3 jours »
-        articles.append({"titre": titre, "source": origine or source, "url": url, "date": date, "theme": theme})
+        article = {"titre": titre, "source": origine or source, "url": url, "date": date, "theme": theme}
+        if avec_extraits:
+            from backend.outils.documents import texte_html
+
+            contenu = champs.get("contenu") or champs.get("content") or champs.get("description") or champs.get("summary")
+            if contenu:
+                article["extrait"] = texte_html(contenu[:20000])
+        articles.append(article)
     return articles
 
 
@@ -188,6 +196,8 @@ def telecharger(flux, duree=DUREE_MAX, lecteur=lire_rss):
 
 
 def yahoo_news(ticker):
+    import yfinance as yf
+
     articles = []
     for x in yf.Ticker(ticker).news:
         c = x.get("content") or {}
@@ -229,6 +239,8 @@ def verifier_ticker(ticker):
 
 def nom_entreprise(ticker):
     """longname Yahoo sans les formes juridiques finales, casse et apostrophes gardées ; "" si introuvable."""
+    import yfinance as yf
+
     mots = (yf.Ticker(ticker).info.get("longName") or "").replace('"', " ").split()
     while mots and not normaliser(mots[-1]):
         mots.pop()
@@ -474,6 +486,8 @@ def choisir_ticker(nom, resultats, secteur="Healthcare", places=None):
 
 @functools.cache  # --boucle : pas des centaines de recherches à chaque tour (les échecs ne sont pas mis en cache)
 def recherche_yahoo(nom):
+    import yfinance as yf
+
     return yf.Search(nom, max_results=6, news_count=0, timeout=10).quotes
 
 
@@ -655,6 +669,8 @@ def compter_achats(liste):
 
 
 def sante(ticker):
+    import yfinance as yf
+
     ticker = verifier_ticker(ticker)
     t = yf.Ticker(ticker)
     info = t.info

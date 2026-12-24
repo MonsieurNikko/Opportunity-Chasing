@@ -274,9 +274,11 @@ def test_un_telechargement_par_symbole_et_frais(tmp_path, monkeypatch):
     ("OR.PA", "L'Oréal S.A.", '"L\'Oréal" stock', False), ("MRK", "Merck & Co., Inc.", '"Merck" stock', False),
     ("AI.PA", None, "AI stock", True), ("BTC-EUR", None, "BTC crypto", False)])
 def test_requete_news_ticker(tmp_path, monkeypatch, ticker, longname, requete, erreur):
+    import yfinance
+
     vues = []
     monkeypatch.setattr(veille, "CATALOGUE", tmp_path / "absent.ts")
-    monkeypatch.setattr(veille.yf, "Ticker", lambda t: SimpleNamespace(info={"longName": longname}))
+    monkeypatch.setattr(yfinance, "Ticker", lambda t: SimpleNamespace(info={"longName": longname}))
     monkeypatch.setattr(veille, "google", lambda q: vues.append(q) or "https://x.test")
     monkeypatch.setattr(veille, "lire", lambda u: b"<rss><channel/></rss>")
     monkeypatch.setattr(veille, "yahoo_news", lambda t: [{

@@ -23,6 +23,16 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/
 - Un ticket est fini quand tous ses critères sont vérifiés, que les tests passent et qu'une autre IA a relu. Claude le fusionne alors dans `main`, pousse, ferme le ticket avec les preuves, puis supprime la branche et la copie de travail.
 - Après chaque fusion, un petit modèle peu coûteux (`agent-run -k explore -l 1 --ro`) liste les fichiers inutiles. Il ne supprime rien. Claude vérifie que chaque fichier ne sert plus et ne contient rien d'unique, puis le supprime. Jamais `data/`, ni un fichier que personne n'a su expliquer : dans ce cas, demander.
 
+## Automatisation en Python
+
+- Dans tout le projet, avant de confier une tâche à une IA ou de la refaire à la main, vérifier si Python peut l'exécuter de façon fiable.
+- Automatiser autant que possible les tâches utiles et répétitives, notamment la collecte de données, la lecture de fichiers, l'extraction, le nettoyage, les calculs, les vérifications et la génération de rapports.
+- Réutiliser ou compléter les scripts existants. Créer un script Python réutilisable quand il répond à un besoin réel et permet de gagner du temps ou d'économiser des tokens. Éviter les scripts en double et les fichiers sans usage.
+- Réserver les modèles aux tâches qui demandent de comprendre, de raisonner ou de prendre une décision. Les scripts leur fournissent les résultats utiles avec leurs sources et signalent les erreurs.
+- Chaque nouvelle automatisation doit pouvoir être relancée facilement et être vérifiée par un test adapté à son usage.
+- Concevoir les scripts pour un démarrage rapide et une consommation de mémoire maîtrisée. Charger les données et les dépendances au moment où elles sont utiles, traiter les gros fichiers par morceaux quand c'est possible et réutiliser les résultats encore valides. Limiter les tâches parallèles aux ressources disponibles.
+- Pour les traitements coûteux ou fréquents, mesurer sur des données représentatives le temps de démarrage, le temps total et le pic de mémoire. Comparer les résultats avant et après une optimisation. Préserver leur exactitude, leur couverture et leur fraîcheur, ainsi que les contrôles de sécurité.
+
 ## Design : ce qui fait « site généré par IA »
 
 À vérifier à l'œil et dans le code avant de finir un ticket qui touche la page :
