@@ -381,16 +381,16 @@ def monde():
 def news(ticker=None):
     if ticker:
         ticker = verifier_ticker(ticker)
-    debut = time.monotonic()
     ex = ThreadPoolExecutor(1)
-    tache = ex.submit(monde)
+    # Sans ticker, `actualites` lit aussi les flux de conflits : l'un après l'autre, pour rester à 2 requêtes par domaine.
+    tache = ex.submit(monde) if ticker else None
     try:
         sortie = actualites(ticker)
     except Exception:
         ex.shutdown(wait=False, cancel_futures=True)
         raise
     try:
-        sortie["monde"], erreurs = tache.result(timeout=max(1, 16 - (time.monotonic() - debut)))
+        sortie["monde"], erreurs = (tache or ex.submit(monde)).result(timeout=16)
         sortie["sources_en_erreur"] += [e[:300] for e in erreurs]
     except Exception as e:
         sortie["monde"] = {}
@@ -688,7 +688,7 @@ def sante(ticker):
 
 
 def main():
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # un demi-caractère reçu d'une source ne perd pas tout le reste
     try:
         p = argparse.ArgumentParser(exit_on_error=False)
         sous = p.add_subparsers(dest="cmd", required=True)

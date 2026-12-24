@@ -85,7 +85,7 @@ Limites : `introuvable` n'est pas une preuve. Un titre nommé autrement dans la 
 
 ## Événements du monde en direct
 
-`backend/outils/veille.py` ajoute la clé `monde` à chaque appel `news` (avec ou sans ticker), en parallèle des flux habituels. Chaque source est lue avec un délai de 10 s (15 s pour l'ensemble). Une ligne mal formée est écartée sans perdre le reste de la source ; une source en panne va dans `sources_en_erreur` ; si tout échoue, `monde` vaut `{}` et la réunion continue. Seules les URL `http`/`https` (sans identifiants, bornées à 2000 caractères) passent, et les textes externes sont bornés à 300 caractères.
+`backend/outils/veille.py` ajoute la clé `monde` à chaque appel `news` (avec ou sans ticker) : en parallèle des flux habituels avec un ticker, à la suite sans ticker, car les flux de conflits sont alors déjà lus. Chaque source est lue avec un délai de 10 s (15 s pour l'ensemble). Une ligne mal formée est écartée sans perdre le reste de la source ; une source en panne va dans `sources_en_erreur` ; si tout échoue, `monde` vaut `{}` et la réunion continue. Seules les URL `http`/`https` (sans identifiants, bornées à 2000 caractères) passent, et les textes externes sont bornés à 300 caractères.
 
 Les six thèmes retiennent au plus 6 événements, classés par gravité puis par date : conflits (flux `full/crisis` et `full/middleeast` du catalogue World Monitor, repli BBC World), cyber (The Record, DataBreaches), séismes (USGS), catastrophes (GDACS), perturbations de ports (IMF PortWatch) et incidents maritimes (UKMTO, Crown copyright, Open Government Licence v3.0). Aucun code de World Monitor (AGPL) n'est copié ni exécuté.
 

@@ -150,3 +150,20 @@ def test_ligne_mal_formee_doublon_gdacs_et_urls_sures(monkeypatch, tmp_path):
     assert [a["titre"] for a in monde["catastrophes"]] == ["Cyclone"]
     assert [a["titre"] for a in monde["ports"]] == ["Port actif"]
     assert [a["titre"] for a in monde["navires"]] == ["Incident valide"]
+
+
+def test_un_demi_caractere_ne_perd_pas_les_news(monkeypatch, capfdbinary):
+    monkeypatch.setattr(veille, "news", lambda ticker: {"ok": True, "titre": "s\ud800isme"})
+    monkeypatch.setattr(veille.sys, "argv", ["veille", "news"])
+    monkeypatch.setattr(veille.sys, "stdout", open(1, "w", encoding="utf-8", closefd=False))
+    veille.main()
+    veille.sys.stdout.flush()
+    assert json.loads(capfdbinary.readouterr().out)["titre"] == "s?isme"
+
+
+def test_les_conflits_ne_sont_pas_lus_deux_fois_en_meme_temps(monkeypatch):
+    ordre = []
+    monkeypatch.setattr(veille, "actualites", lambda t: ordre.append("news") or {"sources_en_erreur": []})
+    monkeypatch.setattr(veille, "monde", lambda: ordre.append("monde") or ({}, []))
+    veille.news()
+    assert ordre == ["news", "monde"]

@@ -103,16 +103,21 @@ def chercher(ticker, nom, titres):
     proches = sorted((p for p in proches if p[2][:1] == voulus[:1] or est_sigle(p[2])),
                      key=lambda p: (not est_sigle(p[2]), -len(set(p[2]) & set(voulus)), len(set(p[2]) - set(voulus))))
     fin, panne = time.monotonic() + DUREE_MAX, None
-    for isin, n, m in proches[:MAX_CANDIDATS]:
-        if time.monotonic() > fin:
+
+    def yahoo(requete):
+        reste = fin - time.monotonic()
+        if reste <= 0:
             raise TimeoutError(f"recherche de plus de {DUREE_MAX} s")
+        return yf.Search(requete, max_results=8, news_count=0, timeout=min(10, reste)).quotes
+
+    for isin, n, m in proches[:MAX_CANDIDATS]:
         try:
-            symboles = [q.get("symbol") for q in yf.Search(isin, max_results=8, news_count=0, timeout=10).quotes]
+            symboles = [q.get("symbol") for q in yahoo(isin)]
             if ticker in symboles:
                 return isin, n
             if not symboles and est_sigle(m):  # Yahoo ne connaît pas l'ISIN de TSMC : son sigle doit mener au même nom complet
-                if cible and any(normaliser(q.get("longname") or "") == cible
-                                 for q in yf.Search(m[0], max_results=8, news_count=0, timeout=10).quotes):
+                # sigle seul : « TSMC Materials » serait une autre société
+                if cible and len(m) == 1 and any(normaliser(q.get("longname") or "") == cible for q in yahoo(m[0])):
                     return isin, n
                 panne = ValueError(f"{n} ressemble au titre, mais Yahoo ne le confirme pas")
         except Exception as e:

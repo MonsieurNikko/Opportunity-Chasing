@@ -17,7 +17,7 @@ import sys
 from backend import explication, ia, reponse, textes
 from backend.chemins import EVALUATION, REUNIONS
 from backend.journal import Journal, ecrire
-from backend.outils.veille import verifier_ticker
+from backend.outils.veille import lien_web, verifier_ticker
 from backend.processus import script
 from backend.regles import VOTANTS, conclure, extraire_json, lire_avis, lire_vote, mise_valide, prix_valide, type_question, vote_prevision
 
@@ -74,7 +74,7 @@ def reduire(x, maximum: int = 20):
         return {k: reduire(v, maximum) for k, v in x.items() if k != "sources_en_erreur"}
     if isinstance(x, list):
         return [reduire(v, maximum) for v in x[:maximum]]
-    return x[:300] if isinstance(x, str) else x
+    return x[:300] if isinstance(x, str) and not lien_web(x) else x  # un lien coupé ne s'ouvre plus
 
 
 def texte_json(x) -> str:
