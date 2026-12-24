@@ -5,6 +5,7 @@ Ne choisit pas quand prendre le relais et n'écrit aucun fichier."""
 
 from __future__ import annotations
 
+import json
 import shutil
 
 from backend.processus import EchecCommande, executer
@@ -24,12 +25,51 @@ def relever(sortie, usage):
     usage["output_tokens"] = d.get("output_tokens")
 
 
-def repondre(prompt: str, *, usage: dict | None = None, outils: str = "", agent: str = "", modele: str = "", delai: int = 420) -> str:
+def lire_recherche(sortie, sources):
+    """Seuls les liens de WebSearch peuvent servir de nouvelles références à Radar."""
+    resultat = None
+    recherches = set()
+    for ligne in sortie.splitlines():
+        if not ligne.strip():
+            continue
+        message = json.loads(ligne)
+        if message.get("type") == "result":
+            resultat = ligne
+        for bloc in message.get("message", {}).get("content", []):
+            if not isinstance(bloc, dict):
+                continue
+            if (message.get("type") == "assistant" and bloc.get("type") == "tool_use"
+                    and bloc.get("name") == "WebSearch" and bloc.get("id")):
+                recherches.add(bloc["id"])
+            if (message.get("type") != "user" or bloc.get("type") != "tool_result"
+                    or bloc.get("tool_use_id") not in recherches or bloc.get("is_error")):
+                continue
+            texte = bloc.get("content")
+            if isinstance(texte, str) and texte.startswith("Web search results for query:"):
+                for ligne_liens in texte.splitlines():
+                    if not ligne_liens.startswith("Links: ["):
+                        continue
+                    try:
+                        liens = json.loads(ligne_liens.removeprefix("Links: "))
+                    except json.JSONDecodeError:
+                        continue
+                    for lien in liens:
+                        if isinstance(lien, dict) and isinstance(lien.get("url"), str):
+                            sources.add(lien["url"])
+    if not resultat:
+        raise RuntimeError("Résultat de recherche absent")
+    return resultat
+
+
+def repondre(prompt: str, *, usage: dict | None = None, outils: str = "", agent: str = "", modele: str = "",
+             delai: int = 420, sources: set[str] | None = None, effort: str = "") -> str:
     """Claude sans accès au PC : au plus la recherche web. La consigne passe par l'entrée standard."""
     cmd = [shutil.which("claude") or "claude", "-p", "--model", modele or "sonnet", "--tools", outils, "--strict-mcp-config",
            "--setting-sources", "", "--no-session-persistence", "--output-format", "json"]
-    # Le dernier mot du Boss doit tomber vite (90 s) ; tout le reste a le temps de réfléchir.
-    cmd += ["--effort", "xhigh" if delai > 120 else "medium"]
+    if sources is not None:
+        cmd[-1] = "stream-json"
+        cmd += ["--verbose", "--max-turns", "5"]
+    cmd += ["--effort", effort or ("xhigh" if delai > 120 else "medium")]
     if outils:
         cmd += ["--allowedTools", outils]
     try:
@@ -37,6 +77,8 @@ def repondre(prompt: str, *, usage: dict | None = None, outils: str = "", agent:
     except EchecCommande as e:
         relever(e.sortie, usage)
         raise
+    if sources is not None:
+        sortie = lire_recherche(sortie, sources)
     relever(sortie, usage)
     d = extraire_json(sortie, "result")
     if d.get("is_error"):

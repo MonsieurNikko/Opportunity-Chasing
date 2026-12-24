@@ -69,6 +69,21 @@ Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acte
 | `reponse` | `decideur` | `genre` (`definition`, `marche`, `montant`, `hors_sujet`, `aucun_titre` quand aucun titre trouvé n'est dans la liste de Trade Republic), `explication` : liste de `{cle, texte, sources}`, `cle` valant `reponse` ou `a_savoir` | Le Boss se lève et répond. Titre « Réponse du Boss » ou « Hors sujet », ni décision ni mise. Le dernier `a_savoir` (pas un conseil d'achat) reste affiché |
 | `fin` | `null` | aucun | Remet la salle au repos et réactive les boutons. À la question suivante, le Boss retourne s'asseoir et les équipes restent en place |
 
+## Radar — Recherche d’informations
+
+Le [prototype #34](https://github.com/MonsieurNikko/Opportunity-Chasing/issues/34) fonctionne indépendamment de la salle. Python automatise la collecte et prépare les sources. Les modèles évaluent ce qui manque et rédigent le résumé.
+
+```powershell
+python -m backend.radar --collecte-seule
+python -m backend.radar "Quelles annonces concernent les fabricants de puces ?"
+```
+
+La première commande ne consomme aucun token. La seconde lance aussi la collecte si nécessaire. Python conserve les signaux publics et leurs liens pendant 15 minutes dans `data/cache/radar.json`, sans archiver les pages entières. Il regroupe les titres repris et privilégie les mots de la question pour sélectionner jusqu’à 20 événements et 10 signaux de communautés. Ces derniers servent uniquement de pistes.
+
+Le modèle principal de `equipes.veille` évalue le dossier. Si un fait important manque ou si la collecte est vide, le modèle de relais (à défaut, le principal) effectue une recherche ciblée de 120 secondes au maximum. Radar ne retient que les liens issus de WebSearch. Le modèle principal reprend la synthèse si la recherche apporte des éléments nouveaux. Les lacunes restantes figurent dans les limites du résumé.
+
+Le résultat JSON contient les faits, les liens, les limites et les compteurs disponibles pour chacun des trois appels au maximum. Pour mesurer les économies, comparer les tokens de cette seule phase à couverture et fidélité des sources égales.
+
 ## Tri des questions
 
 `Reunion.comprendre` demande à l'IA, en un seul appel, le titre, le montant et un `type`. `regles.type_question` décide du type final : dans le doute, ou avec des mots d'achat ou de vente, c'est `achat`. La table `regles.EQUIPES_PAR_TYPE` fixe les équipes appelées : toutes pour `achat` (réunion complète avec vote), aucune pour `definition` (Boss seul) et `hors_sujet`, Radar et Alpha pour `marche`, Vault et Veto pour `montant`. Hors `achat`, `backend/reponse.py` écrit `reponse.json`, sans avis, vote, verdict ni carnet. `tests/mesurer_tri.py`, à lancer à la main, mesure les erreurs du vrai tri sur `tests/questions_tri.json`.
