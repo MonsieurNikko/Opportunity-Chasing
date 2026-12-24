@@ -153,12 +153,16 @@ Finalistes, avec leurs chiffres et une recherche web faite par une IA : <donnees
 Symboles permis : {", ".join(finalistes)}. Les équipes doivent choisir la seule entreprise qu'elles étudieront à fond avant de voter pour ou contre un achat.
 Choisis la plus solide, pas la plus excitante. Un chiffre vient de <donnees>, sinon ne l'écris pas."""
 
-    def tour(role: str, suite: str) -> dict | None:
+    def tour(role: str, suite) -> dict | None:
         def lire() -> dict:
-            d = extraire_json(r.debattre(role, f"{base}\n\nTu es {equipes[role]}. {suite}", "choix"), "choix")
-            choix = str(d["choix"]).strip().upper()
+            d = extraire_json(r.debattre(role, f"""{base}
+
+Tu es {equipes[role]}. {r.roles[role]}
+Juge avec ce regard-là, pas avec celui des autres. Pas de nouvelle recherche ici : appuie-toi sur <donnees>.
+{suite(role)}""", "choix", tuple(finalistes)), "choix")
+            choix = d["choix"]
             if choix not in finalistes:
-                raise ValueError(f"choix hors liste : {choix[:20]}")
+                raise ValueError(f"choix hors liste : {str(choix)[:20]}")
             return {"choix": choix, "phrase": sans_champs(d.get("phrase"))[:220], "cible": d.get("cible"),
                     "attaques": {t: p for t, p in lire_pistes({"attaques": d.get("attaques")}, "attaques").items() if t in finalistes and t != choix}}
         d = r.equipe(role, "debat_choix", lire)
@@ -167,20 +171,21 @@ Choisis la plus solide, pas la plus excitante. Un chiffre vient de <donnees>, si
             r.j("parole", role, dite, **({"cible": d["cible"]} if d["cible"] in VOTANTS and d["cible"] != role else {}))
         return d
 
-    def tous(suite: str) -> dict[str, dict]:
+    def tous(suite) -> dict[str, dict]:
         with ThreadPoolExecutor(3) as ex:
             return {role: d for role, d in zip(VOTANTS, ex.map(lambda x: tour(x, suite), VOTANTS)) if d}
 
     format_ = '"choix": "symbole", "phrase": "ta raison, 110 caractères au plus"'
-    premiers = tous(f"""Défends l'entreprise que tu trouves la plus solide, et attaque chacune des autres avec son vrai point faible.
+    premiers = tous(lambda _: f"""Défends l'entreprise que tu trouves la plus solide, et attaque chacune des autres avec son vrai point faible.
 Réponds par un seul objet JSON : {{{format_}, "attaques": [{{"ticker": "symbole", "phrase": "son point faible"}}]}}""")
     if len(premiers) < 2:  # personne à qui répondre
         return premiers, r.encoder(textes.par_nom(premiers))
     echanges = r.encoder(textes.par_nom(premiers))
-    codes = ", ".join(f"{x} = {equipes[x]}" for x in premiers)
-    finals = tous(f"""Voici ce que chaque équipe a dit : <debat>{echanges}</debat>
+    finals = tous(lambda role: f"""Voici ce que chaque équipe a dit : <debat>{echanges}</debat>
 Réponds à l'argument le plus fort contre ton choix. Si un autre a raison, change de choix et dis-le ; ne cède pas juste pour être d'accord.
-Réponds par un seul objet JSON : {{{format_}, "cible": "le code de l'équipe à qui tu réponds ({codes})"}}""")
+Si tout le monde défend la même entreprise, cherche ce que vous avez tous raté avant de confirmer ou de changer.
+Réponds par un seul objet JSON : {{{format_}, "cible": "code de l'équipe à qui tu réponds"}}
+Utilise les codes uniquement dans « cible » ({", ".join(f"{x} = {equipes[x]}" for x in premiers if x != role)}).""")
     # Les attaques du premier tour servent de raisons de rejet : le deuxième n'en redemande pas.
     fin = {x: {**d, "attaques": premiers.get(x, d)["attaques"]} for x, d in {**premiers, **finals}.items()}
     return fin, r.encoder({"tour_1": textes.par_nom(premiers), "tour_2": textes.par_nom(finals)})
@@ -233,7 +238,7 @@ def chasser(r, question: str, montant: float | None, consignes: str, encoder, re
     # Sans « idee », écrite par une IA : ses chiffres ne se prouvent pas eux-mêmes.
     connus = explication.nombres_connus([{"prix": x["prix"], "sante": x["sante"]} for x in tableau.values()])
     sure = lambda phrase: bool(phrase) and explication.chiffres_prouves(phrase, connus)
-    raisons, retenu, creusees, finalistes, phrase = {}, None, {}, [], ""
+    raisons, retenu, creusees, finalistes, phrase, elu = {}, None, {}, [], "", None
     raison_choix = textes.dire("ec_retenue")  # une seule en lice : rien à débattre
 
     if restantes:
@@ -273,12 +278,12 @@ def chasser(r, question: str, montant: float | None, consignes: str, encoder, re
         return dite if sure(dite) else textes.dire("ec_moins_solide")
 
     ordre = sorted(fiches, key=lambda t: (t != retenu, t not in finalistes, bool(fiches[t]["rejet"])))
-    r.etudiees = [{"ticker": t, "nom": noms[t], "raison": raison(t)} for t in ordre]
+    r.etudiees = [{"ticker": t, "nom": noms[t], "raison": raison(t), **({"choix": raison_choix} if t == retenu else {})} for t in ordre]
     r.ranger("comparaison", {"etudiees": r.etudiees, "finalistes": finalistes, "recherches": creusees,
                              "fiches": {t: {**resume(f, pistes[t]), "disponible": f["dispo"], "rejet": f["rejet"]} for t, f in fiches.items()}})
     if retenu:
         if len(r.etudiees) > 1:
             r.j.dire("parole", "decideur", "comparees", n=len(r.etudiees), nom=noms[retenu])
-        if sure(phrase):
+        if sure(phrase) and not elu:  # après un vote des équipes, la phrase est la leur
             r.j("parole", "decideur", phrase)
     return retenu

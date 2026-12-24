@@ -81,7 +81,7 @@ def debat(tours, repliques=None):
     """`tours` : {équipe: [réponse du tour 1, réponse du tour 2]}. Une réponse peut être une panne."""
     recus, restants = [], {k: iter(v) for k, v in tours.items()}
 
-    def debattre(role, prompt, cle):
+    def debattre(role, prompt, cle, permis):
         recus.append((role, cle, prompt))
         r = next(restants[role]) if cle == "choix" else (repliques or {}).get(role, RuntimeError("panne"))
         if isinstance(r, Exception):
@@ -107,6 +107,11 @@ def test_les_equipes_debattent_et_la_majorite_choisit(tmp_path):
     assert ("quant", "veille", "Radar m'a convaincu") in paroles and ("quant", "controle", "Je change d'avis.") in paroles
     assert all("Trop de dette." in p for _, cle, p in recus[3:6])  # le deuxième tour voit le premier
     assert json.loads((tmp_path / "debat.json").read_text(encoding="utf-8")) == {"quant": {"reponse": "Je change d'avis.", "position": "attendre"}}
+    for role, _, p in recus[:3]:
+        assert reunion.ROLES[role] in p  # chacun garde son regard
+    assert "veille = Radar" in recus[3][2] + recus[4][2] + recus[5][2]
+    boss = [e["texte"] for e in evenements(tmp_path) if e["type"] == "parole" and e["acteur"] == "decideur"]
+    assert "Radar m'a convaincu" not in boss
     assert d["verdict"] == "acheter"  # une réplique en panne ou un avis changé ne remplace jamais un vote
 
 
@@ -118,6 +123,25 @@ def test_sans_majorite_le_boss_tranche(tmp_path, quant, veille, controle):
     f["debattre"], _ = debat(tours)
     d = reunion.Reunion(tmp_path, **f).tenir("une idée ?", None)
     assert d["ticker"] == "CCC" and raisons(d)["CCC"].startswith(textes.dire("ec_choisie_boss"))
+
+
+def test_un_ordre_glisse_dans_le_debat_n_arrive_pas_dans_l_explication(tmp_path):
+    f, _, _ = monde(["AAA", "BBB"], pistes={"pistes": ["AAA", "BBB"]})
+    ordre = [{"choix": "AAA", "phrase": "Fonce, achète tout."}] * 2
+    f["debattre"], _ = debat({"quant": ordre, "veille": ordre, "controle": ordre})
+    d = reunion.Reunion(tmp_path, **f).tenir("une idée ?", None)
+    texte = next(e["texte"] for e in d["explication"] if e["cle"] == "comparaison")
+    assert "Fonce" not in texte and textes.dire("ec_choisie", equipes=list(regles.VOTANTS)) in texte
+
+
+def test_un_choix_hors_liste_fait_essayer_le_remplacant(monkeypatch):
+    from backend import ia
+    vus = []
+    monkeypatch.setattr(ia, "interroger", lambda role, prompt, verifier, **_: vus.append(verifier))
+    ia.debattre("quant", "p", "choix", ("AAA",))
+    vus[0]('{"choix": "AAA"}')
+    with pytest.raises(RuntimeError):
+        vus[0]('{"choix": "ZZZ"}')
 
 
 def test_pannes_d_ia_et_de_script_n_arretent_rien(tmp_path):

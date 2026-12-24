@@ -56,9 +56,12 @@ def chercher(role: str, prompt: str, cle: str, *, journal=None) -> str:
     return interroger(role, prompt, lambda r: extraire_json(r, cle), etape="tri", journal=journal, outils="WebSearch,WebFetch")
 
 
-def debattre(role: str, prompt: str, cle: str, *, journal=None) -> str:
-    """Un tour de débat : l'équipe répond avec son IA habituelle, sans le web."""
-    return interroger(role, prompt, lambda r: extraire_json(r, cle), etape="debat", journal=journal)
+def debattre(role: str, prompt: str, cle: str, permis: tuple[str, ...], *, journal=None) -> str:
+    """Un tour de débat, sans le web. Une valeur hors de `permis` fait essayer le remplaçant."""
+    def verifier(r: str) -> None:
+        if extraire_json(r, cle)[cle] not in permis:
+            raise RuntimeError(f"« {cle} » hors liste")
+    return interroger(role, prompt, verifier, etape="debat", journal=journal)
 
 
 def demander(role: str, prompt: str, dossier: Path, etape: str, *, journal=None) -> str:

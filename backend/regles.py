@@ -13,6 +13,7 @@ import sys
 import unicodedata
 
 VOTANTS = ("quant", "veille", "controle")
+POSITIONS = ("acheter", "attendre", "eviter")
 EVENEMENTS = ("essai", "autorisation", "resultats", "contrat", "geopolitique", "autre")
 
 # Liste fixe des équipes appelées selon le type de question. « achat » est la réunion complète, avec vote.
@@ -91,7 +92,7 @@ def sans_champs(x) -> str:
 def lire_avis(texte: str) -> dict:
     d = extraire_json(texte, "position", unique=True)
     confiance = d.get("confiance")
-    if d["position"] not in ("acheter", "attendre", "eviter") or type(d.get("defaut_grave")) is not bool \
+    if d["position"] not in POSITIONS or type(d.get("defaut_grave")) is not bool \
             or type(confiance) not in (int, float) or not 0 <= confiance <= 100:
         raise RuntimeError("avis mal formé")
     liens = [{"titre": str(x.get("titre", ""))[:120], "url": x["url"]} for x in d.get("liens") or []
