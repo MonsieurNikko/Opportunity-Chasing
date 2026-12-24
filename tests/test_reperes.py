@@ -188,3 +188,14 @@ def test_completer_delai_depasse_garde_les_pistes(monkeypatch):
     finally:
         bloque.set()
     assert retirees == [] and [("chiffres" in p) for p in gardees] == [False, True]
+
+
+def test_nom_de_la_piste_et_nom_yahoo():
+    from backend.outils.reperes import _concorde
+    pour = [("ExxonMobil", "Exxon Mobil Corporation"), ("Alphabet (Google)", "Alphabet Inc."), ("AMD", "Advanced Micro Devices, Inc."),
+            ("Total Energies", "TotalEnergies SE"), ("LVMH", "LVMH Moët Hennessy - Louis Vuitton"), ("Disney", "The Walt Disney Company"),
+            ("TSMC", "Taiwan Semiconductor Manufacturing Company Limited"), ("Arm", "Arm Holdings plc")]
+    contre = [("Sanofi", "Banco Santander, S.A."), ("First Energy", "Devon Energy Corporation"), ("Arm", "Teva Pharmaceutical Industries"),
+              ("ON", "Exxon Mobil Corporation"), ("GE", "Orange S.A."), ("Vertex Pharmaceuticals", "Teva Pharmaceuticals")]
+    assert [n for n in pour if not _concorde(*n)] == []
+    assert [n for n in contre if _concorde(*n)] == []

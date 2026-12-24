@@ -492,7 +492,7 @@ def test_completer_retire_une_piste_et_le_signale(monkeypatch):
     resultat = radar.rechercher("Bilan ?", collecte(), repondre=modele_avec(
         [piste(entreprise="Sanofi", ticker="SAN.PA"), piste(ticker="EXM.PA")]))
     assert [p["ticker"] for p in resultat["pistes"]] == ["EXM.PA"]
-    assert ("Pistes retirées, car le symbole ne correspond pas à l'entreprise : Sanofi."
+    assert ("Pistes retirées, car le symbole n'est pas celui d'une action de l'entreprise : Sanofi."
             in resultat["limites"])
     radar.rechercher("Bilan ?", collecte(), repondre=modele_avec([]))
     assert len(recus) == 1

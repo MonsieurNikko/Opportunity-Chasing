@@ -423,8 +423,10 @@ Si rien n'est vérifiable, retourne une liste vide. Uniquement du JSON :
     if bilan["pistes"]:
         bilan["pistes"], retirees = completer(bilan["pistes"])
         if retirees:
-            limites.append("Pistes retirées, car le symbole ne correspond pas à l'entreprise : "
+            limites.append("Pistes retirées, car le symbole n'est pas celui d'une action de l'entreprise : "
                            + ", ".join(retirees) + ".")
+        if illisibles := [p["entreprise"] for p in bilan["pistes"] if "chiffres" not in p]:
+            limites.append("Symbole et prix non vérifiés, Yahoo n'a pas répondu : " + ", ".join(illisibles) + ".")
         for piste in bilan["pistes"]:
             chiffres = piste.get("chiffres", {})
             if not piste["date"] and chiffres.get("resultats"):

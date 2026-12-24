@@ -14,8 +14,8 @@ from urllib.parse import quote
 from backend.outils.veille import borner_texte
 
 DELAI_COMPLETION = 10  # secondes pour toutes les lectures de completer ; une lecture bloquée n'attend pas
-SOCIETES = {"inc", "corp", "corporation", "company", "group", "groupe", "holding", "holdings", "plc", "the",
-            "ltd", "class", "banco"}  # les mots trop courts ne comptent pas de toute façon
+SOCIETES = {"inc", "incorporated", "corp", "corporation", "company", "group", "groupe", "holding", "holdings", "plc",
+            "the", "ltd", "limited", "class", "banco", "sa", "se", "ag", "nv", "co", "and", "of", "s", "a", "n", "v"}
 TYPES_ACTIONS = {"EQUITY", "CRYPTOCURRENCY"}
 
 REPERES = [
@@ -142,17 +142,18 @@ def _sans_accents(texte):
 
 
 def _concorde(entreprise, nom):
-    """Vrai si les deux noms partagent un mot utile, ou si l'un contient l'autre sans espaces."""
-    def mots(x):
-        return {m for m in re.findall(r"[a-z0-9]+", _sans_accents(x)) if len(m) >= 3 and m not in SOCIETES}
-
-    def compact(x):
-        return re.sub(r"[^a-z0-9]", "", _sans_accents(x))
-
-    if mots(entreprise) & mots(nom):
+    """Vrai si un nom contient tous les mots de l'autre, s'écrit pareil sans espaces, ou est son sigle."""
+    mots_a, mots_b = ([m for m in re.findall(r"[a-z0-9]+", _sans_accents(x).replace("'", "")) if m not in SOCIETES]
+                      for x in (entreprise, nom))
+    if not mots_a or not mots_b:
+        return False
+    if set(mots_a) <= set(mots_b) or set(mots_b) <= set(mots_a):
         return True
-    a, b = compact(entreprise), compact(nom)
-    return bool(a and b) and (a in b or b in a)
+    a, b = "".join(mots_a), "".join(mots_b)
+    if min(len(a), len(b)) >= 4 and (a.startswith(b) or b.startswith(a)):
+        return True
+    sigle = "".join(m[0] for m in re.findall(r"[a-z0-9]+", _sans_accents(nom)))
+    return len(a) >= 3 and sigle.startswith(a)
 
 
 def _jour(ts):
@@ -170,7 +171,7 @@ def _chiffres(symbole, info, aujourdhui):
 
     chiffres = {}
     prix = valeur("currentPrice", "regularMarketPrice")
-    if prix is not None:
+    if prix is not None and prix > 0:
         chiffres["prix"] = round(prix, 2)
     if isinstance(info.get("currency"), str) and info["currency"]:
         chiffres["devise"] = info["currency"]
