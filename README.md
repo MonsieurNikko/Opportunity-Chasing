@@ -128,7 +128,7 @@ Cette règle n'est pas dans les réglages. Elle se trouve dans `backend/regles.p
 | Partie | État |
 |---|---|
 | Salle 3D, démo et explication du Boss | Faites |
-| Tri des questions | 53 questions d'essai, 0 erreur avec Claude Sonnet ; pas encore mesuré avec Claude Opus |
+| Tri des questions | 53 questions d'essai, 0 erreur avec Claude Opus (24 décembre 2026) comme avec Claude Sonnet |
 | Réunion complète avec vote | Une réunion réelle terminée le 23 décembre 2026 avec les trois votes, en 6 min 30 ; Veto prend la moitié de ce temps |
 | Actions au volume inhabituel, news, essais cliniques, contrats publics | Fonctionnent ; certaines sources refusent parfois de répondre |
 | Événements du monde en direct (conflits, cyber, séismes, catastrophes, ports, navires) | Fonctionnent ; une source en panne ne bloque ni les autres ni la réunion |
