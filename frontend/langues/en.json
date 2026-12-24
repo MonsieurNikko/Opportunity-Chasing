@@ -71,7 +71,7 @@
     "prix_perime": "The price is too old to decide.",
     "stop_franchi": "The price has fallen below the exit level set at the start.",
     "vote_pour": "All three teams voted yes.",
-    "vote_contre": "One team voted no.",
+    "vote_contre": "At least one team voted no.",
     "vote_manquant": "A vote is missing: {equipes}.",
     "aucune_source": "No source answered.",
     "vote_modele": "The model follows its chance of a rise.",

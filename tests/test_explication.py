@@ -153,6 +153,21 @@ def test_dernier_secours_reste_vrai(tmp_path, veto, code):
     assert e["pourquoi"]["texte"] == textes.dire(code)
 
 
+def test_la_raison_d_une_autre_equipe_remplace_une_phrase_refusee(tmp_path):
+    votes = {"quant": OUI, "veille": NON, "controle": {**NON, "phrase": "Hausse de 77 %."}}  # 77 absent du dossier
+    _, e, _ = jouer(tmp_path, TimeoutError(), votes=votes)
+    assert e["pourquoi"]["texte"] == NON["phrase"]
+
+
+def test_neuf_adjectif_n_est_pas_un_nombre():
+    assert explication.phrase_sure("Aucun fait neuf avant janvier.", set())
+    assert not explication.phrase_sure("Le titre gagne neuf euros.", set())
+
+
+def test_un_nom_fini_par_un_point_ne_double_pas_le_point():
+    assert "Apple Inc.. " not in textes.dire("expl_comparaison", n=3, nom="Apple Inc.")
+
+
 def test_l_ia_voit_les_votes_et_les_sources_sont_uniques(tmp_path):
     votes = {**VOTES, "controle": {**NON, "phrase": "Veto : trop de dettes."}}
     _, e, appels = jouer(tmp_path, {**BONNE, "entreprise": {"texte": "Elle fait des puces.", "sources": [1, 1]}}, votes=votes)

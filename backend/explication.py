@@ -19,7 +19,7 @@ INTERDITS = re.compile(r"https?://|www\.|\b(achete[szr]?|achetez|achetons|vends|
                        r"evite[szr]?|evitez|investir|investis|investissez|miser|misez|revends|revendre|revendez|achats?|fonce|foncez|garantie?s?|sans (aucun )?risque|"
                        r"(va|vont) (monter|grimper|doubler|exploser|s envoler)|(monter|grimper|exploser|s envoler)(a|ont)|(vas|va) gagner|gagneras?|gains? (assures?|certains?)|"
                        r"tu (dois|devrais)|prends|mets|sors|profites?|garde (le|la|les|ton|ta|tes)|"
-                       r"pour ?cent|moitie|tiers|quarts?|(doubl|tripl|quadrupl)\w*|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|"
+                       r"pour ?cent|moitie|tiers|quarts?|(doubl|tripl|quadrupl)\w*|deux|trois|quatre|cinq|six|sept|huit|(?<!fait )(?<!faits )(?<!rien de )neuf|dix|onze|douze|treize|quatorze|"
                        r"quinze|seize|vingt|trente|quarante|cinquante|soixante|cents?|mille|(diz|douz|quinz|vingt|trent|cinquant|cent)aines?|milliers?|"
                        # les mêmes en anglais ; « one », « third » et « quarter » sont trop courants pour être refusés
                        r"buy|sell|hold|wait|avoid|invest|you (should|must)|you( ?'| )?ll (make|win|earn)|(consider|start|keep|worth) (buying|selling)|(get|cash) (in|out)|take (a|the|your)|keep (your|the|it)|"
@@ -153,13 +153,16 @@ Réponds par un seul objet JSON, « sources » contenant des numéros de <liens>
             return (repli, origine) if phrase_sure(repli, connus) else (secours, [])
 
         choisie = d["etudiees"][0]["raison"] if d.get("etudiees") else ""
-        if choisie and not phrase_sure(choisie, connus):  # un ordre ou un chiffre douteux : seulement qui a choisi
+        if INTERDITS.search(simplifier(choisie)):  # un ordre : seulement qui a choisi. Ses chiffres sont déjà prouvés par backend.chasse
             choisie = d["etudiees"][0]["choix"]
+        # Si la première raison est refusée, celle d'une autre équipe du même vote vaut mieux qu'une phrase fixe.
+        camp = {"acheter": "oui", "attendre": "non"}.get(verdict)
+        raison = next((p for p in (d["raison"], *(v["phrase"] for v in votes.values() if v and v["vote"] == camp)) if phrase_sure(p, connus)), "")
         etapes = {
             "decision": (textes.dire(f"expl_decision_{verdict}", nom=nom), [] if fixe_impose else vote),  # un prix périmé change la décision, pas les votes
             **({"comparaison": (textes.dire("expl_comparaison", n=len(d["etudiees"]), nom=nom) + " " + choisie, [])} if d.get("etudiees") else {}),
             "entreprise": redigee("entreprise", "", textes.dire("expl_entreprise", nom=nom, ticker=d["ticker"]), []),
-            "pourquoi": (d["raison"], [] if code else vote) if fixe_impose else redigee("pourquoi", d["raison"], textes.dire("vote_pour" if verdict == "acheter" else "vote_contre"), vote),
+            "pourquoi": (d["raison"], [] if code else vote) if fixe_impose else redigee("pourquoi", raison, textes.dire("vote_pour" if verdict == "acheter" else "vote_contre"), vote),
             "risque": redigee("risque", (avis.get("controle") or {}).get("phrase", ""), textes.dire("expl_risque"), source("expl_source_veto")),
         }
         if verdict != "acheter":

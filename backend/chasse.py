@@ -151,7 +151,7 @@ def debattre(r, consignes: str, question: str, donnees: str, finalistes: list[st
 Question : {question}
 Finalistes, avec leurs chiffres et une recherche web faite par une IA : <donnees>{donnees}</donnees>
 Symboles permis : {", ".join(finalistes)}. Les équipes doivent choisir la seule entreprise qu'elles étudieront à fond avant de voter pour ou contre un achat.
-Choisis la plus solide, pas la plus excitante. Un chiffre vient de <donnees>, sinon ne l'écris pas."""
+Choisis la plus solide, pas la plus excitante. Un chiffre vient de <donnees>, sinon ne l'écris pas. Écris les nombres en chiffres (« 3 mois »)."""
 
     def tour(role: str, suite) -> dict | None:
         def lire() -> dict:

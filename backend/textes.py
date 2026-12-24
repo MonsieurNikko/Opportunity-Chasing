@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import functools
 import json
+import re
 import string
 
 from backend import reglages
@@ -144,4 +145,4 @@ def dire(code: str, **params) -> str:
     for cle in ("mise", "perte", "montant"):  # des nombres : on ajoute la devise du compte
         if cle in params:
             params[cle] = argent(float(params[cle]))
-    return d["journal"][code].format(**params)
+    return re.sub(r"(?<!\.)\.\.(?!\.)", ".", d["journal"][code].format(**params))  # « Apple Inc.. »
