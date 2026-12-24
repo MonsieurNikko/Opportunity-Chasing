@@ -89,6 +89,13 @@ def resume(fiche: dict, phrase: str) -> dict:
     return {"idee": phrase, "prix": {k: prix.get(k) for k in PRIX_UTILES}, "sante": {k: sante.get(k) for k in SANTE_UTILE}}
 
 
+def solidite(fiche: dict) -> tuple:
+    """Ordre de secours quand le Boss est en panne : le moins d'alertes, puis le meilleur passé (objectif atteint avant le stop)."""
+    prix = fiche["prix"] or {}
+    passe = (prix.get("objectif_2x") or {}).get("passe_2_ans") or {}
+    return len(prix.get("alertes") or []), passe.get("stop_pct", 100) - passe.get("objectif_pct", 0)
+
+
 def preselection(r, consignes: str, question: str, tableau: str, restantes: list[str]) -> tuple[list[str], dict[str, str]]:
     """(titres à creuser, raisons des autres). En panne : les premiers de la liste."""
     try:
@@ -169,9 +176,10 @@ def chasser(r, question: str, consignes: str, encoder, reduire) -> str | None:
     pistes = lister(r, consignes, q, encoder(reduire(trouve)))
     fiches = r.equipe("quant", "compare_entreprises", comparer, r, pistes) or {}
     noms = {t: (f["prix"] or {}).get("nom") or t for t, f in fiches.items()}
-    restantes = [t for t, f in fiches.items() if not f["rejet"]]
+    restantes = sorted((t for t, f in fiches.items() if not f["rejet"]), key=lambda t: solidite(fiches[t]))
     tableau = {t: resume(fiches[t], pistes[t]) for t in restantes}
-    connus = explication.nombres_connus(list(tableau.values()))  # les chiffres d'une IA ne se prouvent pas eux-mêmes
+    # Sans « idee », écrite par une IA : ses chiffres ne se prouvent pas eux-mêmes.
+    connus = explication.nombres_connus([{"prix": x["prix"], "sante": x["sante"]} for x in tableau.values()])
     raisons, retenu, creusees, finalistes = {}, None, {}, []
 
     if restantes:
@@ -205,5 +213,6 @@ def chasser(r, question: str, consignes: str, encoder, reduire) -> str | None:
     if retenu:
         if len(r.etudiees) > 1:
             r.j.dire("parole", "decideur", "comparees", n=len(r.etudiees), nom=noms[retenu])
-        r.j("parole", "decideur", phrase)
+        if phrase and explication.chiffres_prouves(phrase, connus):
+            r.j("parole", "decideur", phrase)
     return retenu

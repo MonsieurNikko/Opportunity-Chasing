@@ -156,7 +156,7 @@ Réponds par un seul objet JSON : {{"ticker": "..."|null, "montant": nombre|null
             return reponse.repondre(self, compris["type"], question, compris["ticker"], montant, texte_json, reduire)
         ticker = compris["ticker"] or chasse.chasser(self, question, regles(), texte_json, reduire)
         if ticker is None:  # ni avis, ni vote, ni verdict
-            code = "tr_aucun" if all(e["raison"] == textes.dire("ec_introuvable") for e in self.etudiees) else "aucune_solide"
+            code = "tr_aucun" if self.etudiees and all(e["raison"] == textes.dire("ec_introuvable") for e in self.etudiees) else "aucune_solide"
             return reponse.publier(self, "aucun_titre", question, question[:60], [("reponse", textes.dire(code), [])], etudiees=self.etudiees)
         self.j("sujet", "decideur", ticker, ticker=ticker, montant=montant)
 

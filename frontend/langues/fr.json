@@ -35,6 +35,7 @@
     "ec_introuvable": "Introuvable dans la liste de Trade Republic.",
     "ec_inconnu": "Sa présence chez Trade Republic n'a pas pu être vérifiée.",
     "ec_prix": "Prix introuvable, donc impossible à juger.",
+    "ec_fonds": "C'est un fonds, pas une entreprise.",
     "ec_perime": "Prix trop ancien.",
     "ec_peu_echange": "Trop peu échangée : tu aurais du mal à revendre.",
     "ec_tresorerie": "Moins de 6 mois d'argent devant elle au rythme actuel.",

@@ -124,6 +124,8 @@ def motif_rejet(courtier: str, prix: dict | None, sante: dict | None) -> str | N
         return "ec_introuvable"
     if not prix_valide(prix):
         return "ec_prix"
+    if prix.get("type") in ("ETF", "MUTUALFUND", "INDEX"):
+        return "ec_fonds"
     if prix.get("perime") is not False:
         return "ec_perime"
     volume, mois = prix.get("volume_moyen_eur"), (sante or {}).get("mois_de_tresorerie")

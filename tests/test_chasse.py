@@ -83,6 +83,27 @@ def test_pannes_d_ia_et_de_script_n_arretent_rien(tmp_path):
     assert d["ticker"] == "BBB" and raisons(d)["AAA"] == textes.dire("ec_prix")
 
 
+def test_boss_en_panne_le_plus_solide_passe_devant(tmp_path):
+    passe = lambda haut, bas: {"objectif_2x": {"passe_2_ans": {"objectif_pct": haut, "stop_pct": bas}}}
+    f, _, _ = monde(["AAA", "BBB", "CCC"], prix={"AAA": {**passe(60, 20), "alertes": ["x"]}, "BBB": passe(20, 50), "CCC": passe(40, 45)})
+    assert reunion.Reunion(tmp_path, **f).tenir("une idée ?", None)["ticker"] == "CCC"
+
+
+def test_un_chiffre_invente_par_le_boss_n_est_jamais_affiche(tmp_path):
+    f, _, _ = monde(["AAA", "BBB"], pistes={"pistes": ["AAA", "BBB"]}, choix="AAA", autres=[{"ticker": "BBB", "phrase": "Elle perd 987 %."}])
+    claude = f["claude"]
+    f["claude"] = lambda *a: claude(*a).replace("idée", "Gain de 987 %").replace("la plus solide", "Gain de 987 %")
+    d = reunion.Reunion(tmp_path, **f).tenir("une idée ?", None)
+    assert raisons(d)["BBB"] == textes.dire("ec_moins_solide")
+    assert "987" not in (tmp_path / "evenements.jsonl").read_text(encoding="utf-8")
+
+
+def test_comparaison_en_panne_ne_parle_pas_du_courtier(tmp_path, monkeypatch):
+    monkeypatch.setattr(chasse, "comparer", lambda *_: 1 / 0)
+    d = reunion.Reunion(tmp_path, **monde(["AAA"])[0]).tenir("une idée ?", None)
+    assert d["explication"][0]["texte"] == textes.dire("aucune_solide")
+
+
 def test_aucune_entreprise_solide_arrete_sans_vote(tmp_path):
     f, _, _ = monde(["AAA", "BBB"], prix={"AAA": {"perime": True}, "BBB": {"volume_moyen_eur": 10}})
     d = reunion.Reunion(tmp_path, **f).tenir("une idée ?", None)
@@ -107,7 +128,7 @@ def test_entreprise_nommee_sans_comparaison(tmp_path):
 @pytest.mark.parametrize("statut, prix, sante, attendu", [
     ("oui", PRIX, None, None), ("inconnu", PRIX, {"mois_de_tresorerie": None}, None), ("introuvable", None, None, "ec_introuvable"),
     ("oui", None, None, "ec_prix"), ("oui", {**PRIX, "perime": None}, None, "ec_perime"),
-    ("oui", {**PRIX, "volume_moyen_eur": 99_999}, None, "ec_peu_echange"), ("oui", PRIX, {"mois_de_tresorerie": 5.9}, "ec_tresorerie"),
+    ("oui", {**PRIX, "type": "ETF"}, None, "ec_fonds"), ("oui", {**PRIX, "volume_moyen_eur": 99_999}, None, "ec_peu_echange"), ("oui", PRIX, {"mois_de_tresorerie": 5.9}, "ec_tresorerie"),
 ])
 def test_motif_de_rejet(statut, prix, sante, attendu):
     assert regles.motif_rejet(statut, prix, sante) == attendu
