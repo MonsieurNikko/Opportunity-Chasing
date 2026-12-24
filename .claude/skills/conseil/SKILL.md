@@ -16,7 +16,7 @@ Tu lances la réunion et tu présentes son verdict. L'utilisateur débute et che
 
 ## 1. Lancer la réunion
 
-Depuis la racine du projet, envoie la question sur l'entrée standard de `uv run -m backend.reunion nouvelle`. Ajoute `--montant X` si l'utilisateur donne une somme en euros. Ne passe jamais la question dans la ligne de commande.
+Depuis la racine du projet, envoie la question sur l'entrée standard de `uv run -m backend.reunion nouvelle`. Ajoute `--montant X` si l'utilisateur donne une somme dans la devise du compte (`devise` dans `reglages.toml`). Pour une autre devise, demande-lui d'abord le montant converti. Ne passe jamais la question dans la ligne de commande.
 
 Attends l'objet JSON écrit sur stdout. S'il contient `genre`, la question ne demandait pas d'acheter : rapporte les textes de `explication` tels quels, sans verdict, sans mise et sans le plan de la partie 2. Sans `genre`, c'est une réunion avec verdict. Elle ne traite qu'un seul candidat, avec un seul tour de débat, et peut prendre plusieurs minutes. Si `ok` vaut `false`, rapporte le champ `erreur` sans rien inventer.
 
@@ -26,7 +26,7 @@ Si besoin de détails complémentaires (frais, perte au stop, arguments), lis `d
 
 ## 2. Réponse
 
-En français simple, avec une ligne d'explication pour chaque terme technique :
+Dans la langue réglée dans `reglages.toml` (`langue`), avec des mots simples et une ligne d'explication pour chaque terme technique :
 
 1. Verdict : acheter, attendre ou éviter, et sur quoi.
 2. Combien : mise, frais, perte au stop, et « tu peux perdre toute cette mise ».

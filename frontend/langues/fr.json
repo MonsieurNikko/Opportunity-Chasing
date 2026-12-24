@@ -121,7 +121,7 @@
     "voir_demo": "Voir une démo",
     "revoir": "Revoir",
     "reglages": "Réglages",
-    "reglages_titre": "Quelle IA pour quelle équipe ?",
+    "reglages_titre": "Réglages",
     "reglages_aide": "Ton choix compte dès la prochaine réunion. Le remplaçant travaille si la première IA est éteinte ou répond mal.",
     "reglages_fixe": "Radar lit le web, donc il n'accepte que Claude, qui n'a pas accès à tes fichiers. Vault calcule sans IA. Oracle ne vote pas encore. Les règles du vote ne se changent pas ici.",
     "reglages_ok": "Réglages enregistrés. Ils comptent dès la prochaine réunion.",

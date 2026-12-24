@@ -78,6 +78,7 @@ def test_langues_completes():
     (lambda d: d["page"].update(titre=" "), "page.titre. : vide"),
     (lambda d: d["journal"].update(tr_introuvable="{nom}"), "journal.tr_introuvable. : paramètres différents"),
     (lambda d: d["journal"].update(tr_introuvable="{ticker"), "journal.tr_introuvable. : accolade mal fermée"),
+    (lambda d: d["page"].update(format_argent="{symbole}{n:d}"), "page.format_argent. : paramètres différents"),
     (lambda d: d["equipes"]["quant"].pop("role"), "equipes.quant.role : manque"),
 ])
 def test_defaut_de_langue_signale(abimer, attendu):

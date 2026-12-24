@@ -23,7 +23,8 @@ def _lire(code: str) -> dict:
 
 
 def champs(texte: str) -> set[str]:
-    return {c for _, c, _, _ in string.Formatter().parse(texte) if c is not None}
+    """Nom et format : « {n:d} » ferait échouer un montant à virgule."""
+    return {f"{c}:{f}{conv or ''}" for _, c, f, conv in string.Formatter().parse(texte) if c is not None}
 
 
 def defauts(d, ref, ou: str = "") -> list[str]:

@@ -121,7 +121,7 @@
     "voir_demo": "Watch a demo",
     "revoir": "Watch again",
     "reglages": "Settings",
-    "reglages_titre": "Which AI for which team?",
+    "reglages_titre": "Settings",
     "reglages_aide": "Your choice applies from the next meeting. The backup works if the first AI is off or answers badly.",
     "reglages_fixe": "Radar reads the web, so it only accepts Claude, which has no access to your files. Vault calculates without AI. Oracle does not vote yet. The voting rules can't be changed here.",
     "reglages_ok": "Settings saved. They apply from the next meeting.",

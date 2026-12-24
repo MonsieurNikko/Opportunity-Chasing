@@ -19,11 +19,11 @@ EQUIPES_PAR_TYPE = {"achat": ("quant", "veille", "trading", "prevision", "contro
                     "marche": ("veille", "quant"), "montant": ("trading", "controle"), "hors_sujet": ()}
 # Mots d'achat ou de vente, en français et en anglais, sans accents, avec les fautes courantes.
 # Dans le doute, la réunion complète a lieu.
-INTENTION = re.compile(r"\b((re)?buy(?! back)(s|ing)?|bought|(re)?sell(?! off)(s|ing)?|sold|purchas(e[ds]?|ing)|"
+INTENTION = re.compile(r"\b((re)?buy(?! back)(s|ing)?|bought|(re)?sell(?! off\b(?! (my|all|the|some|these|everything)\b))(s|ing)?|sold|purchas(e[ds]?|ing)|"
                        r"hold(ing (on|my|it|them|onto))?|keep (my|it|them|holding)|bet(s|ting)?|"
                        r"worth (it|buying|investing|a (buy|look|shot))|good (buy|deal|investment|pick)|"
                        r"(where|what) (to|should i|can i) (put|park)|"
-                       r"j?(r?achet\w*|achte\w*|aceht\w*|acheet\w*|ashet\w*|aheter|ajeter)|achats?|"
+                       r"j?(r?achet\w*|achte\w*|aceht\w*|acheet\w*|ashet\w*|aheter|ajeter)|achats?|ventes? de (mes|ma|mon)|"
                        r"(invest(?!isseur|issements?\b|ors?\b|ments?\b)|ivest|invesi|invetis)\w*|(re)?v[ea]nd(s|re|ez|ons|u|us|ue|ues|rai|rais)?|"
                        r"bon(ne)? (investissement|affaire|plan)|garde[rsz]?|gardons|renforc\w*|(dans|ds) (quoi|koi)|op+ort\w*n\w*t\w*|pari(e|es|er|ez|ons)?|(?<!de )(?<!a )paris|"
                        r"(vaut|vau|vaux|vo) (il |t il )?(vraiment )?(le |la )?(cou|coup|cout|peine))\b")
