@@ -289,3 +289,12 @@ def test_preparation_mondiale_varie_les_pages_et_garde_les_pannes(monkeypatch):
     resultat = radar.preparer("Quels événements dans le monde ?", donnees)
     assert lues == ["macro 0", "Banque du Japon 0", "geopolitique 2", "energie 3", "marches 4", "ia_tech 5"]
     assert any("Recherche macro" in e for e in resultat["documents_en_erreur"])
+
+
+def test_un_lien_invente_retire_le_fait_sans_perdre_le_rapport():
+    def modele(prompt, **options):
+        return ('{"faits":[{"texte":"Bilan annoncé","sources":[1]},'
+                '{"texte":"Chiffre inventé","sources":[1,"https://exemple.fr/invente"]}],"limites":[],"manque":""}')
+    resultat = radar.rechercher("Bilan ?", collecte(), repondre=modele, synthese_web=True)
+    assert [f["texte"] for f in resultat["faits"]] == ["Bilan annoncé"]
+    assert any("Faits retirés" in l and "1" in l for l in resultat["limites"])

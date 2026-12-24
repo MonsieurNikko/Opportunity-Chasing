@@ -272,7 +272,7 @@ Uniquement du JSON, sans URL dans le texte :
         if (not isinstance(bilan["faits"], list) or not isinstance(bilan.get("manque"), str)
                 or not isinstance(bilan.get("limites"), list) or not all(isinstance(s, str) for s in bilan["limites"])):
             raise ValueError("Résumé illisible")
-        faits = {}
+        faits, ecartes = {}, 0
         for fait in bilan["faits"]:
             if not isinstance(fait, dict) or not isinstance(fait.get("texte"), str):
                 raise ValueError("Fait illisible")
@@ -285,13 +285,18 @@ Uniquement du JSON, sans URL dans le texte :
                     urls.append(liens[i - 1])
                 elif avec_web and isinstance(i, str) and i in sources_web and https(i):
                     urls.append(i)
-                else:
-                    raise ValueError("Source inconnue dans le résumé")
+            if len(urls) < len(ids):  # une preuve non retrouvée : on retire ce fait, pas tout le rapport
+                ecartes += 1
+                continue
             if not fait["texte"].strip() or "://" in fait["texte"]:
                 raise ValueError("Texte du fait invalide")
             texte = " ".join(fait["texte"].split())
             sources = faits.setdefault(texte, {})
             sources.update(dict.fromkeys(urls))
+        if ecartes and not faits:
+            raise ValueError("Source inconnue dans le résumé")
+        if ecartes:
+            bilan["limites"].append(f"Faits retirés car leur source n'a pas été retrouvée : {ecartes}.")
         manque = " ".join(bilan["manque"].split())
         if not faits and not manque:
             manque = borner_texte(question)
