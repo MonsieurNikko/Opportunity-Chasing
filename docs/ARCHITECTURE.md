@@ -62,7 +62,7 @@ Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acte
 | `absent` | équipe | aucun | Indique que l'équipe n'a pas de mise ou de vote, ou qu'elle n'est pas appelée (`pas_besoin`, `rien_a_calculer`) |
 | `sujet` | `decideur` | `ticker`, `montant` | Annonce le symbole retenu pour la réunion |
 | `entreprise` | `quant` ou `controle` | `ticker`, `prix`, `devise`, `courbe` | Affiche le nom, le prix et la courbe de six mois au mur |
-| `radar` | `veille` | `faits` (liste de `{texte, sources}`), `pistes` (zéro à cinq `{entreprise, ticker, pourquoi, risque, date, evenement, sources, chiffres}`), `limites` ; `texte` porte la réponse directe | Affiche le rapport de Radar dès qu'il est prêt, sans attendre le vote |
+| `radar` | `veille` | `sources` (celles de la réponse directe), `faits` (liste de `{texte, sources}`), `pistes` (zéro à cinq `{entreprise, ticker, pourquoi, risque, date, evenement, sources, chiffres}`), `limites` ; `texte` porte la réponse directe | Affiche le rapport de Radar dès qu'il est prêt, sans attendre le vote |
 | `parole` | toute équipe | `cible` (optionnel, équipe à qui elle répond pendant un débat) | Affiche une bulle de parole temporaire |
 | `avis` | `quant`, `veille`, `controle` | `position`, `confiance` | Affiche la thèse initiale de l'équipe |
 | `vote` | votant | `vote` (`oui` ou `non`), `cible` (optionnel, équipe à qui il répond) | Fait lever la pancarte OUI ou NON et relie les deux équipes |

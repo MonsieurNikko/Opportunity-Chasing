@@ -48,7 +48,7 @@ def tokens(n):
 
 def petite_tache(prompt: str, cle: str = "ticker", total: float | None = None, *, journal=None) -> str:
     return interroger("decideur", prompt, lambda r: extraire_json(r, cle), total=total,
-                      etape="tri" if cle in ("ticker", "pistes") else "explication", journal=journal)
+                      etape="tri" if cle == "ticker" else "explication", journal=journal)
 
 
 def debattre(role: str, prompt: str, cle: str, permis: tuple[str, ...], *, journal=None) -> str:

@@ -163,6 +163,7 @@ function sourcesRadar(urls, yahoo) {
 }
 function montrerRadar(ev, reponse) {
   $('radar-reponse').textContent = reponse;
+  ecrireSources(sourcesRadar(ev.sources), $('radar-sources'));
   $('radar-pistes').replaceChildren(); $('radar-faits').replaceChildren(); $('radar-limites').replaceChildren();
   pisteParTicker = new Map();
   for (const p of ev.pistes) {
@@ -177,7 +178,7 @@ function montrerRadar(ev, reponse) {
     if (chiffres.length) element('p', chiffres.join(' · '), li);
     if (typeof p.pourquoi === 'string' && p.pourquoi) element('p', p.pourquoi, li);
     if (typeof p.risque === 'string' && p.risque) element('p', t('radar_risque', { risque: p.risque }), li);
-    const jour = /^\d{4}-\d\d-\d\d$/.test(p.date) ? new Date(p.date).toLocaleDateString(langue, { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    const jour = /^\d{4}-\d\d-\d\d$/.test(p.date) && !Number.isNaN(Date.parse(p.date)) ? new Date(p.date).toLocaleDateString(langue, { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }) : '';
     element('p', jour ? [t('radar_date', { date: jour }), typeof p.evenement === 'string' ? p.evenement : ''].filter(Boolean).join('. ') : t('radar_date_inconnue'), li);
     const sources = element('div', '', li); sources.className = 'sources';
     ecrireSources(sourcesRadar(p.sources, c.source), sources);
@@ -190,12 +191,13 @@ function montrerRadar(ev, reponse) {
     ecrireSources(sourcesRadar(f.sources), sources);
   }
   for (const limite of ev.limites) element('li', limite, $('radar-limites'));
+  $('radar-titre-limites').hidden = !ev.limites.length;
   $('radar-tout').hidden = !(ev.faits.length || ev.limites.length);
   $('radar').hidden = false;
 }
 function viderRadar() {
   $('radar').hidden = true; $('radar-portee').textContent = ''; $('radar-reponse').textContent = '';
-  for (const id of ['radar-pistes', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
+  for (const id of ['radar-sources', 'radar-pistes', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
   pisteParTicker = new Map();
 }
 

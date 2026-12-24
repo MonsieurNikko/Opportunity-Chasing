@@ -544,3 +544,11 @@ def test_radar_ecrit_dans_la_langue_choisie(monkeypatch):
     radar.rechercher("Bilan ?", collecte(), repondre=lambda p, **o: prompts.append(p) or json.dumps(
         {"faits": [{"texte": "Bilan", "sources": [1]}], "limites": [], "manque": "", "pistes": []}), synthese_web=True)
     assert "Résume en english les faits" in prompts[0]
+
+
+@pytest.mark.parametrize("question, attendu", [("J'ai 150 €, j'investis dans quoi ?", True), ("La santé ?", False)])
+def test_une_somme_a_placer_ne_mene_ni_au_livret_ni_aux_fonds(question, attendu):
+    prompts = []
+    radar.rechercher(question, collecte(), repondre=lambda p, **o: prompts.append(p) or json.dumps(
+        {"faits": [{"texte": "Bilan", "sources": [1]}], "limites": [], "manque": "", "pistes": []}), synthese_web=True)
+    assert ("Ne propose ni livret" in prompts[0]) == attendu

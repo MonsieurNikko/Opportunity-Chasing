@@ -309,7 +309,7 @@ test('la démo suit la langue, avec repli sur le français', async contexte => {
   }
 });
 
-const rapportRadar = { n: 2, t: 1, type: 'radar', acteur: 'veille', texte: 'Sanofi semble le meilleur choix.', faits: [{ texte: 'Un fait', sources: ['https://www.lemonde.fr/a'] }],
+const rapportRadar = { n: 2, t: 1, type: 'radar', acteur: 'veille', texte: 'Sanofi semble le meilleur choix.', sources: ['https://www.reuters.com/a'], faits: [{ texte: 'Un fait', sources: ['https://www.lemonde.fr/a'] }],
   pistes: [{ entreprise: 'Sanofi', ticker: 'SAN.PA', pourquoi: 'Bonne santé', risque: 'Procès', date: '2027-01-28', evenement: 'Résultats', sources: ['https://www.lemonde.fr/a', 'http://mauvais.fr'],
     chiffres: { prix: 100.8, devise: 'EUR', multiple_benefices: 10.64, variation_1an_pct: 23.34, source: 'https://finance.yahoo.com/q' } }],
   limites: ['Pas de cours du jour'] };
@@ -318,6 +318,7 @@ test('le rapport Radar affiche réponse, piste, risque et sources', async contex
   const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, rapportRadar, fin]) }, id);
   assert.equal(ids.radar.hidden, false);
   assert.equal(ids['radar-reponse'].textContent, 'Sanofi semble le meilleur choix.');
+  assert.equal(ids['radar-sources'].children[1].children[0].textContent, 'reuters.com');
   const [piste] = ids['radar-pistes'].children;
   assert.equal(piste.children[0].textContent, 'Sanofi');
   assert.match(piste.children[2].textContent, /^100,80\s€ · 10,6 fois les bénéfices attendus · \+23\s% sur 1 an$/);
@@ -327,6 +328,12 @@ test('le rapport Radar affiche réponse, piste, risque et sources', async contex
   assert.deepEqual(piste.children[6].children.slice(1).map(p => p.children[0].textContent), ['lemonde.fr', 'Yahoo']);
   assert.equal(ids['radar-faits'].children[0].children[0].textContent, 'Un fait');
   assert.equal(ids['radar-limites'].children[0].textContent, 'Pas de cours du jour');
+});
+
+test('un rapport Radar sans limites ni vraie date reste propre', async contexte => {
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, { ...rapportRadar, limites: [], pistes: [{ ...rapportRadar.pistes[0], date: '2027-99-99' }] }, fin]) }, id);
+  assert.equal(ids['radar-titre-limites'].hidden, true);
+  assert.equal(ids['radar-pistes'].children[0].children[5].textContent, 'Prochaine date : inconnue');
 });
 
 test('une autre lecture vide le bloc Radar', async contexte => {

@@ -2,7 +2,7 @@
 
 Appelé par backend.reunion pour noter la réunion et par backend.serveur pour la diffuser à frontend/app.js.
 Ne décide d'aucun état : il porte le contrat d'événements entre back-end et front-end
-(debut, travaille, repos, panne, parole, sujet, absent, entreprise, avis, vote, verdict, reponse, fin)."""
+(debut, travaille, repos, panne, parole, appel, radar, sujet, absent, entreprise, avis, vote, verdict, reponse, fin)."""
 
 from __future__ import annotations
 

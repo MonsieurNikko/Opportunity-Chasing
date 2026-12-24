@@ -23,7 +23,6 @@
   "journal": {
     "lit_question": "is reading the question",
     "cherche_actions": "is looking for stocks on the move",
-    "lit_news_monde": "is reading world news",
     "compare_entreprises": "is comparing companies",
     "comparees": "{n} companies compared. We are studying {nom} in depth.",
     "aucune_solide": "None of the companies compared passes the basic checks. The meeting stops here, with no vote and no decision. This says nothing about companies we did not look at.",

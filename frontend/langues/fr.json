@@ -23,7 +23,6 @@
   "journal": {
     "lit_question": "lit la question",
     "cherche_actions": "cherche des actions qui bougent",
-    "lit_news_monde": "lit les news du monde",
     "compare_entreprises": "compare les entreprises",
     "comparees": "{n} entreprises comparées. On étudie {nom} à fond.",
     "aucune_solide": "Aucune des entreprises comparées ne passe les contrôles de base. La réunion s'arrête là, sans vote ni décision. Ça ne dit rien de celles qui n'ont pas été regardées.",

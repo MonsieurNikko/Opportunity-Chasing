@@ -61,7 +61,7 @@ def test_radar_propose_python_ecarte_et_une_seule_est_etudiee(tmp_path):
                           "DDD": textes.dire("ec_peu_echange"), "EEE": textes.dire("ec_tresorerie")}
     assert list(raisons(d))[0] == "CCC"
     radar = next(e for e in evs if e["type"] == "radar")
-    assert radar["texte"] == "Oui, à suivre." and [x["texte"] for x in radar["faits"]] == ["Port fermé."] and len(radar["pistes"]) == 4
+    assert radar["texte"] == "Oui, à suivre." and radar["sources"] == ["https://www.x.test/f"] and [x["texte"] for x in radar["faits"]] == ["Port fermé."] and len(radar["pistes"]) == 4
     assert "note interne" not in json.dumps(radar, ensure_ascii=False)
     assert radar["n"] < min(e["n"] for e in evs if e.get("code") == "compare_entreprises")  # lisible sans attendre le vote
     assert [e["code"] for e in evs if e["acteur"] == "veille" and e["type"] == "travaille"][:2] == ["radar_collecte", "radar_web"]
@@ -76,7 +76,7 @@ def test_radar_propose_python_ecarte_et_une_seule_est_etudiee(tmp_path):
 
 
 @pytest.mark.parametrize("radar, code", [(faux_radar(), "radar_zero"), (None, "radar_panne"), (lambda *_: 1 / 0, "radar_panne"),
-                                         (lambda *_: {"faits": [], "pistes": [], "limites": []}, "radar_panne")])
+                                         (lambda *_: {"faits": [], "pistes": [], "limites": []}, "radar_panne"), (lambda *_: {}, "radar_panne")])
 def test_radar_sans_piste_ou_en_panne_n_invente_rien(tmp_path, radar, code):
     f, appels, _ = monde(["AAA"])
     d = reunion.Reunion(tmp_path, **{**f, "radar": radar}).tenir("une idée ?", None)

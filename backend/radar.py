@@ -297,7 +297,11 @@ def rechercher(question, collecte, *, repondre=None, complements=2, synthese_web
                             "Ne dis jamais qu'un événement cause un mouvement sans source qui le dit. "
                             "La dernière décision de la Fed, l'inflation américaine et le taux à 10 ans doivent figurer "
                             "dans les faits, ou leur absence dans les limites. "
-                            "Privilégie une douzaine de faits importants.")
+                            "Privilégie une douzaine de faits importants. "
+                            "Si la question demande où placer une somme, le lecteur a déjà choisi : il veut parier sur "
+                            "des entreprises précises, avec de l'argent qu'il peut perdre. Réponds par ce qui bouge dans "
+                            "le monde et par les entreprises que cela touche, avec leurs risques. Ne propose ni livret, "
+                            "ni fonds, ni épargne. Ni le prix d'une action ni son pays ne doivent guider le choix.")
         bilan = appeler(equipe.ias[0][1], "Évalue si les documents répondent à la question.\n"
                         f"Résume en {textes.langue(textes.langue_choisie())['nom'].lower()} " """les faits pertinents avec leurs identifiants de sources. Un titre est un signal,
 pas une confirmation. Un même titre relayé par plusieurs sites ne vaut qu'un seul signal.

@@ -63,17 +63,19 @@ def enqueter(r, question: str) -> dict | None:
         if not rapport["faits"]:
             raise ValueError("rapport vide")
     except Exception as e:
+        rapport = None
         print(f"radar : {e}", file=sys.stderr)
         r.j.dire("panne", "veille", "radar_panne")
     usage = ((rapport or {}).get("appels") or [{}])[-1]
     jetons = {k: n if type(n := usage.get(cle)) is int and n > 0 else None for k, cle in (("entree", "input_tokens"), ("sortie", "output_tokens"))}
     r.j("appel", "veille", etape="recherche", ia=f"claude/{usage['modele']}" if usage.get("modele") else "claude",
-        ok=rapport is not None and bool(rapport["faits"]), duree=round(time.monotonic() - debut, 3), **jetons)
-    if rapport is None or not rapport["faits"]:
+        ok=rapport is not None, duree=round(time.monotonic() - debut, 3), **jetons)
+    if rapport is None:
         return None
     r.j("repos", "veille")
     r.ranger("radar", rapport)
-    r.j("radar", "veille", rapport["faits"][0]["texte"], faits=rapport["faits"][1:], pistes=rapport["pistes"], limites=rapport["limites"])
+    reponse, *faits = rapport["faits"]
+    r.j("radar", "veille", reponse["texte"], sources=reponse["sources"], faits=faits, pistes=rapport["pistes"], limites=rapport["limites"])
     return rapport
 
 
