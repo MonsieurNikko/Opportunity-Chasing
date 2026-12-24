@@ -44,7 +44,7 @@ def test_un_seul_complement_puis_limites_explicites(monkeypatch):
     monkeypatch.setattr(radar.claude, "repondre", modele)
     resultat = radar.rechercher("Quand ?", collecte(), complements=1)
     assert [bool(a["outils"]) for a in appels] == [False, True, False]
-    assert resultat["limites"] == ["Heure inconnue"]
+    assert resultat["a_verifier"] == "Heure inconnue" and resultat["limites"] == ["Un point important reste à confirmer."]
     assert resultat["faits"][0]["sources"] == ["https://exemple.fr/date"]
 
 
@@ -77,7 +77,7 @@ def test_source_inventee_dans_la_relecture_garde_le_bilan_initial(monkeypatch):
 
     monkeypatch.setattr(radar.claude, "repondre", modele)
     resultat = radar.rechercher("Bilan ?", collecte())
-    assert not resultat["faits"] and "Source du bilan ?" in resultat["limites"]
+    assert not resultat["faits"] and resultat["a_verifier"] == "Source du bilan ?"
 
 
 def test_source_inconnue_refusee(monkeypatch):
@@ -109,7 +109,7 @@ def test_panne_web_signalee_sans_nouvelle_synthese(monkeypatch):
     monkeypatch.setattr(radar.claude, "repondre", modele)
     resultat = radar.rechercher("Calendrier ?", {**collecte(), "sources_en_erreur": ["flux"]})
     assert len(resultat["appels"]) == 2
-    assert "Date du lancement ?" in resultat["limites"]
+    assert resultat["a_verifier"] == "Date du lancement ?"
     assert any("interrompue" in x for x in resultat["limites"])
 
 
@@ -235,7 +235,7 @@ def test_limite_finale_gardee_entierement():
     def modele(prompt, **options):
         return json.dumps({"faits": [], "limites": [], "manque": manque})
     resultat = radar.rechercher("Bilan ?", collecte(), repondre=modele, complements=0)
-    assert resultat["limites"] == [manque]
+    assert resultat["a_verifier"] == manque and len(resultat["limites"]) == 1
 
 
 def test_question_mondiale_priorise_macro_et_ecarte_les_agendas_cliniques():

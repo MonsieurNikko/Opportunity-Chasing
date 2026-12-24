@@ -237,7 +237,8 @@ def rechercher(question, collecte, *, repondre=None, complements=2, synthese_web
     agenda = sorted(collecte.get("agenda", []), key=lambda e: (-pertinence(e["quoi"]),
                                                               e.get("type") != "macro"))
     agenda_utilise = ([e for e in agenda if e.get("type") == "macro"][:8] if mondiale else
-                     [e for e in agenda if pertinence(e["quoi"])] if mots and pertinents else agenda)
+                     [e for e in agenda if pertinence(e["quoi"])] + [e for e in agenda if e.get("type") == "macro"
+                      and not pertinence(e["quoi"])][:5] if mots and pertinents else agenda)
     for e in agenda_utilise[:20]:
         nature = ("date programmée (calendrier officiel)" if e.get("type") == "macro" else
                   "date confirmée" if e["confirme"] else "date estimée")
@@ -275,7 +276,7 @@ def rechercher(question, collecte, *, repondre=None, complements=2, synthese_web
         return "\n".join(lignes)
 
     def evaluer(avec_web=False):
-        instruction = ("Tu as accès au web, pour six recherches ou pages au plus : lance ensemble celles qui sont indépendantes. Vérifie maintenant, de façon ciblée, les lacunes importantes "
+        instruction = ("Tu as accès au web, pour dix recherches ou pages au plus : lance ensemble celles qui sont indépendantes. Pour les chiffres d'une entreprise, ouvre d'abord son communiqué ou son document officiel. Pour chaque nouvelle décisive, cherche sa version la plus récente. Vérifie maintenant, de façon ciblée, les lacunes importantes "
                        "du dossier. Pour les perspectives d'un secteur ou d'une entreprise, cherche "
                        "aussi une source indépendante et un fait qui pourrait contredire le scénario dominant. "
                        "Si la question demande des échéances, cherche les jalons concrets annoncés et leur date. "
@@ -309,6 +310,7 @@ ne repose que sur un titre ou une source secondaire, si une échéance essentiel
 ou si des sources se contredisent sur un fait important, demande une vérification ciblée de ces points
 dans manque. Laisse manque vide si aucun complément ne peut améliorer utilement la réponse.
 Le lecteur est un débutant qui s'intéresse à la bourse. Un secteur (la santé, l'énergie…) désigne ses entreprises cotées. Écarte une nouvelle qui ne peut pas toucher d'entreprise cotée. Pour un secteur, couvre ses principales entreprises, les bénéfices attendus, le niveau des prix en bourse et les risques. Donne aussi les grandes nouvelles des deux dernières semaines : autorisations, rachats, échecs.
+Place un fait sur le contexte général : dernière décision de la banque centrale, inflation, et ce que cela change pour ce secteur.
 Le lecteur ne voit pas les documents : ne parle jamais de dossier, de cours fournis ni de vérification à faire dans les faits, les pistes ou les limites. Mets cela dans manque.
 Phrases courtes, mots simples, explique chaque terme technique. Deux ou trois phrases par fait.
 Une hausse ou une baisse prévue donne son niveau et sa date de départ. Sinon ne la cite pas.
@@ -418,9 +420,10 @@ Si rien n'est vérifiable, retourne une liste vide. Uniquement du JSON :
         except (RuntimeError, OSError, ValueError, TypeError, KeyError, AttributeError):
             limites.append("Vérification complémentaire interrompue. Résumé initial conservé.")
             break
-    if bilan["manque"]:
-        limites.append(bilan["manque"])
+    if bilan["manque"]:  # le lecteur sait qu'il reste un doute ; le détail va à l'équipe dans a_verifier
+        limites.append("Un point important reste à confirmer.")
     return dict(date=date.today().isoformat(), faits=bilan["faits"], pistes=bilan["pistes"],
+                a_verifier=bilan["manque"],  # pour l'équipe, pas pour le lecteur
                 limites=bilan["limites"] + limites,
                 collecte=dict(evenements_examines=evenements_examines, evenements_disponibles=len(agenda),
                               sources_en_erreur=len(collecte.get("sources_en_erreur", [])),
