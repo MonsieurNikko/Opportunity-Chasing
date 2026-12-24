@@ -66,7 +66,7 @@ def test_compare_tout_creuse_les_finalistes_et_n_etudie_qu_une_entreprise(tmp_pa
     assert d["ticker"] == "CCC" and d["verdict"] == "attendre"  # un « non » n'essaie pas la suivante
     assert {e["acteur"] for e in evenements(tmp_path) if e["type"] == "vote"} == set(regles.VOTANTS)
     assert sum(e["type"] == "sujet" for e in evenements(tmp_path)) == 1
-    assert raisons(d) == {"CCC": textes.dire("ec_retenue"), "BBB": textes.dire("ec_moins_solide"),  # chiffre inventé refusé
+    assert raisons(d) == {"CCC": textes.dire("ec_choisie_boss") + " la plus solide", "BBB": textes.dire("ec_moins_solide"),  # chiffre inventé refusé
                           "AAA": "Trop endettée.", "DDD": textes.dire("ec_peu_echange"), "EEE": textes.dire("ec_tresorerie")}
     assert list(raisons(d))[0] == "CCC"
     creuses = [p for cle, p in prompts if cle == "evenement"]
@@ -75,6 +75,49 @@ def test_compare_tout_creuse_les_finalistes_et_n_etudie_qu_une_entreprise(tmp_pa
     assert "5" in comparaison and "Société CCC" in comparaison
     assert "recherche" not in json.loads((tmp_path / "dossier.json").read_text(encoding="utf-8"))
     assert (tmp_path / "comparaison.json").exists()
+
+
+def debat(tours, repliques=None):
+    """`tours` : {équipe: [réponse du tour 1, réponse du tour 2]}. Une réponse peut être une panne."""
+    recus, restants = [], {k: iter(v) for k, v in tours.items()}
+
+    def debattre(role, prompt, cle):
+        recus.append((role, cle, prompt))
+        r = next(restants[role]) if cle == "choix" else (repliques or {}).get(role, RuntimeError("panne"))
+        if isinstance(r, Exception):
+            raise r
+        return json.dumps(r)
+    return debattre, recus
+
+
+def test_les_equipes_debattent_et_la_majorite_choisit(tmp_path):
+    f, _, _ = monde(["AAA", "BBB", "CCC"], pistes={"pistes": ["AAA", "BBB", "CCC"]}, choix="CCC")
+    a = lambda t, phrase="solide", **k: {"choix": t, "phrase": phrase, **k}
+    f["debattre"], recus = debat({
+        "quant": [a("AAA"), a("BBB", "Radar m'a convaincu", cible="veille")],
+        "veille": [a("BBB", attaques=[{"ticker": "AAA", "phrase": "Trop de dette."}, {"ticker": "CCC", "phrase": "Baisse de 987 %."}]), a("BBB", "Caisse pleine")],
+        "controle": [a("CCC"), a("CCC", cible="quant")]},
+        {"quant": {"reponse": "Je change d'avis.", "position": "attendre", "cible": "controle"}, "veille": {"reponse": "x", "position": "vendre"}})
+    d = reunion.Reunion(tmp_path, **f).tenir("une idée ?", None)
+    assert d["ticker"] == "BBB"  # deux équipes contre une, sans le Boss
+    r = raisons(d)
+    assert r["BBB"].startswith("Choisie après débat par : Alpha, Radar.") and r["AAA"] == "Trop de dette." and r["CCC"] == textes.dire("ec_moins_solide")
+    assert r["BBB"] in next(e["texte"] for e in d["explication"] if e["cle"] == "comparaison")
+    paroles = [(e["acteur"], e.get("cible"), e["texte"]) for e in evenements(tmp_path) if e["type"] == "parole"]
+    assert ("quant", "veille", "Radar m'a convaincu") in paroles and ("quant", "controle", "Je change d'avis.") in paroles
+    assert all("Trop de dette." in p for _, cle, p in recus[3:6])  # le deuxième tour voit le premier
+    assert json.loads((tmp_path / "debat.json").read_text(encoding="utf-8")) == {"quant": {"reponse": "Je change d'avis.", "position": "attendre"}}
+    assert d["verdict"] == "acheter"  # une réplique en panne ou un avis changé ne remplace jamais un vote
+
+
+@pytest.mark.parametrize("quant, veille, controle", [
+    (["AAA", "AAA"], ["BBB", "BBB"], ["CCC", "CCC"]), (["AAA", "AAA"], [None, None], [None, None]), (["ZZZ", "ZZZ"], ["AAA", "AAA"], [None, None])])
+def test_sans_majorite_le_boss_tranche(tmp_path, quant, veille, controle):
+    f, _, _ = monde(["AAA", "BBB", "CCC"], pistes={"pistes": ["AAA", "BBB", "CCC"]}, choix="CCC")
+    tours = {r: [{"choix": t, "phrase": "p"} if t else RuntimeError("panne") for t in v] for r, v in (("quant", quant), ("veille", veille), ("controle", controle))}
+    f["debattre"], _ = debat(tours)
+    d = reunion.Reunion(tmp_path, **f).tenir("une idée ?", None)
+    assert d["ticker"] == "CCC" and raisons(d)["CCC"].startswith(textes.dire("ec_choisie_boss"))
 
 
 def test_pannes_d_ia_et_de_script_n_arretent_rien(tmp_path):

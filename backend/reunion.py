@@ -19,7 +19,7 @@ from backend.chemins import EVALUATION, REUNIONS
 from backend.journal import Journal, ecrire
 from backend.outils.veille import lien_web, verifier_ticker
 from backend.processus import script
-from backend.regles import VOTANTS, conclure, extraire_json, lire_avis, lire_vote, mise_valide, prix_valide, type_question, vote_prevision
+from backend.regles import VOTANTS, conclure, extraire_json, lire_avis, lire_vote, mise_valide, prix_valide, sans_champs, type_question, vote_prevision
 
 def regles() -> str:
     """Lu à l'appel : la devise vient de reglages.toml."""
@@ -91,12 +91,13 @@ def texte_json(x) -> str:
 
 
 class Reunion:
-    def __init__(self, dossier: Path, demander=None, script=script, claude=None, noter=True, chercheur=None):
+    def __init__(self, dossier: Path, demander=None, script=script, claude=None, noter=True, chercheur=None, debattre=None):
         self.dossier, self.j = dossier, Journal(dossier)
         self.demander = demander or partial(ia.demander, journal=self.j)
         self.claude = claude or partial(ia.petite_tache, journal=self.j)
         # Avec le web. Une fausse IA donnée par un test sert aussi ici : jamais d'appel réel par surprise.
         self.chercheur = chercheur or ((lambda role, *a: claude(*a)) if claude else partial(ia.chercher, journal=self.j))
+        self.debattre = debattre or (None if claude else partial(ia.debattre, journal=self.j))  # None : pas de tour de débat
         self.script, self.noter = script, noter
         self.etudiees, self.recherche = [], None  # remplis par backend.chasse quand aucune entreprise n'est nommée
         self.dispo = None  # {statut, date} une fois le titre cherché chez Trade Republic
@@ -214,6 +215,33 @@ Réponds par un seul objet JSON : {{"ticker": "..."|null, "montant": nombre|null
         donner_avis("controle", f"\n<avis_des_autres>{texte_json(textes.par_nom(avis))}</avis_des_autres>")
         self.ranger("avis", avis)
 
+        # Un tour de réponses avant le vote : chacun peut changer d'avis.
+        repliques: dict[str, dict] = {}
+
+        def repliquer(role: str) -> None:
+            def lire() -> dict:
+                d = extraire_json(self.debattre(role, f"""{consignes[role]}
+
+{faits}
+<avis_de_tous>{texte_json(textes.par_nom(avis))}</avis_de_tous>
+
+C'est le débat, pas encore le vote. Réponds à l'argument le plus fort contre toi, ou attaque l'argument le plus fragile d'une autre équipe.
+Si on t'a convaincu, change de position et dis pourquoi. Ne cède pas juste pour être d'accord. N'ajoute aucun fait sans source.
+Réponds par un seul objet JSON : {{"reponse": "110 caractères au plus", "position": "acheter|attendre|eviter", "cible": "{'|'.join(x for x in avis if x != role)} : l'équipe à qui tu réponds"}}""", "reponse"), "reponse")
+                if d.get("position") not in ("acheter", "attendre", "eviter"):
+                    raise RuntimeError("réponse mal formée")
+                return {"reponse": sans_champs(d["reponse"])[:220], "position": d["position"], "cible": d.get("cible")}
+            d = self.equipe(role, "replique", lire)
+            if d and d["reponse"]:
+                cible = d.pop("cible")
+                repliques[role] = d
+                self.j("parole", role, d["reponse"], **({"cible": cible} if cible in avis and cible != role else {}))
+
+        if self.debattre and len(avis) > 1:
+            with ThreadPoolExecutor(3) as ex:
+                list(ex.map(repliquer, list(avis)))
+            self.ranger("debat", repliques)
+
         # 3. Débat et vote. Une équipe sans avis ne vote pas.
         cibles = ", ".join(f"{r} = {noms[r]}" for r in VOTANTS)
 
@@ -222,6 +250,7 @@ Réponds par un seul objet JSON : {{"ticker": "..."|null, "montant": nombre|null
 
 {faits}
 <avis_de_tous>{texte_json(textes.par_nom(avis))}</avis_de_tous>
+<debat>{texte_json(textes.par_nom(repliques))}</debat>
 
 Réponds aux arguments des autres : garde ton avis s'ils ne t'ont pas convaincu. Puis vote : faut-il acheter maintenant ?
 Utilise les codes uniquement dans « cible » ({cibles}).

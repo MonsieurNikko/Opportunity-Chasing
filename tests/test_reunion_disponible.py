@@ -71,7 +71,7 @@ def test_titre_ecarte_annonce(tmp_path):
     evs = evenements(tmp_path)
     annonce = next(e for e in evs if e.get("code") == "comparees")
     verdict = next(e for e in evs if e["type"] == "verdict")
-    assert {e["ticker"]: e["raison"] for e in verdict["etudiees"]} == {"BBB": textes.dire("ec_retenue"), "AAA": textes.dire("ec_introuvable")}
+    assert {e["ticker"]: e["raison"] for e in verdict["etudiees"]} == {"BBB": textes.dire("ec_retenue") + " piste BBB", "AAA": textes.dire("ec_introuvable")}
     assert annonce["n"] < min(e["n"] for e in evs if e["type"] == "avis")
 
 

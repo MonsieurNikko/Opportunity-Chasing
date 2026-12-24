@@ -56,13 +56,13 @@ Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acte
 |---|---|---|---|
 | `debut` | `null` | `montant`, `devise` (devise du compte, absente = EUR), `demo` (optionnel) | Affiche la question au mur et le nom des équipes |
 | `travaille` | équipe ou `decideur` | aucun | Allume l'écran du poste et anime le personnage |
-| `appel` | équipe ou `decideur` | `etape` (tri, avis, vote, explication), `ia`, `ok`, `duree` en secondes, `entree` et `sortie` en tokens (`null` si inconnus) | Ajoute une ligne dans « Voir le détail » pour chaque essai, y compris les échecs avant un relais |
+| `appel` | équipe ou `decideur` | `etape` (tri, debat, avis, vote, explication), `ia`, `ok`, `duree` en secondes, `entree` et `sortie` en tokens (`null` si inconnus) | Ajoute une ligne dans « Voir le détail » pour chaque essai, y compris les échecs avant un relais |
 | `repos` | équipe ou `decideur` | aucun | Arrête la frappe clavier de l'équipe |
 | `panne` | équipe ou `decideur` | aucun | Passe l'écran en rouge et note l'erreur |
 | `absent` | équipe | aucun | Indique que l'équipe n'a pas de mise ou de vote, ou qu'elle n'est pas appelée (`pas_besoin`, `rien_a_calculer`) |
 | `sujet` | `decideur` | `ticker`, `montant` | Annonce le symbole retenu pour la réunion |
 | `entreprise` | `quant` ou `controle` | `ticker`, `prix`, `devise`, `courbe` | Affiche le nom, le prix et la courbe de six mois au mur |
-| `parole` | `decideur` ou `trading` | aucun | Affiche une bulle de parole temporaire |
+| `parole` | toute équipe | `cible` (optionnel, équipe à qui elle répond pendant un débat) | Affiche une bulle de parole temporaire |
 | `avis` | `quant`, `veille`, `controle` | `position`, `confiance` | Affiche la thèse initiale de l'équipe |
 | `vote` | votant | `vote` (`oui` ou `non`), `cible` (optionnel, équipe à qui il répond) | Fait lever la pancarte OUI ou NON et relie les deux équipes |
 | `verdict` | `decideur` | `verdict`, `nom`, `ticker`, `prix`, `devise`, `mise_eur`, `perte_max_eur`, `montant_donne`, `stop_prix`, `votes`, `risque`, `evenement`, `sortie`, `liens`, `disponible` (optionnel : `{statut, date}`, `statut` valant `oui`, `introuvable`, `inconnu` ou `courtier` ; ce dernier porte `courtier` au lieu de `date`), `explication` (optionnel : liste de `{cle, texte, sources: [{titre, url}]}` dans l'ordre `decision`, `comparaison` (recherche large seulement), `entreprise`, `pourquoi`, `risque`, `argent`, `agir` ; `url` absente pour un vote ou un calcul) | Le Boss se lève et explique chaque étape au rythme du lecteur. Sans `explication`, la page tire les étapes des autres champs. Avec `disponible`, le panneau dit si le titre est dans la liste de Trade Republic |
@@ -80,9 +80,14 @@ Sans entreprise nommée, `backend/chasse.py` prépare le choix avant les avis :
 1. Le Boss dresse la liste, avec le web, et décide du nombre (20 au plus). Un secteur nommé dans la question est respecté.
 2. Pour chaque titre, quatre à la fois : courtier, prix et historique, santé financière. `regles.motif_rejet` écarte un titre introuvable chez le courtier, un fonds, un prix absent ou périmé, moins de 100 000 € échangés par jour, ou moins de 6 mois de trésorerie.
 3. Le Boss choisit les finalistes (6 au plus). Radar fait une recherche web séparée sur chacun.
-4. Le Boss retient une seule entreprise. Les équipes l'étudient et votent. Un « non » ne fait jamais essayer la suivante : chercher jusqu'à obtenir un « oui » fausserait le résultat.
+4. Alpha, Radar et Veto débattent en deux tours : chacun défend une finaliste et attaque les autres, puis répond et choisit. Deux voix suffisent (`regles.compter_choix`). Sans majorité ou en cas de pannes, le Boss tranche.
+5. Les équipes étudient cette seule entreprise et votent. Un « non » ne fait jamais essayer la suivante : chercher jusqu'à obtenir un « oui » fausserait le résultat.
 
 `verdict` et `reponse` portent alors `etudiees` : liste de `{ticker, nom, raison}`. Une raison d'IA dont un chiffre n'est pas dans les données lues est remplacée par une phrase fixe. `comparaison.json` garde les fiches et les recherches. La recherche préalable est donnée aux équipes hors du dossier, car elle ne prouve aucun chiffre. Si le Boss tombe en panne, le titre retenu est celui qui a le moins d'alertes, puis le meilleur passé.
+
+## Débat avant le vote
+
+Après les trois avis, chaque équipe répond à une critique et peut changer de position (`debat.json`). Ces réponses sont données à tous avant le vote, mais seul le vote compte. Une réponse en panne n'arrête rien.
 
 ## Disponibilité chez Trade Republic
 

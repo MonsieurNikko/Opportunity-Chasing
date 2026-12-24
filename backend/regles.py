@@ -5,6 +5,7 @@ Ne fait aucune entrée-sortie, aucun appel réseau et ne lit aucun fichier."""
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import date
 import json
 import re
@@ -107,6 +108,11 @@ def lire_vote(texte: str) -> dict:
         raise RuntimeError("vote mal formé")
     vote = {"vote": d["vote"], "phrase": sans_champs(d.get("phrase"))[:220], "defaut_grave": d["defaut_grave"]}
     return {**vote, "cible": d["cible"]} if d.get("cible") in VOTANTS else vote
+
+
+def compter_choix(choix: dict[str, str]) -> str | None:
+    """L'entreprise choisie par au moins deux équipes sur trois, sinon None : le Boss tranche."""
+    return next((t for t, voix in Counter(choix.values()).items() if voix >= 2), None)
 
 
 def nombre_fini(x) -> bool:
