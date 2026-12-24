@@ -147,12 +147,12 @@ def repondre(r, genre: str, question: str, ticker: str | None, montant: float | 
     return publier(r, genre, question, nom, etapes)
 
 
-def publier(r, genre: str, question: str, nom: str, etapes: list) -> dict:
+def publier(r, genre: str, question: str, nom: str, etapes: list, **plus) -> dict:
     """Écrit reponse.json et l'événement `reponse`. Aussi pour une réunion arrêtée faute de titre."""
     if genre != "hors_sujet":
         etapes.append(("a_savoir", textes.dire("rep_pas_un_conseil"), []))
 
-    d = {"genre": genre, "question": question, "nom": nom, "explication": [{"cle": k, "texte": t, "sources": s} for k, t, s in etapes]}
+    d = {"genre": genre, "question": question, "nom": nom, "explication": [{"cle": k, "texte": t, "sources": s} for k, t, s in etapes], **plus}
     r.ranger("reponse", d)
-    r.j("reponse", "decideur", d["explication"][0]["texte"], genre=genre, explication=d["explication"])
+    r.j("reponse", "decideur", d["explication"][0]["texte"], genre=genre, explication=d["explication"], **plus)
     return d

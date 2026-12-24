@@ -1,0 +1,113 @@
+"""Tests hors ligne de la recherche large : comparaison, élimination, recherche web et choix unique.
+
+Exécutés par pytest sur dossiers temporaires. Ne lance aucune vraie IA ni vrai script."""
+
+import json
+
+import pytest
+
+from backend import chasse, regles, reunion, textes
+from tests.test_reunion import NON, PRIX, evenements, faux
+
+
+@pytest.fixture(autouse=True)
+def sans_evaluation(monkeypatch, tmp_path):
+    monkeypatch.setattr(reunion, "EVALUATION", tmp_path / "absent.json")
+
+
+def monde(tickers, prix=None, sante=None, pistes=None, choix=None, autres=(), recherche=None, vote=None):
+    f, appels, prompts = faux(carnet=[]), [], []
+    base, demander = f["script"], f["demander"]
+
+    def script(nom, *args):
+        appels.append((nom, *args))
+        if nom == "disponible":
+            return {"statut": "oui", "date": "2026-12-24"}
+        if args[0] == "snapshot":
+            p = {**PRIX, "nom": f"Société {args[1]}", **(prix or {}).get(args[1], {})}
+            return p
+        if args[0] == "sante":
+            return {"ok": True, **(sante or {}).get(args[1], {})}
+        return base(nom, *args)
+
+    def claude(prompt, cle="ticker", *_):
+        prompts.append((cle, prompt))
+        if "symbole Yahoo Finance" in prompt:
+            return '{"ticker": null}'
+        if "liste large" in prompt:
+            return json.dumps({"ticker": tickers[0], "phrase": "idée", "autres": [{"ticker": t, "phrase": "idée"} for t in tickers[1:]]})
+        if cle == "pistes":
+            return json.dumps(pistes) if pistes else "illisible"
+        if cle == "evenement":
+            if isinstance(recherche, Exception):
+                raise recherche
+            return json.dumps(recherche or {"evenement": "Résultats", "liens": [{"titre": "t", "url": "javascript:1"}]})
+        if "Finalistes" in prompt:
+            return json.dumps({"ticker": choix, "phrase": "la plus solide", "autres": list(autres)}) if choix else "illisible"
+        return "{}"
+
+    f |= {"script": script, "claude": claude}
+    if vote:
+        f["demander"] = lambda role, p, d, etape: json.dumps(vote) if etape == "vote" else demander(role, p, d, etape)
+    return f, appels, prompts
+
+
+def raisons(d):
+    return {e["ticker"]: e["raison"] for e in d["etudiees"]}
+
+
+def test_compare_tout_creuse_les_finalistes_et_n_etudie_qu_une_entreprise(tmp_path):
+    tickers = ["AAA", "BBB", "CCC", "DDD", "EEE"]
+    f, appels, prompts = monde(
+        tickers, prix={"DDD": {"volume_moyen_eur": 5000}}, sante={"EEE": {"mois_de_tresorerie": 3}},
+        pistes={"pistes": ["BBB", "CCC", "ZZZ"], "ecartees": [{"ticker": "AAA", "phrase": "Trop endettée."}]},
+        choix="CCC", autres=[{"ticker": "BBB", "phrase": "Elle a gagné 987 % en un an."}], vote=NON)
+    d = reunion.Reunion(tmp_path, **f).tenir("des opportunités dans la tech ?", None)
+    assert d["ticker"] == "CCC" and d["verdict"] == "attendre"  # un « non » n'essaie pas la suivante
+    assert {e["acteur"] for e in evenements(tmp_path) if e["type"] == "vote"} == set(regles.VOTANTS)
+    assert sum(e["type"] == "sujet" for e in evenements(tmp_path)) == 1
+    assert raisons(d) == {"CCC": textes.dire("ec_retenue"), "BBB": textes.dire("ec_moins_solide"),  # chiffre inventé refusé
+                          "AAA": "Trop endettée.", "DDD": textes.dire("ec_peu_echange"), "EEE": textes.dire("ec_tresorerie")}
+    assert list(raisons(d))[0] == "CCC"
+    creuses = [p for cle, p in prompts if cle == "evenement"]
+    assert len(creuses) == 2 and all("DDD" not in p and "EEE" not in p for p in creuses)
+    comparaison = next(e["texte"] for e in d["explication"] if e["cle"] == "comparaison")
+    assert "5" in comparaison and "Société CCC" in comparaison
+    assert "recherche" not in json.loads((tmp_path / "dossier.json").read_text(encoding="utf-8"))
+    assert (tmp_path / "comparaison.json").exists()
+
+
+def test_pannes_d_ia_et_de_script_n_arretent_rien(tmp_path):
+    f, _, _ = monde(["AAA", "BBB", "CCC"], prix={"AAA": {"prix": None}}, recherche=RuntimeError("web coupé"))
+    d = reunion.Reunion(tmp_path, **f).tenir("une idée ?", None)
+    assert d["ticker"] == "BBB" and raisons(d)["AAA"] == textes.dire("ec_prix")
+
+
+def test_aucune_entreprise_solide_arrete_sans_vote(tmp_path):
+    f, _, _ = monde(["AAA", "BBB"], prix={"AAA": {"perime": True}, "BBB": {"volume_moyen_eur": 10}})
+    d = reunion.Reunion(tmp_path, **f).tenir("une idée ?", None)
+    assert d["genre"] == "aucun_titre" and d["explication"][0]["texte"] == textes.dire("aucune_solide")
+    assert raisons(d) == {"AAA": textes.dire("ec_perime"), "BBB": textes.dire("ec_peu_echange")}
+    assert evenements(tmp_path)[-1]["etudiees"] == d["etudiees"]
+    assert not {e["type"] for e in evenements(tmp_path)} & {"avis", "vote", "verdict"}
+
+
+def test_le_nombre_de_pistes_reste_borne(tmp_path):
+    f, appels, prompts = monde([f"T{i}" for i in range(60)], pistes={"pistes": [f"T{i}" for i in range(60)]}, choix="T1")
+    reunion.Reunion(tmp_path, **f).tenir("une idée ?", None)
+    assert sum(a[0] == "disponible" for a in appels) == chasse.MAX_PISTES
+    assert sum(cle == "evenement" for cle, _ in prompts) == chasse.MAX_CREUSEES
+
+
+def test_entreprise_nommee_sans_comparaison(tmp_path):
+    d = reunion.Reunion(tmp_path, **faux(carnet=[])).tenir("acheter TEST ?", None)
+    assert "etudiees" not in d and all(e["cle"] != "comparaison" for e in d["explication"])
+
+
+@pytest.mark.parametrize("statut, prix, sante, attendu", [
+    ("oui", PRIX, None, None), ("inconnu", PRIX, {"mois_de_tresorerie": None}, None), ("introuvable", None, None, "ec_introuvable"),
+    ("oui", None, None, "ec_prix"), ("oui", {**PRIX, "perime": None}, None, "ec_perime"),
+    ("oui", {**PRIX, "volume_moyen_eur": 99_999}, None, "ec_peu_echange"), ("oui", PRIX, {"mois_de_tresorerie": 5.9}, "ec_tresorerie"),
+])
+def test_motif_de_rejet(statut, prix, sante, attendu):
+    assert regles.motif_rejet(statut, prix, sante) == attendu

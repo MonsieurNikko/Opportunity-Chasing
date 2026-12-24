@@ -60,6 +60,9 @@ h2 { font-size: clamp(1.9rem, 2.7vw, 2.75rem); line-height: 1.04; letter-spacing
 #resultat.reponse #verdict { font-size: clamp(1.9rem, 10cqi, 3rem); }
 #disponible { margin-top: .75rem; }
 #note { margin-top: 1rem; font-weight: 700; }
+#etudiees { margin-top: 1.5rem; max-width: 38ch; }
+#etudiees ul { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .6rem; }
+#etudiees p { color: var(--doux); line-height: 1.42; }
 #mise-en-garde { margin-top: .7rem; font-size: .85em; font-weight: 700; }
 #resultat .boss { margin: 1.6rem 0 0; font-size: 1.35rem; font-weight: 700; }
 #explication { list-style: none; padding: 0; margin: .9rem 0 0; display: grid; gap: 1rem; max-width: 38ch; }

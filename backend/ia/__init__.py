@@ -1,6 +1,6 @@
 """Choisit l'IA de chaque équipe selon reglages.toml et passe au relais en cas de panne ou de réponse illisible.
 
-Appelé par backend.reunion via demander (avis et votes) et petite_tache (lecture de la question et chasse).
+Appelé par backend.reunion via demander (avis et votes) et petite_tache (lecture de la question et chasse), et chercher (chasse, avec le web).
 Ne construit aucun prompt métier et ne calcule aucun verdict."""
 
 from __future__ import annotations
@@ -48,7 +48,12 @@ def tokens(n):
 
 def petite_tache(prompt: str, cle: str = "ticker", total: float | None = None, *, journal=None) -> str:
     return interroger("decideur", prompt, lambda r: extraire_json(r, cle), total=total,
-                      etape="tri" if cle == "ticker" else "explication", journal=journal)
+                      etape="tri" if cle in ("ticker", "pistes") else "explication", journal=journal)
+
+
+def chercher(role: str, prompt: str, cle: str, *, journal=None) -> str:
+    """Prépare le choix d'une entreprise, avec la recherche web si l'IA de l'équipe la permet."""
+    return interroger(role, prompt, lambda r: extraire_json(r, cle), etape="tri", journal=journal, outils="WebSearch,WebFetch")
 
 
 def demander(role: str, prompt: str, dossier: Path, etape: str, *, journal=None) -> str:

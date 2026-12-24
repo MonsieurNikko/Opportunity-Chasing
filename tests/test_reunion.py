@@ -158,7 +158,7 @@ def test_chasse_et_reunion_transmettent_le_monde_et_les_noms_affiches(tmp_path):
 
     def claude(prompt, *_):
         boss.append(prompt)
-        return ['{"ticker": null}', '{"ticker": "TEST", "phrase": "Son port est fermé."}', '{"pourquoi": {}}'][len(boss) - 1]
+        return ['{"ticker": null}', '{"ticker": "TEST", "phrase": "Son port est fermé."}', '{"evenement": ""}', '{"pourquoi": {}}'][len(boss) - 1]
 
     def demander(role, prompt, dossier, etape):
         prompts[role, etape] = prompt
@@ -166,7 +166,7 @@ def test_chasse_et_reunion_transmettent_le_monde_et_les_noms_affiches(tmp_path):
 
     d = reunion.Reunion(tmp_path, demander, script, claude).tenir("Trouve une opportunité avec 150 €", 150)
     assert d["ticker"] == "TEST" and d["verdict"] == "acheter"
-    for prompt in [*boss[1:], *prompts.values()]:
+    for prompt in [boss[1], boss[-1], *prompts.values()]:
         assert '"ports":[{"titre":"Port fermé"}]' in prompt and "lien direct" in prompt
     assert "directement exposée" in boss[1]
 

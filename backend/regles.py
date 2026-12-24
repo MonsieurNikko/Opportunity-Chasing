@@ -118,6 +118,22 @@ def prix_valide(prix: dict | None) -> bool:
             and nombre_fini(prix.get("prix")) and prix["prix"] > 0)
 
 
+def motif_rejet(courtier: str, prix: dict | None, sante: dict | None) -> str | None:
+    """Pourquoi une entreprise ne mérite pas d'être étudiée, ou None. Une donnée absente ne condamne pas, sauf le prix."""
+    if courtier == "introuvable":
+        return "ec_introuvable"
+    if not prix_valide(prix):
+        return "ec_prix"
+    if prix.get("perime") is not False:
+        return "ec_perime"
+    volume, mois = prix.get("volume_moyen_eur"), (sante or {}).get("mois_de_tresorerie")
+    if nombre_fini(volume) and volume < 100_000:
+        return "ec_peu_echange"
+    if nombre_fini(mois) and mois < 6:
+        return "ec_tresorerie"
+    return None
+
+
 def mise_valide(mise: dict | None, montant: float) -> bool:
     return (isinstance(mise, dict) and mise.get("ok", True) is True
             and ("prix" not in mise or prix_valide(mise))

@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from backend import journal, processus, reunion, serveur
+from backend import chasse, journal, processus, reunion, serveur
 from backend.chemins import FRONTEND, RACINE
 from backend.ia import agent_run
 from backend.outils.veille import verifier_ticker
@@ -119,10 +119,10 @@ def test_un_texte_ne_sort_pas_de_ses_balises(tmp_path):
     lien = "https://news.google.com/" + "a" * 500
     assert reunion.reduire({"url": lien, "titre": lien}) == {"url": lien, "titre": lien[:300]}
     assert reunion.texte_json({"a": ["b, c", 2]}) == '{"a":["b, c",2]}'
-    r = reunion.Reunion(tmp_path, claude=lambda p: prompts.append(p) or '{"ticker": null}', script=lambda *a: {"ok": True, "titre": piege})
+    r = reunion.Reunion(tmp_path, claude=lambda p, *_: prompts.append(p) or '{"ticker": null}', script=lambda *a: {"ok": True, "titre": piege})
     r.comprendre(piege)
     with pytest.raises(ValueError):
-        r.chasser(piege)
+        chasse.chasser(r, piege, reunion.regles(), reunion.texte_json, reunion.reduire)
     assert len(prompts) == 2 and not any("<ordre>" in p for p in prompts)
 
 

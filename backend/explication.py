@@ -154,6 +154,7 @@ Réponds par un seul objet JSON, « sources » contenant des numéros de <liens>
 
         etapes = {
             "decision": (textes.dire(f"expl_decision_{verdict}", nom=nom), [] if fixe_impose else vote),  # un prix périmé change la décision, pas les votes
+            **({"comparaison": (textes.dire("expl_comparaison", n=len(d["etudiees"]), nom=nom), [])} if d.get("etudiees") else {}),
             "entreprise": redigee("entreprise", "", textes.dire("expl_entreprise", nom=nom, ticker=d["ticker"]), []),
             "pourquoi": (d["raison"], [] if code else vote) if fixe_impose else redigee("pourquoi", d["raison"], textes.dire("vote_pour" if verdict == "acheter" else "vote_contre"), vote),
             "risque": redigee("risque", (avis.get("controle") or {}).get("phrase", ""), textes.dire("expl_risque"), source("expl_source_veto")),

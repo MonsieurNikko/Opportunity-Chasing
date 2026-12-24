@@ -146,7 +146,7 @@ function ecranPrix(lignes) {
     sousDroite: t('ecart_6_mois', { ecart: new Intl.NumberFormat(langue, { style: 'percent', signDisplay: 'always' }).format(ecart) }),
     bornes: [prixLocal(Math.max(...courbe), devise), prixLocal(Math.min(...courbe), devise)] };
 }
-const ETAPES = ['decision', 'entreprise', 'pourquoi', 'risque', 'argent', 'agir'];
+const ETAPES = ['decision', 'comparaison', 'entreprise', 'pourquoi', 'risque', 'argent', 'agir'];
 // Une réunion d'avant l'explication du Boss n'a que des champs courts : on en tire les mêmes étapes.
 function etapes(ev, raison) {
   const lues = Array.isArray(ev.explication) ? ev.explication.filter(e => ETAPES.includes(e?.cle) && typeof e.texte === 'string' && e.texte) : [];
@@ -234,6 +234,13 @@ function montrerDisponible(d) {
   $('disponible').textContent = texte;
   $('disponible').hidden = !texte;
 }
+// Absent d'une ancienne réunion ou quand l'entreprise est nommée dans la question.
+function montrerEtudiees(etudiees) {
+  const liste = $('liste-etudiees'), lues = Array.isArray(etudiees) ? etudiees.filter(e => typeof e?.nom === 'string' && typeof e.raison === 'string') : [];
+  liste.replaceChildren();
+  for (const e of lues) { const li = element('li', '', liste); element('b', e.nom, li); element('p', e.raison, li); }
+  $('etudiees').hidden = !lues.length;
+}
 function montrerAppels(appels) {
   if (!appels.length) return;
   const table = element('table', '', $('detail'));
@@ -286,6 +293,7 @@ async function montrerVerdict(l, ev, raison, instantane) {
   montrerAppels(l.appels);
   $('details').hidden = false;
   montrerDisponible(ev.disponible);
+  montrerEtudiees(ev.etudiees);
   montrerNote('');
   $('resultat').hidden = false;
   $('verdict').focus();
@@ -315,6 +323,7 @@ async function montrerReponse(l, ev, raison, instantane) {
   $('chiffres').replaceChildren();
   montrerAppels(l.appels);
   montrerDisponible();
+  montrerEtudiees(ev.etudiees);
   montrerNote(note);
   $('resultat').classList.add('reponse');
   $('resultat').hidden = false;

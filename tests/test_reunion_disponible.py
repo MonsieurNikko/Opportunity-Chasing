@@ -45,31 +45,33 @@ def verifies(appels):
 
 
 @pytest.mark.parametrize("statuts, retenu, verifie", [
-    ({"AAA": "introuvable", "BBB": "oui", "CCC": "oui"}, "BBB", ["AAA", "BBB"]),
+    ({"AAA": "introuvable", "BBB": "oui", "CCC": "oui"}, "BBB", ["AAA", "BBB", "CCC"]),
     ({"AAA": "inconnu", "BBB": "oui"}, "BBB", ["AAA", "BBB"]),
     ({"AAA": "introuvable", "BBB": "inconnu", "CCC": "introuvable"}, "BBB", ["AAA", "BBB", "CCC"]),
     ({"AAA": RuntimeError("panne"), "BBB": "introuvable"}, "AAA", ["AAA", "BBB"]),
-    ({"AAA": "introuvable", "BBB": "introuvable", "CCC": "introuvable", "DDD": "oui"}, None, ["AAA", "BBB", "CCC"]),
+    ({"AAA": "introuvable", "BBB": "introuvable", "CCC": "introuvable", "DDD": "oui"}, "DDD", ["AAA", "BBB", "CCC", "DDD"]),
+    ({"AAA": "introuvable", "BBB": "introuvable"}, None, ["AAA", "BBB"]),
 ])
 def test_la_chasse_garde_le_premier_disponible(tmp_path, statuts, retenu, verifie):
     f, appels = monde(statuts)
     d = reunion.Reunion(tmp_path, **f).tenir("trouve-moi une idée", None)
-    assert verifies(appels) == verifie
+    assert sorted(verifies(appels)) == verifie
     if retenu:
         assert d["ticker"] == retenu
         attendu = "oui" if statuts[retenu] == "oui" else "inconnu"
         assert d["disponible"]["statut"] == attendu
         assert any(e["texte"] == f"piste {retenu}" for e in evenements(tmp_path))
         # avant les scripts coûteux et avant les avis
-        assert appels.index(("disponible", verifie[-1])) < appels.index(("marche", "snapshot", retenu))
+        assert appels.index(("disponible", retenu)) < appels.index(("marche", "snapshot", retenu))
 
 
 def test_titre_ecarte_annonce(tmp_path):
     f, _ = monde({"AAA": "introuvable", "BBB": "oui"})
     reunion.Reunion(tmp_path, **f).tenir("trouve-moi une idée", None)
     evs = evenements(tmp_path)
-    annonce = next(e for e in evs if e.get("code") == "tr_introuvable_suivant")
-    assert annonce["texte"] == textes.dire("tr_introuvable_suivant", ticker="AAA")
+    annonce = next(e for e in evs if e.get("code") == "comparees")
+    verdict = next(e for e in evs if e["type"] == "verdict")
+    assert {e["ticker"]: e["raison"] for e in verdict["etudiees"]} == {"BBB": textes.dire("ec_retenue"), "AAA": textes.dire("ec_introuvable")}
     assert annonce["n"] < min(e["n"] for e in evs if e["type"] == "avis")
 
 

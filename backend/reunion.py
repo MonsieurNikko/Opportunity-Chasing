@@ -14,12 +14,12 @@ import math
 from pathlib import Path
 import sys
 
-from backend import explication, ia, reglages, reponse, textes
+from backend import chasse, explication, ia, reglages, reponse, textes
 from backend.chemins import EVALUATION, REUNIONS
 from backend.journal import Journal, ecrire
 from backend.outils.veille import lien_web, verifier_ticker
 from backend.processus import script
-from backend.regles import VOTANTS, conclure, extraire_json, lire_avis, lire_vote, mise_valide, prix_valide, sans_champs, type_question, vote_prevision
+from backend.regles import VOTANTS, conclure, extraire_json, lire_avis, lire_vote, mise_valide, prix_valide, type_question, vote_prevision
 
 def regles() -> str:
     """Lu à l'appel : la devise vient de reglages.toml."""
@@ -87,11 +87,14 @@ def texte_json(x) -> str:
 
 
 class Reunion:
-    def __init__(self, dossier: Path, demander=None, script=script, claude=None, noter=True):
+    def __init__(self, dossier: Path, demander=None, script=script, claude=None, noter=True, chercheur=None):
         self.dossier, self.j = dossier, Journal(dossier)
         self.demander = demander or partial(ia.demander, journal=self.j)
         self.claude = claude or partial(ia.petite_tache, journal=self.j)
+        # Avec le web. Une fausse IA donnée par un test sert aussi ici : jamais d'appel réel par surprise.
+        self.chercheur = chercheur or ((lambda role, *a: claude(*a)) if claude else partial(ia.chercher, journal=self.j))
         self.script, self.noter = script, noter
+        self.etudiees, self.recherche = [], None  # remplis par backend.chasse quand aucune entreprise n'est nommée
         self.dispo = None  # {statut, date} une fois le titre cherché chez Trade Republic
 
     def equipe(self, acteur: str, code: str, fonction, *args):
@@ -129,65 +132,17 @@ Réponds par un seul objet JSON : {{"ticker": "..."|null, "montant": nombre|null
         d["type"] = type_question(question, d)
         return d
 
-    def disponible(self, ticker: str) -> dict:
+    def statut_courtier(self, lire) -> dict:
         """Une panne ne bloque rien : le statut reste « inconnu ». Seule la liste de Trade Republic est lue."""
         courtier = textes.reglage("courtier")
         if courtier != reglages.COMPTE["courtier"]:
             return {"statut": "courtier", "courtier": courtier}
-        r = self.equipe("decideur", "verifie_disponibilite", self.script, "disponible", ticker) or {}
+        r = lire() or {}
         statut = r.get("statut")
         return {"statut": statut if statut in ("oui", "introuvable") else "inconnu", "date": r.get("date")}
 
-    def chasser(self, question: str) -> str | None:
-        """Sans entreprise nommée : le premier de trois candidats trouvé sur Trade Republic, None si aucun n'y est."""
-        with ThreadPoolExecutor(3) as ex:
-            taches = {"scan": ex.submit(self.equipe, "quant", "cherche_actions", self.script, "marche", "scan"),
-                      "news": ex.submit(self.equipe, "veille", "lit_news_monde", self.script, "veille", "news"),
-                      "essais": ex.submit(self.equipe, "controle", "lit_essais", self.script, "veille", "essais")}
-            trouve = {k: t.result() for k, t in taches.items()}
-        if not any(trouve.values()):
-            raise RuntimeError(textes.dire("aucune_source"))
-        self.ranger("chasse", trouve)
-        self.candidats = [{"rang": i, "ticker": c.get("ticker"), "devise": c.get("devise")}
-                          for i, c in enumerate((trouve["scan"] or {}).get("candidats") or [], 1)]
-        self.essais = sorted({e["ticker"] for e in (trouve["essais"] or {}).get("essais") or [] if e.get("ticker")})
-        self.j.dire("travaille", "decideur", "choisit_piste")
-        d = extraire_json(self.claude(f"""{regles()}
-
-Question : <question>{texte_json(question)}</question>
-Trouvailles des scripts : <donnees>{texte_json(reduire(trouve))}</donnees>
-
-Choisis jusqu'à 3 entreprises cotées, de la meilleure à la moins bonne, pour un événement proche et daté, encore peu commenté.
-Choisis une entreprise citée dans ces données ou directement exposée à un événement de « monde », même si elle n'y est pas citée.
-Dans ce dernier cas, explique le lien dans « phrase » pour chaque piste concernée.
-{textes.consigne_equipes()}
-Réponds par un seul objet JSON, la meilleure d'abord : {{"ticker": "symbole Yahoo", "phrase": "pourquoi elle", "autres": [{{"ticker": "...", "phrase": "..."}}]}}"""), "ticker")
-        self.j("repos", "decideur")
-        pistes: dict[str, str] = {}
-        autres = d.get("autres")
-        for p in (d, *(autres if isinstance(autres, list) else [])):
-            try:
-                pistes.setdefault(verifier_ticker(str(p.get("ticker") or "")), sans_champs(p.get("phrase"))[:220])
-            except (ValueError, AttributeError):
-                continue
-        if not pistes:
-            raise ValueError(f"ticker invalide : {d['ticker']!r}")
-        suite, repli = list(pistes)[:3], None
-        for i, ticker in enumerate(suite):
-            dispo = self.disponible(ticker)
-            if dispo["statut"] in ("oui", "courtier"):
-                break
-            if dispo["statut"] == "inconnu":
-                repli = repli or (ticker, dispo)
-            else:
-                self.j.dire("parole", "decideur", "tr_introuvable_suivant" if i < len(suite) - 1 else "tr_introuvable", ticker=ticker)
-        else:
-            if not repli:
-                return None
-            ticker, dispo = repli
-        self.dispo = dispo
-        self.j("parole", "decideur", pistes[ticker])
-        return ticker
+    def disponible(self, ticker: str) -> dict:
+        return self.statut_courtier(lambda: self.equipe("decideur", "verifie_disponibilite", self.script, "disponible", ticker))
 
     def tenir(self, question: str, montant: float | None) -> dict:
         self.j("debut", None, question, montant=montant, devise=textes.reglage("devise"))
@@ -199,9 +154,10 @@ Réponds par un seul objet JSON, la meilleure d'abord : {{"ticker": "symbole Yah
             montant = float(m)
         if compris["type"] != "achat":  # ni vote ni verdict : seulement une réponse
             return reponse.repondre(self, compris["type"], question, compris["ticker"], montant, texte_json, reduire)
-        ticker = compris["ticker"] or self.chasser(question)
+        ticker = compris["ticker"] or chasse.chasser(self, question, regles(), texte_json, reduire)
         if ticker is None:  # ni avis, ni vote, ni verdict
-            return reponse.publier(self, "aucun_titre", question, question[:60], [("reponse", textes.dire("tr_aucun"), [])])
+            code = "tr_aucun" if all(e["raison"] == textes.dire("ec_introuvable") for e in self.etudiees) else "aucune_solide"
+            return reponse.publier(self, "aucun_titre", question, question[:60], [("reponse", textes.dire(code), [])], etudiees=self.etudiees)
         self.j("sujet", "decideur", ticker, ticker=ticker, montant=montant)
 
         # 1. Les scripts, tous en même temps.
@@ -236,6 +192,8 @@ Réponds par un seul objet JSON, la meilleure d'abord : {{"ticker": "symbole Yah
 
         # 2. Avis séparés, puis Veto qui les attaque.
         faits = f"<dossier>{texte_json(reduire(dossier))}</dossier>"
+        if self.recherche:  # hors du dossier : les chiffres écrits par une IA ne prouvent rien
+            faits += f"\n<recherche_prealable>{texte_json(self.recherche)}</recherche_prealable>\nCette recherche vient d'une IA : vérifie-la, ne la crois pas sur parole."
         avis: dict[str, dict] = {}
         noms = textes.noms_equipes()
         consignes = {r: f"{regles()}\n{textes.consigne_equipes()}\n\nTu es {noms[r]}. {ROLES[r]}\n{THESE}" for r in VOTANTS}
@@ -349,6 +307,8 @@ Utilise les codes uniquement dans « cible » ({cibles}).
              "sortie": (avis.get("veille") or {}).get("change_avis", ""), "liens": (avis.get("veille") or {}).get("liens", [])}
         if self.dispo:
             d["disponible"] = self.dispo
+        if len(self.etudiees) > 1:
+            d["etudiees"] = self.etudiees
         d["explication"] = expliquer(d, code)
         self.ranger("verdict", d)
         self.j("verdict", "decideur", raison, **{k: v for k, v in d.items() if k != "raison"}, **({"code": code, "params": params} if code else {}))
