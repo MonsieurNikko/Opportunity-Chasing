@@ -506,7 +506,8 @@ def test_date_de_resultats_remplit_une_piste_sans_date(monkeypatch):
         dict(base, entreprise="A", ticker="A", date=""), dict(base, entreprise="B", ticker="B", date="2099-01-05")]})
     pistes = radar.rechercher("Bilan ?", collecte(), repondre=lambda p, **o: reponse, synthese_web=True)["pistes"]
     assert [(p["date"], p["evenement"]) for p in pistes] == [
-        ("2027-01-29", "Prochains résultats (date estimée)"), ("2099-01-05", "Décision")]
+        ("2027-01-29", "Prochains résultats (date estimée)"),
+        ("2027-01-29", "Prochains résultats (date estimée). Ensuite, le 2099-01-05 : Décision")]
 
 
 def test_deux_dates_proches_gardent_celle_de_la_piste(monkeypatch):
