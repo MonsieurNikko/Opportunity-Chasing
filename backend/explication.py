@@ -11,7 +11,7 @@ import sys
 from urllib.parse import urlsplit
 
 from backend import textes
-from backend.regles import extraire_json, simplifier
+from backend.regles import extraire_json, sans_champs, simplifier
 
 # Ordres, promesses et quantités en lettres, après retrait des accents.
 # shortcut: une liste de mots ne sera jamais complète ; la garantie est que Python écrit seul decision, argent et agir.
@@ -132,6 +132,9 @@ Réponds par un seul objet JSON, « sources » contenant des numéros de <liens>
                                           "pourquoi"), "pourquoi")
         except Exception as e:  # en panne ou illisible : les phrases fixes suffisent
             print(f"explication : {e}", file=sys.stderr)
+    for x in reponse.values():
+        if isinstance(x, dict) and isinstance(x.get("texte"), str):
+            x["texte"] = sans_champs(x["texte"])
     connus = nombres_connus(faits)  # un avis d'IA ne peut pas prouver ses propres chiffres
 
     def ecrire_explication(d: dict, code: str) -> list[dict]:

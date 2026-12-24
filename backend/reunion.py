@@ -19,7 +19,7 @@ from backend.chemins import EVALUATION, REUNIONS
 from backend.journal import Journal, ecrire
 from backend.outils.veille import lien_web, verifier_ticker
 from backend.processus import script
-from backend.regles import VOTANTS, conclure, extraire_json, lire_avis, lire_vote, mise_valide, prix_valide, type_question, vote_prevision
+from backend.regles import VOTANTS, conclure, extraire_json, lire_avis, lire_vote, mise_valide, prix_valide, sans_champs, type_question, vote_prevision
 
 def regles() -> str:
     """Lu à l'appel : la devise vient de reglages.toml."""
@@ -167,7 +167,7 @@ Réponds par un seul objet JSON, la meilleure d'abord : {{"ticker": "symbole Yah
         autres = d.get("autres")
         for p in (d, *(autres if isinstance(autres, list) else [])):
             try:
-                pistes.setdefault(verifier_ticker(str(p.get("ticker") or "")), str(p.get("phrase", ""))[:220])
+                pistes.setdefault(verifier_ticker(str(p.get("ticker") or "")), sans_champs(p.get("phrase"))[:220])
             except (ValueError, AttributeError):
                 continue
         if not pistes:

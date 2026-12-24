@@ -81,8 +81,10 @@ def jour_iso(x) -> str | None:
 
 def sans_champs(x) -> str:
     """Retire les noms de champs du dossier (« objectif_2x ») d'une phrase d'IA, sans toucher aux adresses web."""
-    s = re.sub(r"\s*\((?=[^()]*[a-z0-9]_[a-z0-9])[a-z0-9_]+(?:\s*(?:,|;|et|and)\s*[a-z0-9_]+)*\)", "", str(x or ""))
-    return re.sub(r"(?<![\w/.:?&=#%@-])[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b", lambda m: m[0].replace("_", " "), s)
+    def nettoyer(s: str) -> str:
+        s = re.sub(r"\s?\(([a-z0-9_]+(?:(?:[,;] ?| et | and )[a-z0-9_]+)*)\)", lambda m: "" if "_" in m[1] else m[0], s)
+        return re.sub(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b", lambda m: m[0].replace("_", " "), s)
+    return "".join(p if p.startswith(("http://", "https://")) else nettoyer(p) for p in re.split(r"(https?://\S+)", str(x or "")))
 
 
 def lire_avis(texte: str) -> dict:

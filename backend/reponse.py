@@ -10,7 +10,7 @@ import sys
 
 from backend import explication, textes
 from backend.outils.marche import VOLATILITE_ABERRANTE_PCT
-from backend.regles import EQUIPES_PAR_TYPE, extraire_json, mise_valide, prix_valide
+from backend.regles import EQUIPES_PAR_TYPE, extraire_json, mise_valide, prix_valide, sans_champs
 
 CONSIGNES = {
     "definition": "Explique le mot ou l'idée de bourse demandée en trois phrases courtes au plus. N'écris aucun nombre, ni en chiffres ni en lettres. "
@@ -40,6 +40,8 @@ Réponds par un seul objet JSON, « sources » contenant les numéros des articl
         return None
     finally:
         r.j("repos", "decideur")
+    if isinstance(x.get("texte"), str):
+        x["texte"] = sans_champs(x["texte"])
     texte = x.get("texte")
     if not explication.phrase_sure(texte, connus) or len(re.findall(r"[.!?]+(?=\s|$)", texte.strip())) > 3:
         return None

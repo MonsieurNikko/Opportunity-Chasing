@@ -47,11 +47,11 @@ window.salle = salle;
 function placer() {
   if (!salle) return;
   const l = $('toile').clientWidth, g = petit.matches ? 8 : document.querySelector('.panneau').offsetWidth + 16;
-  const noms = Object.entries(etiquettes).map(([cle, { e }]) => {
+  const bas = $('toile').clientHeight - 6, noms = Object.entries(etiquettes).map(([cle, { e }]) => {
     const p = salle.point(cle), w = e.offsetWidth, h = e.offsetHeight;
     return { e, w, h, x: Math.min(l - w - 8, Math.max(g, p.x - w / 2)), y: Math.max(6, p.y - h) };
   });
-  for (const { e, x, y } of ecarter(noms)) e.style.transform = `translate(${x}px, ${y}px)`;
+  for (const { e, h, x, y } of ecarter(noms)) e.style.transform = `translate(${x}px, ${Math.min(bas - h, y)}px)`;
   if (devant && !petit.matches) {   // le Boss est devant nous : la bulle se met à côté de sa tête
     const b = $('bulle'), x = Math.max(g + 260, salle.point('decideur', 1.45).x + 150);
     b.style.transform = `translate(${Math.min(l - b.offsetWidth - 24, x)}px, ${Math.max(24, ($('toile').clientHeight - b.offsetHeight) / 2)}px)`;

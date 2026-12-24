@@ -80,7 +80,8 @@ def test_reponses_contradictoires_refusees(lire, premier, dernier):
     ("Le gain visé reste sous le double de la perte prévue (objectif_2x, frais_pct).", "Le gain visé reste sous le double de la perte prévue."),
     ("Je compte 20,28 € pour 13,14 € de perte (objectif_2x, mise).", "Je compte 20,28 € pour 13,14 € de perte."),
     ("Le volume_ratio vaut 3,2 (stop_pct 7,43 %).", "Le volume ratio vaut 3,2 (stop pct 7,43 %)."),
-    ("Résultats (T4 2026) : https://ex.com/a_b?utm_source=x_y", "Résultats (T4 2026) : https://ex.com/a_b?utm_source=x_y"),
+    ("Résultats (T4 2026) : https://ex.com/Foo_(a_b)?utm_source=x_y", "Résultats (T4 2026) : https://ex.com/Foo_(a_b)?utm_source=x_y"),
+    ("(a_b" + "_et_et" * 25 + " !)", "(a b" + " et et" * 25 + " !)"),  # un filtre mal écrit y passerait des heures
 ])
 def test_aucun_nom_de_champ_dans_les_phrases(brut, propre):
     assert regles.lire_vote(json.dumps({**NON, "phrase": brut}))["phrase"] == propre
