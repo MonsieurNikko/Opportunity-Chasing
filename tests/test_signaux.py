@@ -84,3 +84,27 @@ def test_communaute_et_agenda(monkeypatch):
                                    'statusModule': {'primaryCompletionDateStruct': {'date': d}}}} for i, d in enumerate(('2026-12-23', '2026-12-30', '2027-01', '2027-09'))]
     monkeypatch.setattr(signaux, 'lire', lambda *a, **k: json.dumps({'studies': etudes}))
     assert [e['date'] for e in signaux.agenda_clinique('https://x.test', 5, MAINTENANT.date(), 30)] == ['2026-12-30', '2027-01']
+
+
+def test_calendrier_fomc_conserve_l_annee_et_le_mois(monkeypatch):
+    html = """<h4><a>2026 FOMC Meetings</a></h4>
+    <div class="fomc-meeting__month"><strong>January</strong></div>
+    <div class="fomc-meeting__date">27-28</div>
+    <h4><a>2027 FOMC Meetings</a></h4>
+    <div class="fomc-meeting__month"><strong>January</strong></div>
+    <div class="fomc-meeting__date">26-27</div>
+    <div class="fomc-meeting__month"><strong>March</strong></div>
+    <div class="fomc-meeting__date">16-17*</div>"""
+    monkeypatch.setattr(signaux, "lire", lambda *a, **k: html.encode())
+    agenda = signaux.agenda_fomc("https://example.org/fomc", 5, MAINTENANT.date(), 90)
+    assert [e["date"] for e in agenda] == ["2027-01-27", "2027-03-17"]
+    assert all(not e["confirme"] and e["type"] == "macro" for e in agenda)
+
+
+def test_calendrier_fomc_mois_a_cheval(monkeypatch):
+    html = """<h4><a>2027 FOMC Meetings</a></h4>
+    <div class="fomc-meeting__month"><strong>Apr/May</strong></div>
+    <div class="fomc-meeting__date">30-1</div>"""
+    monkeypatch.setattr(signaux, "lire", lambda *a, **k: html.encode())
+    agenda = signaux.agenda_fomc("https://example.org/fomc", 5, datetime(2027, 4, 1).date(), 90)
+    assert agenda[0]["date"] == "2027-05-01"

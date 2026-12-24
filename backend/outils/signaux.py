@@ -6,13 +6,13 @@ import sys
 import urllib.parse
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from backend.outils.veille import (CATALOGUE, EN_PLUS, SECOURS, borner_texte,
                                   flux_du_catalogue, google, hacker_news, lien_web, lire,
                                   parse_rss, telecharger)
 
-THEMES_RARES = ('ia_tech', 'science_sante', 'energie', 'matieres', 'marches')
+THEMES_RARES = ('ia_tech', 'science_sante', 'energie', 'matieres', 'marches', 'macro')
 MOTS_VIDES = set('the a an and of to in on for with by from as is at its it after over new says said le la les de des du un une et en pour sur dans '
                 'reasons buy sell stock stocks shares top best news today why how what this that will could'.split())
 # Ils recopient les autres : seuls, ils valent une source ; à côté d'un vrai journal, ils ne comptent pas.
@@ -26,6 +26,11 @@ COMMUNAUTES = [
     ('communaute', 'Google Trends', 'https://trends.google.com/trending/rss?geo=US'),
 ]
 CLINIQUE = 'https://clinicaltrials.gov/api/v2/studies'
+FOMC = 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm'
+FLUX_MACRO = [
+    ('macro', 'Federal Reserve', 'https://www.federalreserve.gov/feeds/press_monetary.xml'),
+]
+POLITIQUE_MONETAIRE = re.compile(r'FOMC statement|economic projections|statement on monetary policy|outlook for economic activity', re.I)
 
 
 def https(url):
@@ -40,7 +45,7 @@ def utc(date):
     return date.astimezone(timezone.utc) if date.tzinfo else date.replace(tzinfo=timezone.utc)
 
 
-def regrouper(articles, maintenant):
+def regrouper(articles, maintenant, jours=3):
     groupes, mots, index = [], [], defaultdict(list)
     articles = [{**a, 'titre': borner_texte(a['titre']), 'source': borner_texte(a['source'])} for a in articles]
     articles = sorted(articles, key=lambda a: (utc(a['date']), a['titre'], a['source'], a['theme'], a['url']), reverse=True)
@@ -55,7 +60,8 @@ def regrouper(articles, maintenant):
 
     for a in articles:
         date = utc(a['date'])
-        if not a['titre'] or not a['source'] or BRUIT.search(a['titre']) or not maintenant - timedelta(days=3) <= date <= maintenant + timedelta(hours=1):
+        horizon = max(jours, 45) if a['theme'] == 'macro' else jours
+        if not a['titre'] or not a['source'] or BRUIT.search(a['titre']) or not maintenant - timedelta(days=horizon) <= date <= maintenant + timedelta(hours=1):
             continue
         cle = re.sub(r'\W+', ' ', a['titre'].casefold()).strip()
         tokens = set(cle.split()) - MOTS_VIDES
@@ -94,8 +100,12 @@ def regrouper(articles, maintenant):
         directes = {k: n for k, n in sources.items() if not RELAIS.search(n)}
         sources = directes or dict(list(sources.items())[:1])
         premier = groupe[0][0]
+        liens.sort(key=lambda lien: urllib.parse.urlsplit(lien).hostname == 'news.google.com')
         sujet = dict(titre=premier['titre'], sources=sorted(sources.values()), nombre=len(sources),
                      themes=sorted(themes), date=utc(premier['date']).isoformat(timespec='seconds'), liens=liens[:3])
+        extraits = {a['url']: a['extrait'] for a, _ in groupe if a.get('extrait') and a['url'] in sujet['liens']}
+        if extraits:
+            sujet['extraits'] = extraits
         if len(sources) == 1:
             sujet['peu_repris'] = True
         sujets.append(sujet)
@@ -202,6 +212,33 @@ def agenda_clinique(url, timeout, aujourd_hui, jours):
     return resultat
 
 
+def agenda_fomc(url, timeout, aujourd_hui, jours):
+    """Dates de fin des réunions programmées : les mois restent liés à leur année."""
+    html = lire(url, timeout=timeout, maxi=2_000_000).decode("utf-8")
+    annees = re.split(r"<h4[^>]*>\s*<a[^>]*>\s*(\d{4}) FOMC Meetings\s*</a>\s*</h4>", html, flags=re.I)
+    mois = "January February March April May June July August September October November December".split()
+    calendrier = []
+    for annee, bloc in zip(annees[1::2], annees[2::2]):
+        for periode, jours_reunion in re.findall(
+                r'fomc-meeting__month[^>]*>\s*<strong>\s*([^<]+)</strong>\s*</div>\s*'
+                r'<div[^>]*fomc-meeting__date[^>]*>\s*([\d\-–]+)\s*\*?\s*</div>', bloc, flags=re.I):
+            try:
+                numeros = [next(i for i, nom in enumerate(mois, 1)
+                                if nom[:3].casefold() == m.strip()[:3].casefold())
+                           for m in periode.strip().split("/")]
+                annee_fin = int(annee) + (numeros[-1] < numeros[0])
+                fin = date(annee_fin, numeros[-1],
+                           int(re.split(r"[-–]", jours_reunion)[-1]))
+            except (ValueError, StopIteration):
+                continue
+            if aujourd_hui <= fin <= aujourd_hui + timedelta(days=jours):
+                calendrier.append(dict(date=fin.isoformat(), quoi="Réunion FOMC de la Fed (dernier jour prévu)",
+                                       url=url, confirme=False, type="macro"))
+    if not calendrier:
+        raise ValueError("Aucune réunion FOMC exploitable")
+    return calendrier
+
+
 def signaux(jours=14):
     maintenant = datetime.now(timezone.utc)
     erreurs = []
@@ -217,12 +254,18 @@ def signaux(jours=14):
             return communaute(source, url, timeout, maintenant - timedelta(days=jours))
         if theme == 'agenda':
             return agenda_clinique(url, timeout, maintenant.date(), jours)
-        articles = parse_rss(lire(url, timeout=timeout, maxi=2_000_000), theme, source)
+        if theme == 'agenda_macro':
+            return agenda_fomc(url, timeout, maintenant.date(), 90)
+        articles = parse_rss(lire(url, timeout=timeout, maxi=2_000_000), theme, source, avec_extraits=True)
         if not articles:
             raise ValueError('aucun article date')
+        if theme == 'macro':
+            articles = [a for a in articles if POLITIQUE_MONETAIRE.search(a['titre'])][:3]
         return sorted(articles, key=lambda a: utc(a['date']), reverse=True)[:100]
 
-    lignes, pannes, reussies = telecharger(COMMUNAUTES + [('agenda', 'ClinicalTrials.gov', CLINIQUE)] + flux, 40, lecteur)
+    lignes, pannes, reussies = telecharger(COMMUNAUTES + [('agenda', 'ClinicalTrials.gov', CLINIQUE),
+                                           ('agenda_macro', 'Federal Reserve', FOMC)] + FLUX_MACRO + flux,
+                                          40, lecteur)
     return dict(ok=bool(reussies), date=maintenant.isoformat(timespec='seconds'),
                 sujets=regrouper([x for x in lignes if 'theme' in x], maintenant),
                 communautes=[x for x in lignes if 'preuve' in x],

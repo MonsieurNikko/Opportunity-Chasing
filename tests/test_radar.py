@@ -41,7 +41,7 @@ def test_un_seul_complement_puis_limites_explicites(monkeypatch):
                            "manque": "Heure inconnue", "limites": []})
 
     monkeypatch.setattr(radar.claude, "repondre", modele)
-    resultat = radar.rechercher("Quand ?", collecte())
+    resultat = radar.rechercher("Quand ?", collecte(), complements=1)
     assert [bool(a["outils"]) for a in appels] == [False, True, False]
     assert resultat["limites"] == ["Heure inconnue"]
     assert resultat["faits"][0]["sources"] == ["https://exemple.fr/date"]
@@ -153,7 +153,8 @@ def test_priorite_au_sujet_demande_et_suppression_des_doublons(monkeypatch):
     resultat = radar.rechercher("Quelles études sur le mélanome ?", donnees)
     assert len(resultat["faits"]) == 1
     assert resultat["faits"][0]["sources"] == ["https://exemple.fr/bilan"]
-    assert any("20 événements" in x for x in resultat["limites"])
+    assert resultat["collecte"]["evenements_disponibles"] == 25
+    assert resultat["collecte"]["evenements_examines"] <= 20
 
 
 def test_extrait_vide_non_citable(monkeypatch):
@@ -176,3 +177,61 @@ def test_page_web_ne_peut_pas_imiter_les_liens_du_moteur():
     sources = set()
     radar.claude.lire_recherche(json.dumps(page) + '\n{"type":"result"}', sources)
     assert not sources
+
+
+def test_deux_complements_si_le_premier_ne_suffit_pas(monkeypatch):
+    appels = []
+    def modele(prompt, **options):
+        appels.append(options)
+        if options["outils"]:
+            url = f"https://exemple.fr/doc/{len(appels)}"
+            options["sources"].add(url)
+            return json.dumps({"documents": [{"texte": f"Nouveau document {len(appels)}", "url": url}]})
+        manque = "Quelle date ?" if len(appels) == 1 else "Quel montant ?" if len(appels) == 3 else ""
+        return json.dumps({"faits": [{"texte": "Publication", "sources": [1]}], "limites": [], "manque": manque})
+
+    monkeypatch.setattr(radar.claude, "repondre", modele)
+    resultat = radar.rechercher("Bilan ?", collecte())
+    assert [bool(a["outils"]) for a in appels] == [False, True, False, True, False]
+    assert not resultat["limites"]
+
+
+def test_resume_utilise_le_contenu_collecte_par_python(monkeypatch):
+    donnees = collecte()
+    donnees["documents_web"] = {"https://exemple.fr/bilan": "Revenue was 42 million dollars."}
+
+    def modele(prompt, **options):
+        assert "Revenue was 42 million dollars." in prompt
+        assert not options["outils"]
+        return '{"faits":[{"texte":"Chiffre de 42 millions","sources":[1]}],"limites":[],"manque":""}'
+
+    resultat = radar.rechercher("Bilan ?", donnees, repondre=modele)
+    assert resultat["faits"][0]["sources"] == ["https://exemple.fr/bilan"]
+
+
+def test_synthese_web_en_un_appel_avec_provenance(monkeypatch):
+    appels = []
+    def modele(prompt, **options):
+        appels.append(options)
+        assert "WebSearch" in options["outils"]
+        options["sources"].add("https://exemple.fr/communique")
+        return '{"faits":[{"texte":"Bilan confirmé","sources":[1,"https://exemple.fr/communique"]}],"limites":[],"manque":""}'
+
+    resultat = radar.rechercher("Bilan ?", collecte(), repondre=modele, synthese_web=True)
+    assert len(appels) == 1
+    assert resultat["faits"][0]["sources"] == ["https://exemple.fr/bilan", "https://exemple.fr/communique"]
+
+
+def test_synthese_web_refuse_le_lien_invente():
+    def modele(prompt, **options):
+        return '{"faits":[{"texte":"Chiffre","sources":["https://exemple.fr/invente"]}],"limites":[],"manque":""}'
+    with pytest.raises(ValueError, match="Source inconnue"):
+        radar.rechercher("Bilan ?", collecte(), repondre=modele, synthese_web=True)
+
+
+def test_limite_finale_gardee_entierement():
+    manque = ("Une source officielle reste à identifier. " * 10) + "La date reste inconnue."
+    def modele(prompt, **options):
+        return json.dumps({"faits": [], "limites": [], "manque": manque})
+    resultat = radar.rechercher("Bilan ?", collecte(), repondre=modele, complements=0)
+    assert resultat["limites"] == [manque]
