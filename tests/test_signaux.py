@@ -1,6 +1,8 @@
 import json
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from backend.outils import signaux
 
 MAINTENANT = datetime(2026, 12, 24, tzinfo=timezone.utc)
@@ -108,3 +110,25 @@ def test_calendrier_fomc_mois_a_cheval(monkeypatch):
     monkeypatch.setattr(signaux, "lire", lambda *a, **k: html.encode())
     agenda = signaux.agenda_fomc("https://example.org/fomc", 5, datetime(2027, 4, 1).date(), 90)
     assert agenda[0]["date"] == "2027-05-01"
+
+
+def test_calendrier_bea_associe_date_et_publication(monkeypatch):
+    html = """<th id="year">Year 2027</th>
+      <tr><td><div class="release-date">January 28</div></td>
+      <td class="release-title other">Personal Income and Outlays, December 2026</td></tr>
+      <tr><td><div class="release-date">January 29</div></td>
+      <td class="release-title">GDP by County</td></tr>
+      <tr><td><div class="release-date">February 25</div></td>
+      <td class="release-title">Gross Domestic Product, 4th Quarter 2026</td></tr>"""
+    monkeypatch.setattr(signaux, "lire", lambda *a, **k: html.encode())
+    agenda = signaux.agenda_bea("https://example.org/bea", 5, MAINTENANT.date(), 90)
+    assert [e["date"] for e in agenda] == ["2027-01-28", "2027-02-25"]
+    assert "Personal Income and Outlays" in agenda[0]["quoi"]
+    assert not agenda[0]["confirme"]
+
+
+def test_calendrier_bea_illisible_est_signale(monkeypatch):
+    for html in ("<p>Accueil</p>", "<th>Year 2027</th><tr><td>January 28</td></tr>"):
+        monkeypatch.setattr(signaux, "lire", lambda *a, **k: html.encode())
+        with pytest.raises(ValueError):
+            signaux.agenda_bea("https://example.org/bea", 5, MAINTENANT.date(), 90)

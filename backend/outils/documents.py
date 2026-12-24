@@ -8,7 +8,7 @@ import ssl
 import time
 from html.parser import HTMLParser
 from email.message import Message
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import quote, urljoin, urlsplit
 
 
 MAX_OCTETS = 2_000_000
@@ -130,7 +130,9 @@ def telecharger(url, timeout=8):
                 brut.settimeout(reste)
                 brut.connect(adresse)
                 connexion.sock = ssl.create_default_context().wrap_socket(brut, server_hostname=u.hostname)
-                cible = (u.path or "/") + ("?" + u.query if u.query else "")
+                cible = quote(u.path or "/", safe="/%:@!$&'()*+,;=")
+                if u.query:
+                    cible += "?" + quote(u.query, safe="=&?/:;+,%@!$'()*[]")
                 connexion.request("GET", cible, headers={"User-Agent": "Mozilla/5.0 (rich-radar)", "Accept-Encoding": "identity"})
                 with connexion.getresponse() as reponse:
                     if reponse.status in (301, 302, 303, 307, 308) and reponse.getheader("Location"):

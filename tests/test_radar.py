@@ -235,3 +235,57 @@ def test_limite_finale_gardee_entierement():
         return json.dumps({"faits": [], "limites": [], "manque": manque})
     resultat = radar.rechercher("Bilan ?", collecte(), repondre=modele, complements=0)
     assert resultat["limites"] == [manque]
+
+
+def test_question_mondiale_priorise_macro_et_ecarte_les_agendas_cliniques():
+    sujets = [
+        {"titre": f"Essai clinique {i}", "liens": [f"https://exemple.fr/sante/{i}"], "themes": ["science_sante"]}
+        for i in range(10)
+    ] + [
+        {"titre": "Décision BCE", "liens": ["https://exemple.fr/bce"], "themes": ["macro_cible"]},
+        {"titre": "Trêve commerciale", "liens": ["https://exemple.fr/commerce"], "themes": ["geopolitique"]},
+    ]
+    donnees = {"sujets": sujets, "agenda": [
+        {"quoi": "Réunion Fed", "url": "https://exemple.fr/fed", "date": "2027-01-27",
+         "confirme": False, "type": "macro"},
+        {"quoi": "Fin essai phase 3", "url": "https://exemple.fr/essai", "date": "2026-12-30", "confirme": False},
+    ], "communautes": [{"titre": "Token obscur"}]}
+
+    def modele(prompt, **options):
+        assert "Décision BCE" in prompt and "Trêve commerciale" in prompt
+        assert "Réunion Fed" in prompt
+        assert "Fin essai phase 3" not in prompt
+        assert "Essai clinique 9" not in prompt
+        assert "Token obscur" not in prompt
+        assert "Europe" in prompt and "Asie" in prompt
+        return '{"faits":[{"texte":"Décision annoncée","sources":[1]}],"limites":[],"manque":""}'
+
+    radar.rechercher("Quels événements récents dans le monde ?", donnees, repondre=modele, synthese_web=True)
+
+
+def test_question_mondiale_en_langage_courant():
+    assert radar.termes_question("Qu'est-ce qui se passe dans le monde en ce moment qui peut créer une opportunité en bourse ?") == []
+    assert radar.termes_question("Quelles opportunités dans le domaine de la santé ?")
+
+
+def test_preparation_mondiale_varie_les_pages_et_garde_les_pannes(monkeypatch):
+    def cible(termes):
+        if "BCE" in termes:
+            raise OSError("panne")
+        return [{"titre": f"{termes[0]} {i}", "liens": [f"https://exemple.fr/{len(termes)}-{i}"], "themes": ["cible"]} for i in range(3)]
+
+    lues = []
+
+    def telecharger(sources, budget, lecteur):
+        lues.extend(titre for _, titre, _ in sources)
+        assert budget == 8
+        return [], [], []
+
+    monkeypatch.setattr(radar, "recherche_cible", cible)
+    monkeypatch.setattr(radar, "telecharger", telecharger)
+    themes = ("macro", "macro", "geopolitique", "energie", "marches", "ia_tech")
+    donnees = {"sujets": [{"titre": f"{t} {i}", "liens": [f"https://exemple.fr/{t}{i}"], "themes": [t]}
+                          for i, t in enumerate(themes)]}
+    resultat = radar.preparer("Quels événements dans le monde ?", donnees)
+    assert lues == ["macro 0", "Banque du Japon 0", "geopolitique 2", "energie 3", "marches 4", "ia_tech 5"]
+    assert any("Recherche macro" in e for e in resultat["documents_en_erreur"])

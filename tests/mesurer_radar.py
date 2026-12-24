@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from backend import radar
 from backend.ia.agent_run import trouver_bash
+from backend.journal import ecrire
 from backend.processus import EchecCommande, executer
 from backend.regles import extraire_json
 
@@ -110,14 +111,27 @@ def mesurer(question, dossier, sans_ia=False, complements=1, temoin_existant=Non
              "documents_en_erreur": len(donnees["documents_en_erreur"])}
     if collecte_existante:
         bilan["collecte_reutilisee"] = str(collecte_existante)
-    (dossier / "collecte.json").write_text(json.dumps(donnees, ensure_ascii=False), encoding="utf-8")
+    ecrire(dossier / "collecte.json", json.dumps(donnees, ensure_ascii=False))
+
+    def noter(statut):
+        bilan["statut"] = statut
+        ecrire(dossier / "mesures.json", json.dumps(bilan, ensure_ascii=False, indent=2))
+
+    noter("collecte_prete")
     print(json.dumps(bilan, ensure_ascii=False), flush=True)
     if not sans_ia:
         debut = time.perf_counter()
-        resultat = radar.rechercher(question, donnees, repondre=codex, complements=complements,
-                                    synthese_web=synthese_web)
+        try:
+            resultat = radar.rechercher(question, donnees, repondre=codex, complements=complements,
+                                        synthese_web=synthese_web)
+        except SystemExit as exc:
+            if exc.code == 75:
+                noter("quota_radar")
+                print("Quota atteint. Collecte et mesures conservées.", flush=True)
+            raise
         bilan["radar_s"] = round(time.perf_counter() - debut + collecte_s + bilan["preparation_s"], 2)
-        (dossier / "radar.json").write_text(json.dumps(resultat, ensure_ascii=False, indent=2), encoding="utf-8")
+        ecrire(dossier / "radar.json", json.dumps(resultat, ensure_ascii=False, indent=2))
+        noter("radar_termine")
         print("Radar terminé", bilan["radar_s"], "s", flush=True)
 
         if temoin_existant:
@@ -129,19 +143,25 @@ def mesurer(question, dossier, sans_ia=False, complements=1, temoin_existant=Non
             bilan["temoin_reutilise"] = str(temoin_existant)
         else:
             debut, usage, sources = time.perf_counter(), {}, set()
-            reponse = codex(
-                f"Nous sommes le {time.strftime('%Y-%m-%d')}. Question : {question}\n"
-                "Recherche web ordinaire. Réponds en français, avec faits importants, dates, incertitudes, "
-                'sources pertinentes et exactes. Sans conseil financier. JSON uniquement : '
-                '{"faits":[{"texte":"...","sources":["https://..."]}],"limites":["..."]}',
-                modele="opus", outils="WebSearch,WebFetch", sources=sources, usage=usage, delai=420)
+            try:
+                reponse = codex(
+                    f"Nous sommes le {time.strftime('%Y-%m-%d')}. Question : {question}\n"
+                    "Recherche web ordinaire. Réponds en français, avec faits importants, dates, incertitudes, "
+                    'sources pertinentes et exactes. Sans conseil financier. JSON uniquement : '
+                    '{"faits":[{"texte":"...","sources":["https://..."]}],"limites":["..."]}',
+                    modele="opus", outils="WebSearch,WebFetch", sources=sources, usage=usage, delai=420)
+            except SystemExit as exc:
+                if exc.code == 75:
+                    noter("quota_temoin")
+                    print("Quota atteint. Rapport Radar conservé.", flush=True)
+                raise
             temoin = extraire_json(reponse, "faits")
             temoin["appels"] = [usage]
             temoin["liens_absents_de_la_trace"] = [
                 u for fait in temoin["faits"] for u in fait["sources"] if u not in sources]
             bilan["temoin_s"] = round(time.perf_counter() - debut, 2)
-        (dossier / "temoin.json").write_text(json.dumps(temoin, ensure_ascii=False, indent=2), encoding="utf-8")
-    (dossier / "mesures.json").write_text(json.dumps(bilan, ensure_ascii=False, indent=2), encoding="utf-8")
+        ecrire(dossier / "temoin.json", json.dumps(temoin, ensure_ascii=False, indent=2))
+    noter("collecte_terminee" if sans_ia else "termine")
     print(json.dumps(bilan, ensure_ascii=False))
 
 

@@ -7,6 +7,7 @@ import urllib.parse
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
+from html import unescape
 
 from backend.outils.veille import (CATALOGUE, EN_PLUS, SECOURS, borner_texte,
                                   flux_du_catalogue, google, hacker_news, lien_web, lire,
@@ -27,6 +28,7 @@ COMMUNAUTES = [
 ]
 CLINIQUE = 'https://clinicaltrials.gov/api/v2/studies'
 FOMC = 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm'
+BEA = 'https://www.bea.gov/news/schedule/'
 FLUX_MACRO = [
     ('macro', 'Federal Reserve', 'https://www.federalreserve.gov/feeds/press_monetary.xml'),
 ]
@@ -239,6 +241,35 @@ def agenda_fomc(url, timeout, aujourd_hui, jours):
     return calendrier
 
 
+def agenda_bea(url, timeout, aujourd_hui, jours):
+    """Dates des publications économiques importantes du calendrier officiel."""
+    html = lire(url, timeout=timeout, maxi=2_000_000).decode("utf-8")
+    annee = re.search(r'<th[^>]*>\s*Year (\d{4})\s*</th>', html, re.I)
+    if not annee:
+        raise ValueError("Année du calendrier BEA introuvable")
+    calendrier, lignes_lues = [], 0
+    mois = "January February March April May June July August September October November December".split()
+    for ligne in re.findall(r"<tr\b[^>]*>(.*?)</tr>", html, re.S | re.I):
+        publication = re.search(r'<td[^>]*\bclass="release-title[^"]*"[^>]*>(.*?)</td>', ligne, re.S | re.I)
+        jour = re.search(r'<div[^>]*\bclass="release-date"[^>]*>\s*([A-Za-z]+)\s+(\d{1,2})\s*</div>', ligne, re.I)
+        if not publication or not jour:
+            continue
+        lignes_lues += 1
+        titre = borner_texte(unescape(re.sub(r"<[^>]*>", " ", publication[1])))
+        if not titre.startswith(("Personal Income and Outlays", "Gross Domestic Product", "U.S. International Trade")):
+            continue
+        try:
+            fin = date(int(annee[1]), mois.index(jour[1]) + 1, int(jour[2]))
+        except ValueError:
+            continue
+        if aujourd_hui <= fin <= aujourd_hui + timedelta(days=jours):
+            calendrier.append(dict(date=fin.isoformat(), quoi="Publication BEA : " + titre,
+                                   url=url, confirme=False, type="macro"))
+    if not lignes_lues:
+        raise ValueError("Calendrier BEA illisible")
+    return calendrier
+
+
 def signaux(jours=14):
     maintenant = datetime.now(timezone.utc)
     erreurs = []
@@ -256,6 +287,8 @@ def signaux(jours=14):
             return agenda_clinique(url, timeout, maintenant.date(), jours)
         if theme == 'agenda_macro':
             return agenda_fomc(url, timeout, maintenant.date(), 90)
+        if theme == 'agenda_bea':
+            return agenda_bea(url, timeout, maintenant.date(), 90)
         articles = parse_rss(lire(url, timeout=timeout, maxi=2_000_000), theme, source, avec_extraits=True)
         if not articles:
             raise ValueError('aucun article date')
@@ -263,8 +296,11 @@ def signaux(jours=14):
             articles = [a for a in articles if POLITIQUE_MONETAIRE.search(a['titre'])][:3]
         return sorted(articles, key=lambda a: utc(a['date']), reverse=True)[:100]
 
-    lignes, pannes, reussies = telecharger(COMMUNAUTES + [('agenda', 'ClinicalTrials.gov', CLINIQUE),
-                                           ('agenda_macro', 'Federal Reserve', FOMC)] + FLUX_MACRO + flux,
+    agendas = [('agenda', 'ClinicalTrials.gov', CLINIQUE), ('agenda_macro', 'Federal Reserve', FOMC),
+               ('agenda_bea', 'BEA', BEA + 'full')]
+    if (maintenant.date() + timedelta(days=90)).year > maintenant.year:
+        agendas.append(('agenda_bea', 'BEA (année suivante)', BEA + 'next-year'))
+    lignes, pannes, reussies = telecharger(COMMUNAUTES + agendas + FLUX_MACRO + flux,
                                           40, lecteur)
     return dict(ok=bool(reussies), date=maintenant.isoformat(timespec='seconds'),
                 sujets=regrouper([x for x in lignes if 'theme' in x], maintenant),

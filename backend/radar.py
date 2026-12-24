@@ -4,7 +4,9 @@ import json
 import re
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
+from itertools import zip_longest
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -19,7 +21,7 @@ from backend.outils.veille import borner_texte, google, lire, parse_rss, telecha
 from backend.regles import extraire_json
 
 
-CACHE_VERSION = 2
+CACHE_VERSION = 3
 
 
 def collecter(fichier=CACHE / "radar.json", *, actualiser=False):
@@ -51,7 +53,10 @@ MOTS_QUESTION = MOTS_VIDES | set(
     "pourquoi comment actuellement maintenant moment opportunités opportunité investir entreprises "
     "entreprise cotées cotés cotée monde bourse informations recherche intéressant intéressante intéressantes "
     "quelque chose il on tu je y avoir fait faire peut peuvent pourrait pourraient affecter "
-    "impact impacts mondial mondiaux mondiale mondiales prochains prochaines mois".split())
+    "impact impacts mondial mondiaux mondiale mondiales prochains prochaines mois "
+    "actualité actualités nouvelle nouvelles actuel actuelle actuels actuelles aujourd hui "
+    "qu se passe passer créer creer actus actu surveiller voir important importants importante importantes "
+    "économie économique économiques marché marchés financier financière financiers financières global globale".split())
 
 
 def termes_question(question):
@@ -81,11 +86,41 @@ def recherche_cible(termes):
     return regrouper(articles, datetime.now(timezone.utc), jours=14)
 
 
+def sujets_mondiaux(sujets):
+    """Un dossier court et varié pour une question ouverte sur le monde."""
+    choix, groupes = [], []
+    for theme, maximum in (("macro", 2), ("macro_cible", 4), ("geopolitique", 2),
+                           ("energie", 1), ("marches", 1), ("ia_tech", 1),
+                           ("science_sante", 1), ("defense", 1), ("matieres", 1)):
+        candidats = [s for s in sujets if theme in s.get("themes", []) and s not in choix]
+        choix.extend(candidats[:maximum])
+        groupes.append(candidats[:maximum])
+    # Un sujet de chaque thème d'abord : seules les six premières pages sont lues en entier.
+    choix = [s for rang in zip_longest(*groupes) for s in rang if s]
+    return choix[:14] if choix else sujets[:8]
+
+
 def preparer(question, collecte):
     """Complète les extraits RSS uniquement sur quelques sujets pertinents."""
     mots_cibles = termes_question(question)
     termes = set(mots_cibles)
     sujets, erreurs = list(collecte.get("sujets", [])), []
+    if not termes:
+        def couvrir_macro(parametres):
+            requete, maximum = parametres
+            try:
+                return [{**s, "themes": ["macro_cible"]} for s in recherche_cible(requete)[:maximum]], []
+            except (OSError, ValueError, ParseError) as e:
+                return [], [f"Recherche macro ciblée : {type(e).__name__}"]
+
+        with ThreadPoolExecutor(max_workers=3) as ex:
+            for nouveaux, echecs in ex.map(couvrir_macro, [
+                    (["BCE", "taux directeurs", "inflation"], 1),
+                    (["Banque du Japon", "taux directeurs", "inflation"], 1),
+                    (["États-Unis", "inflation", "PCE", "Fed"], 2)]):
+                sujets.extend(s for s in nouveaux if s["titre"].casefold()
+                              not in {x["titre"].casefold() for x in sujets})
+                erreurs.extend(echecs)
     if termes and sum(bool(termes & lecture.mots(s["titre"])) for s in sujets) < 3:
         try:
             presents = {s["titre"].casefold() for s in sujets}
@@ -95,7 +130,7 @@ def preparer(question, collecte):
     sujets.sort(key=lambda s: (-len(termes & lecture.mots(s["titre"])),
                                 bool(termes) or "macro" not in s.get("themes", [])))
     liens = {}
-    for sujet in sujets:
+    for sujet in sujets if termes else sujets_mondiaux(sujets):
         if termes and not termes & lecture.mots(sujet["titre"]):
             continue
         for lien in sujet["liens"]:
@@ -108,12 +143,12 @@ def preparer(question, collecte):
 
     def lire(theme, titre, url, timeout):
         contenu, type_mime = lecture.telecharger(url, timeout)
-        texte = lecture.extrait(contenu, type_mime, " ".join(mots_cibles))
+        texte = lecture.extrait(contenu, type_mime, " ".join(mots_cibles or termes_question(titre)))
         if not texte or re.match(r"(?i)\s*(transferring to the website|access denied|just a moment|please enable javascript)", texte):
             raise ValueError("Texte inaccessible")
         return [(url, texte)]
 
-    extraits, echecs, _ = telecharger(list(liens.values()), 15, lecteur=lire)
+    extraits, echecs, _ = telecharger(list(liens.values()), 8 if not termes else 15, lecteur=lire)
     return {**collecte, "sujets": sujets, "documents_web": dict(extraits),
             "documents_en_erreur": erreurs + echecs}
 
@@ -152,6 +187,9 @@ def rechercher(question, collecte, *, repondre=None, complements=2, synthese_web
         return len(mots & lecture.mots(titre))
 
     sujets = collecte.get("sujets", [])
+    mondiale = not mots
+    if mondiale:
+        sujets = sujets_mondiaux(sujets)
     pertinents = [s for s in sujets if pertinence(s["titre"]) or "cible" in s.get("themes", [])]
     if mots and pertinents:
         sujets = pertinents + [s for s in sujets if s not in pertinents][:4]
@@ -169,7 +207,8 @@ def rechercher(question, collecte, *, repondre=None, complements=2, synthese_web
         ajouter(extrait, [lien], jour, "extrait RSS" if rss else "page publique")
     agenda = sorted(collecte.get("agenda", []), key=lambda e: (-pertinence(e["quoi"]),
                                                               e.get("type") != "macro"))
-    agenda_utilise = [e for e in agenda if pertinence(e["quoi"])] if mots and pertinents else agenda
+    agenda_utilise = ([e for e in agenda if e.get("type") == "macro"][:8] if mondiale else
+                     [e for e in agenda if pertinence(e["quoi"])] if mots and pertinents else agenda)
     for e in agenda_utilise[:20]:
         nature = ("date programmée (calendrier officiel)" if e.get("type") == "macro" else
                   "date confirmée" if e["confirme"] else "date estimée")
@@ -179,7 +218,8 @@ def rechercher(question, collecte, *, repondre=None, complements=2, synthese_web
     else:
         evenements_examines = len(agenda)
 
-    signaux_sociaux = [c.get("titre") or c.get("ticker", "") for c in collecte.get("communautes", [])]
+    signaux_sociaux = ([] if mondiale else
+                       [c.get("titre") or c.get("ticker", "") for c in collecte.get("communautes", [])])
     signaux_sociaux.sort(key=pertinence, reverse=True)
 
     def appeler(modele, consigne, donnees, cle, outils=""):
@@ -202,6 +242,15 @@ def rechercher(question, collecte, *, repondre=None, complements=2, synthese_web
                        "Ne relance pas une recherche générale si le dossier suffit. "
                        "Pour une nouvelle source web, cite son URL HTTPS exacte dans sources. "
                        "Pour les documents fournis, conserve leurs identifiants.") if avec_web else ""
+        if mondiale:
+            instruction += (" Pour cette question mondiale, commence par les événements qui affectent "
+                            "plusieurs marchés ou secteurs. Vérifie la couverture de l'Amérique du Nord, "
+                            "de l'Europe et de l'Asie, de l'inflation et des taux, du commerce, "
+                            "de la réglementation, de la géopolitique et de l'énergie. "
+                            "Les informations collectées sont des pistes partielles. Signale les lacunes dans "
+                            "les grandes échéances économiques. Limite les annonces isolées d'entreprises "
+                            "aux événements dont tu peux expliquer l'effet économique significatif. "
+                            "Privilégie une douzaine de faits importants.")
         bilan = appeler(equipe.ias[0][1], """Évalue si les documents répondent à la question.
 Résume en français les faits pertinents avec leurs identifiants de sources. Un titre est un signal,
 pas une confirmation. Un même titre relayé par plusieurs sites ne vaut qu'un seul signal.

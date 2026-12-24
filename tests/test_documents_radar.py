@@ -72,6 +72,24 @@ def test_recherche_rss_ciblee_recupere_le_lien_de_lediteur(monkeypatch):
     assert "ia" in documents.mots("L'IA")
 
 
+def test_telechargement_avec_url_accentuee(monkeypatch):
+    from unittest.mock import MagicMock
+
+    monkeypatch.setattr(documents, "adresse_publique",
+                        lambda hote: (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 443)))
+    monkeypatch.setattr(documents.socket, "socket", lambda *a: MagicMock())
+    connexion = MagicMock()
+    reponse = connexion.getresponse.return_value.__enter__.return_value
+    reponse.status = 200
+    reponse.length = 0
+    reponse.getheader.side_effect = lambda name, default="": "text/html" if name == "Content-Type" else default
+    reponse.read1.side_effect = [b"<p>Texte</p>", b""]
+    monkeypatch.setattr(documents.http.client, "HTTPSConnection", lambda *a, **k: connexion)
+    monkeypatch.setattr(documents.ssl, "create_default_context", lambda: MagicMock())
+    documents.telecharger("https://exemple.fr/économie?q=énergie")
+    assert connexion.request.call_args.args[1] == "/%C3%A9conomie?q=%C3%A9nergie"
+
+
 def test_preparation_limite_les_telechargements_et_reutilise_les_extraits(monkeypatch):
     liens = [f"https://example.org/{i}" for i in range(10)]
     collecte = {"sujets": [{"titre": f"Micron results {i}" if i >= 2 else "Other", "liens": [lien]}
