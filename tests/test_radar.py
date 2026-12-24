@@ -514,10 +514,11 @@ def test_deux_dates_proches_gardent_celle_de_la_piste(monkeypatch):
         {**p, "chiffres": {"prix": 1, "resultats": "2099-03-10", "resultats_estimes": False}} for p in pistes], []))
     base = dict(pourquoi="Hausse", risque="Baisse", evenement="Résultats", sources=[1])
     reponse = json.dumps({"faits": [{"texte": "Bilan", "sources": [1]}], "limites": [], "manque": "", "pistes": [
-        dict(base, entreprise="A", ticker="A", date="2099-03-11"), dict(base, entreprise="B", ticker="B", date="2099-05-01")]})
-    a, b = radar.rechercher("Bilan ?", collecte(), repondre=lambda p, **o: reponse, synthese_web=True)["pistes"]
+        dict(base, entreprise="A", ticker="A", date="2099-03-11"), dict(base, entreprise="B", ticker="B", date="2099-05-01"),
+        dict(base, entreprise="C", ticker="C", date="2099-03-08", evenement="Dividende")]})
+    a, b, c = radar.rechercher("Bilan ?", collecte(), repondre=lambda p, **o: reponse, synthese_web=True)["pistes"]
     assert a["date"] == "2099-03-11" and a["chiffres"] == {"prix": 1}
-    assert b["chiffres"]["resultats"] == "2099-03-10"
+    assert b["chiffres"]["resultats"] == c["chiffres"]["resultats"] == "2099-03-10"
 
 
 def test_symbole_illisible_signale(monkeypatch):

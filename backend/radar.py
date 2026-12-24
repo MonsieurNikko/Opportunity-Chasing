@@ -432,7 +432,8 @@ Si rien n'est vérifiable, retourne une liste vide. Uniquement du JSON :
             if not piste["date"] and chiffres.get("resultats"):
                 piste.update(date=chiffres["resultats"], evenement="Prochains résultats"
                              + (" (date estimée)" if chiffres["resultats_estimes"] else ""))
-            elif piste["date"] and chiffres.get("resultats") and abs(
+            elif piste["date"] and chiffres.get("resultats") and re.search(
+                    r"résultat|rapport annuel|trimestr", piste["evenement"], re.I) and abs(
                     date.fromisoformat(piste["date"]) - date.fromisoformat(chiffres["resultats"])).days <= 7:
                 # même rendez-vous : la date sourcée de la piste l'emporte sur celle de Yahoo
                 piste["chiffres"] = {k: v for k, v in chiffres.items() if not k.startswith("resultats")}
