@@ -165,6 +165,9 @@ def test_l_ia_voit_les_votes_et_les_sources_sont_uniques(tmp_path):
     ("La dette atteint 450 milliards.", ["Dette de 450 millions"], False), ("La dette atteint 450 €.", ["Dette de 450 millions"], False),
     ("La dette atteint un milliard d'euros.", [1_000_000_000], False), ("La dette atteint 450 milliards.", [450], False),
     ("Il reste 123 millions.", [122_975_000], True), ("Il reste 1,2 milliard.", ["Cash of $1.2bn"], True), ("Il reste 124 millions.", [122_975_000], False),
+    ("La dette est de 0 milliard.", ["Dette de 450 millions"], False), ("La dette atteint 2 milliards.", ["Phase 2b, B2B"], False),
+    ("La dette atteint 450M.", [450], False), ("The debt is $450M.", ["Debt of $450 million"], True), ("3M fabrique des adhésifs.", ["3M Company"], True),
+    ("Il reste 90 k€.", [90_000], True), ("Il reste 10 millions.", ["Form 10-K, 10 employés"], False),
 ])
 def test_unite_des_grands_nombres(texte, connus, admis):
     assert explication.phrase_sure(texte, explication.nombres_connus(connus)) is admis

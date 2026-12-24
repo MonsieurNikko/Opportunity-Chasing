@@ -61,7 +61,7 @@ export function euros(valeur, langue, devise = 'EUR') {
 }
 
 // Une perte affichée sans centimes s'arrondit vers le haut : 102,25 € donne 103 €.
-export const perteHaute = perte => perte < 10 ? perte : Math.ceil(perte);
+export const perteHaute = perte => perte < 10 ? Math.ceil(Math.round(perte * 1e4) / 100) / 100 : Math.ceil(perte);
 
 export const DEVISES = ['EUR', 'USD', 'GBP', 'CHF'];
 

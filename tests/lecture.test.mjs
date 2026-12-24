@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { lireLot, euros, montantsVerdict } from '../frontend/lecture.js';
+import { lireLot, euros, montantsVerdict, perteHaute } from '../frontend/lecture.js';
 
 const acteurs = ['quant', 'decideur', 'veille', 'controle', 'prevision', 'trading'];
 const parole = (n, acteur = 'quant') => ({ n, t: 1, type: 'parole', acteur, texte: 'Un avis.' });
@@ -39,6 +39,7 @@ test('distingue une perte inconnue d’une perte nulle', () => {
   assert.deepEqual(montantsVerdict(achat), { mise: 1.5, perte: null });
   assert.deepEqual(montantsVerdict({ ...achat, perte_max_eur: 0 }), { mise: 1.5, perte: 0 });
   assert.equal(montantsVerdict({ ...achat, perte_max_eur: 102.25 }).perte, 103);
+  assert.deepEqual([5.124, 5.4, 110].map(perteHaute), [5.13, 5.4, 110]);
   assert.deepEqual(montantsVerdict({ ...achat, montant_donne: false }), { mise: null, perte: null });
 });
 

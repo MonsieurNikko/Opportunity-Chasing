@@ -30,9 +30,18 @@ PERIODE = re.compile(r"\b((en|sur|depuis) (les )?(1|3|12) (derniers )?mois|"  # 
                      r"(in|over|for) (the )?((last|past) )?(1|3|12)[ -]months?)\b", re.I)
 NOMBRE = r"\d+(?:[.,]\d+)?"
 NOMBRE_GROUPE = r"\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?|" + NOMBRE
+# Une lettre seule ne vaut une unité qu'avec une devise : « Phase 2b » et « 10-K » ne sont pas des montants.
+ABREGE = re.compile(rf"(?<![\w.,])(?:([$€£]\s?)({NOMBRE_GROUPE})\s?([kmb])\b|({NOMBRE_GROUPE})\s?([kmb])(?=\s?[$€£]))", re.I)
+UNITES = {"k": "milliers", "m": "millions", "b": "milliards"}
 # « billion » vaut mille millions, comme dans les sources en anglais.
-QUANTITE = re.compile(rf"({NOMBRE_GROUPE})[\s-]*(?:(k)|(millions?|mln|m)|(milliards?|billions?|mds?|mrds?|bn|b)|(trillions?|tn))(?![^\W\d_])", re.I)
-SANS_NOMBRE = re.compile(r"\b(m|b|tr)illi(on|ard)s?\b", re.I)
+QUANTITE = re.compile(rf"(?<![\w.,])({NOMBRE_GROUPE})[\s-]*(?:(milliers)|(millions?|mln)|(milliards?|billions?|mds?|mrds?|bn)|(trillions?|tn))(?![^\W\d_])", re.I)
+# Une unité sans chiffre, ou un chiffre suivi d'une lettre sans devise (sauf l'entreprise 3M).
+UNITE_DOUTEUSE = re.compile(r"\b(?i:(m|b|tr)illi(on|ard)s?)\b|(?!\b3M\b)\b\d+\s?[KMB]\b")
+
+
+def en_toutes_lettres(texte: str) -> str:
+    """« $450M » et « 450 M€ » deviennent « 450 millions »."""
+    return ABREGE.sub(lambda m: f"{m[2] or m[4]} {UNITES[(m[3] or m[5]).lower()]}", texte)
 
 
 def nombres(texte: str) -> set[float]:
@@ -55,7 +64,7 @@ def nombres_connus(x) -> set[float]:
     if isinstance(x, list):
         return set().union(*map(nombres_connus, x))
     if isinstance(x, str):
-        x = re.sub(r"https?://\S+", " ", x)
+        x = en_toutes_lettres(re.sub(r"https?://\S+", " ", x))
         grands = {v for t in (x, re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", x)) for v, _ in quantites(t)}
         x = QUANTITE.sub(" ", x)  # « 450 millions » ne prouve pas « 450 »
         milliers = {float(n.replace(",", "")) for n in re.findall(r"\d{1,3}(?:,\d{3})+", x)}  # « 1,500 » à l'anglaise
@@ -64,9 +73,10 @@ def nombres_connus(x) -> set[float]:
 
 
 def chiffres_prouves(texte: str, connus: set[float]) -> bool:
+    texte = en_toutes_lettres(texte)
     reste = QUANTITE.sub(" ", texte)
-    return not SANS_NOMBRE.search(reste) and nombres(reste) <= connus \
-        and all(any(abs(c - v) <= marge * 1.000001 for c in connus) for v, marge in quantites(texte))
+    return not UNITE_DOUTEUSE.search(reste) and nombres(reste) <= connus \
+        and all(v > 0 and any(abs(c - v) <= marge * 1.000001 for c in connus) for v, marge in quantites(texte))
 
 
 def phrase_sure(texte, connus: set[float]) -> bool:

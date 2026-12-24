@@ -230,7 +230,7 @@ Réponds par un seul objet JSON, la meilleure d'abord : {{"ticker": "symbole Yah
             return self.annoncer(ticker, {}, montant, None, votes, {}, "prix_introuvable")
         self.j("entreprise", "quant", prix.get("nom") or ticker, ticker=ticker, prix=prix.get("prix"), devise=prix.get("devise"), courbe=prix.pop("courbe", None))
         if mise:
-            self.j.dire("parole", "trading", "mise_calculee", mise=f"{mise['mise_eur']:.0f}", perte=f"{mise['perte_max_eur']:.0f}")
+            self.j.dire("parole", "trading", "mise_calculee", mise=f"{mise['mise_eur']:.2f}", perte=f"{mise['perte_max_eur']:.2f}")
 
         self.ranger("dossier", dossier)
 
