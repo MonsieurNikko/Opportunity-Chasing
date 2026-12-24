@@ -105,3 +105,13 @@ def test_un_symbole_oublie_par_yahoo_est_redemande_une_fois(monkeypatch):
     elements, erreurs = rp.reperes()
     assert len(elements) == 12 and demandes[1:] == [["^HSI"]]
     assert erreurs == ["Actions les plus échangées : aucune exploitable"]
+
+
+def test_echec_de_la_deuxieme_chance_garde_les_autres_cours(monkeypatch):
+    def download(symboles, **options):
+        if len(symboles) == 1:
+            raise OSError("panne")
+        return {"Close": pd.DataFrame({s: [100.0, 101.0] for s in symboles if s != "^HSI"}, index=_dates(2))}
+    monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(download=download, screen=lambda *a, **k: {"quotes": []}))
+    elements, erreurs = rp.reperes()
+    assert len(elements) == 11 and erreurs[0] == "Cours de marché absents : Hang Seng (Hong Kong)"

@@ -41,10 +41,11 @@ def lire_recherche(sortie, sources):
             if (message.get("type") == "assistant" and bloc.get("type") == "tool_use"
                     and bloc.get("name") == "WebSearch" and bloc.get("id")):
                 recherches.add(bloc["id"])
-            if message.get("type") == "assistant" and bloc.get("type") == "tool_use" and bloc.get("name") == "WebFetch":
+            if message.get("type") == "assistant" and bloc.get("type") == "tool_use" and bloc.get("name") == "WebFetch" and bloc.get("id"):
                 ouvertes[bloc.get("id")] = (bloc.get("input") or {}).get("url")
             if (message.get("type") == "user" and bloc.get("type") == "tool_result" and not bloc.get("is_error")
-                    and isinstance(ouvertes.get(bloc.get("tool_use_id")), str)):
+                    and isinstance(ouvertes.get(bloc.get("tool_use_id")), str)
+                    and bloc.get("content") and "REDIRECT DETECTED" not in str(bloc["content"])[:300]):
                 sources.add(ouvertes[bloc["tool_use_id"]])
             if (message.get("type") != "user" or bloc.get("type") != "tool_result"
                     or bloc.get("tool_use_id") not in recherches or bloc.get("is_error")):

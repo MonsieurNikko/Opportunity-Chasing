@@ -3,6 +3,7 @@ import argparse
 import json
 import re
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
@@ -23,6 +24,7 @@ from backend.regles import extraire_json
 
 
 CACHE_VERSION = 3
+DELAI_COURS = 10
 
 
 def collecter(fichier=CACHE / "radar.json", *, actualiser=False):
@@ -115,8 +117,17 @@ def preparer(question, collecte):
             except (OSError, ValueError, ParseError) as e:
                 return [], [f"Recherche macro ciblée : {type(e).__name__}"]
 
-        ex_cours = ThreadPoolExecutor(1)
-        cours = ex_cours.submit(reperes)
+        cours = {"lus": [], "erreurs": ["Cours de marché : trop lents"]}
+
+        def lire_cours():
+            try:
+                lus, echecs = reperes()
+            except Exception as e:  # les prix enrichissent le dossier, leur panne ne l'arrête jamais
+                lus, echecs = [], [f"Cours de marché : {type(e).__name__}"]
+            cours.update(lus=lus, erreurs=echecs)
+        # Un fil « daemon » : Yahoo bloqué ne retient ni la réponse ni la fermeture du programme.
+        fil = threading.Thread(target=lire_cours, daemon=True)
+        fil.start()
         with ThreadPoolExecutor(max_workers=3) as ex:
             for nouveaux, echecs in ex.map(couvrir_macro, [
                     (["BCE", "taux directeurs", "inflation"], 1),
@@ -125,13 +136,10 @@ def preparer(question, collecte):
                 sujets.extend(s for s in nouveaux if s["titre"].casefold()
                               not in {x["titre"].casefold() for x in sujets})
                 erreurs.extend(echecs)
-        try:
-            cours_lus, erreurs_cours = cours.result(timeout=10)
-        except Exception as e:  # les prix enrichissent le dossier, leur panne ne l'arrête jamais
-            cours_lus, erreurs_cours = [], [f"Cours de marché : {type(e).__name__}"]
-        ex_cours.shutdown(wait=False)
-        erreurs.extend(erreurs_cours)
-        reperes_mondiaux = {"reperes": cours_lus}
+        fil.join(DELAI_COURS)
+        cours = dict(cours)
+        erreurs.extend(cours["erreurs"])
+        reperes_mondiaux = {"reperes": cours["lus"]}
     if termes and sum(bool(termes & lecture.mots(s["titre"])) for s in sujets) < 3:
         try:
             presents = {s["titre"].casefold() for s in sujets}

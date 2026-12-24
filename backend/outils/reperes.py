@@ -97,7 +97,10 @@ def reperes():
         cours = lire([s for s, _, _ in REPERES])
         vides = [s for s, _, _ in REPERES if s not in cours or cours[s].dropna().empty]
         if vides:  # Yahoo oublie souvent un symbole au hasard : une seule deuxième chance
-            relus = lire(vides)
+            try:
+                relus = lire(vides)
+            except Exception:  # les absents sont signalés plus bas
+                relus = {}
             cours = {s: relus[s] if s in vides and s in relus else cours.get(s) for s, _, _ in REPERES}
     except Exception as e:
         erreurs.append(f"Cours de marché : {type(e).__name__}")
