@@ -117,6 +117,7 @@
     "ia_relais": "Remplaçant",
     "aucun_relais": "Aucun",
     "meme_famille": "{equipes} utilisent la même famille d'IA. Elles risquent de faire les mêmes erreurs.",
+    "meme_famille_relais": "Si {equipe} passe à son remplaçant, il sera de la même famille d'IA que {autre}.",
     "et": " et ",
     "enregistrer": "Enregistrer",
     "annuler": "Annuler",

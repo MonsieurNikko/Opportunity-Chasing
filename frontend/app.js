@@ -494,10 +494,17 @@ function ajusterChoix() {
     if (relais.value === ia.value) relais.value = '';
     for (const o of relais.children) o.disabled = o.value === ia.value;
   }
-  const parFamille = Map.groupBy(VOTANTS, r => selections[r].ia.value.split('/')[0]);
+  const famille = (r, cle) => selections[r][cle].value.split('/')[0];
+  const parFamille = Map.groupBy(VOTANTS, r => famille(r, 'ia'));
   const memes = [...parFamille.values()].find(roles => roles.length > 1);
-  $('famille').hidden = !memes;
-  $('famille').textContent = memes ? t('meme_famille', { equipes: memes.map(r => NOMS[r]).join(t('et')) }) : '';
+  const phrases = memes ? [t('meme_famille', { equipes: memes.map(r => NOMS[r]).join(t('et')) })] : [];
+  for (const r of VOTANTS) {   // le remplaçant rejoint la famille d'une autre équipe
+    if (famille(r, 'relais') === famille(r, 'ia')) continue;
+    const autre = VOTANTS.find(a => a !== r && famille(a, 'ia') === famille(r, 'relais'));
+    if (autre) phrases.push(t('meme_famille_relais', { equipe: NOMS[r], autre: NOMS[autre] }));
+  }
+  $('famille').hidden = !phrases.length;
+  $('famille').textContent = phrases.join(' ');
 }
 $('regler').addEventListener('click', async () => {
   $('erreur').hidden = $('regle').hidden = $('erreur-reglages').hidden = true;

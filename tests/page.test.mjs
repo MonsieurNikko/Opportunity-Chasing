@@ -24,6 +24,10 @@ test('les réglages envoient le choix de chaque équipe', async contexte => {
   await ids.regler.cliquer();
   assert.ok(ouvert);
   assert.match(ids.famille.textContent, /Radar et Veto/);
+  assert.doesNotMatch(ids.famille.textContent, /remplaçant/);
+  const relaisAlpha = ids.equipes.children[1].children[2].children[0];
+  relaisAlpha.value = 'claude/opus'; relaisAlpha.cliquer('change');
+  assert.match(ids.famille.textContent, /Alpha passe à son remplaçant.*que Radar/);
   const [ia, relais] = ids.equipes.children[0].children.slice(1).map(label => label.children[0]);
   ia.value = 'claude/sonnet'; ia.cliquer('change');
   assert.equal(relais.value, '');   // une IA ne se remplace pas elle-même
