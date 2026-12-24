@@ -83,7 +83,7 @@ The AIs give opinions and votes. The decision, the stake and the exit price are 
 
 The three voting teams each use a different family of AI, so they don't make the same mistakes. If Alpha switches to its backup, it shares Veto's family (Gemini). If a team has no backup and fails, its vote is missing: the program then cannot answer "buy".
 
-Oracle is not allowed to vote: on 23 December 2026, the old models (`chronos-3-base` and `kronos-small`) did no better than basic benchmarks on past prices; `chronos-3-large` and `kronos-base` have not been evaluated yet.
+Oracle is not allowed to vote. On 24 December 2026, both of its models were tested on 40 assets and past prices since September 2025: they guess the direction of the price 48 to 51% of the time. Answering "it goes up" every time scores 52 to 54%. The previous models (`chronos-3-base` and `kronos-small`) had failed the same test.
 
 ### How the models are reached
 
@@ -157,7 +157,7 @@ This rule is not in the settings. It lives in `backend/regles.py`.
 | Presence of the company in Trade Republic's public list | Recognises the 18 companies tried; cryptos are not in it, and an absence does not prove everything |
 | Choosing each team's AI in the page | Done |
 | Logbook comparing the advice with an automatic pick | Tested, still empty |
-| Price forecasting | Old models (`chronos-3-base` and `kronos-small`) dropped on 23 December 2026; `chronos-3-large` and `kronos-base` not evaluated yet (Oracle does not vote) |
+| Price forecasting | `chronos-3-large` and `kronos-base` tested on 24 December 2026: worse than always answering "it goes up", so Oracle does not vote |
 
 Ongoing work is in the [GitHub issues](https://github.com/MonsieurNikko/Opportunity-Chasing/issues).
 

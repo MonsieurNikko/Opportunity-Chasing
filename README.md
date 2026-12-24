@@ -81,7 +81,7 @@ Les IA donnent des avis et des votes. La décision, la mise et le prix de sortie
 
 Les trois équipes qui votent utilisent chacune une autre famille d'IA, pour ne pas faire les mêmes erreurs. Si Alpha passe sur son remplaçant, il partage la famille de Veto (Gemini). Si une équipe n'a pas de remplaçant et tombe en panne, son vote manque : le programme ne peut alors pas répondre « acheter ».
 
-Oracle n'a pas le droit de vote : le 23 décembre 2026, les anciens modèles (`chronos-3-base` et `kronos-small`) n'ont pas fait mieux que des repères de base sur des cours passés ; `chronos-3-large` et `kronos-base` ne sont pas encore évalués.
+Oracle n'a pas le droit de vote. Le 24 décembre 2026, ses deux modèles ont été testés sur 40 titres et des cours passés depuis septembre 2025 : ils devinent le sens du prix dans 48 à 51 % des cas. Répondre « ça monte » à chaque fois donne 52 à 54 %. Les modèles précédents (`chronos-3-base` et `kronos-small`) avaient échoué au même test.
 
 ### Par où passent les modèles
 
@@ -153,7 +153,7 @@ Cette règle n'est pas dans les réglages. Elle se trouve dans `backend/regles.p
 | Présence du titre dans la liste publique de Trade Republic | Reconnaît les 18 titres essayés ; les cryptos n'y figurent pas, et une absence ne prouve pas tout |
 | Choix de l'IA de chaque équipe dans la page | Fait |
 | Carnet, qui compare les conseils à un tri automatique | Testé, encore vide |
-| Prévision des prix | Anciens modèles (`chronos-3-base` et `kronos-small`) écartés le 23 décembre 2026 ; `chronos-3-large` et `kronos-base` pas encore évalués (Oracle ne vote pas) |
+| Prévision des prix | `chronos-3-large` et `kronos-base` testés le 24 décembre 2026 : moins bons que répondre toujours « ça monte », donc Oracle ne vote pas |
 
 Le travail en cours est dans les [tickets GitHub](https://github.com/MonsieurNikko/Opportunity-Chasing/issues).
 
