@@ -117,7 +117,7 @@ def test_sources_des_phrases_de_python(tmp_path):
     assert titres["decision"] == ["Vote des équipes : 3 oui, 0 non"]
     assert titres["argent"] == titres["agir"] == ["Calcul de Vault, frais compris"]
     assert titres["risque"] == ["Données et avis de la réunion"]
-    _, e, _ = jouer(tmp_path, TimeoutError(), faits={"prix": PRIX, "dette": 999})
+    _, e, _ = jouer(tmp_path, TimeoutError(), faits={"prix": PRIX, "dette": 999_000_000})
     assert [s["titre"] for s in e["risque"]["sources"]] == ["Avis de Veto"]
     _, e, _ = jouer(tmp_path, montant=None, mise=None)
     assert e["argent"]["sources"] == e["agir"]["sources"] == []
@@ -158,3 +158,19 @@ def test_l_ia_voit_les_votes_et_les_sources_sont_uniques(tmp_path):
     _, e, appels = jouer(tmp_path, {**BONNE, "entreprise": {"texte": "Elle fait des puces.", "sources": [1, 1]}}, votes=votes)
     assert "Veto : trop de dettes." in appels[0][1]
     assert e["entreprise"]["sources"] == AVIS["veille"]["liens"]
+
+
+@pytest.mark.parametrize("texte, connus, admis", [
+    ("La dette atteint 450 millions.", ["Dette de 450 millions"], True), ("La dette atteint 450 M€.", [450_000_000], True),
+    ("La dette atteint 450 milliards.", ["Dette de 450 millions"], False), ("La dette atteint 450 €.", ["Dette de 450 millions"], False),
+    ("La dette atteint un milliard d'euros.", [1_000_000_000], False), ("La dette atteint 450 milliards.", [450], False),
+    ("Il reste 123 millions.", [122_975_000], True), ("Il reste 1,2 milliard.", ["Cash of $1.2bn"], True), ("Il reste 124 millions.", [122_975_000], False),
+])
+def test_unite_des_grands_nombres(texte, connus, admis):
+    assert explication.phrase_sure(texte, explication.nombres_connus(connus)) is admis
+
+
+def test_titre_de_source_invente():
+    avis = {"veille": {"liens": [{"titre": "Hausse de 999 %", "url": "https://www.exemple.test/a"}, {"titre": "Dette de 450 millions", "url": "https://b.test/"}]}}
+    explication.titres_surs(avis, {"news": ["Debt of $450 million"]})
+    assert [x["titre"] for x in avis["veille"]["liens"]] == ["exemple.test", "Dette de 450 millions"]

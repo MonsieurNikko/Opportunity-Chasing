@@ -75,7 +75,7 @@
     "expl_entreprise": "{nom} : en bourse, son nom court est {ticker}.",
     "expl_risque": "Le prix peut baisser. Tu peux perdre de l'argent.",
     "expl_argent": "Mets au plus {mise}. Avec les frais d'achat et de vente, tu peux perdre {perte} en tout.",
-    "expl_argent_sans_montant": "Tu n'as pas donné de montant. Mets seulement de l'argent que tu peux perdre en entier.",
+    "expl_argent_sans_montant": "Tu n'as pas donné de montant. Mets seulement de l'argent que tu peux perdre en entier. Les frais d'achat et de vente s'ajoutent à la perte.",
     "expl_argent_rien": "Tu ne mets rien maintenant. Aucun argent risqué.",
     "expl_agir_acheter_stop": "Si tu es d'accord, achète toi-même. Revends si le prix tombe à {prix}. S'il chute d'un coup, tu vendras peut-être plus bas.",
     "expl_agir_acheter": "Si tu es d'accord, achète toi-même. Choisis d'abord à quel prix tu revendras.",

@@ -137,7 +137,7 @@ def test_phrase_anglaise_refusee(en_langue, phrase):
 
 def test_phrase_anglaise_admise(en_langue):
     en_langue()
-    assert explication.phrase_sure("The company makes chips and had $1,500 million in sales over the last 12 months.", {1500})
+    assert explication.phrase_sure("The company makes chips and had $1,500 million in sales over the last 12 months.", {1.5e9})
     assert not explication.phrase_sure("Sales reached 1,500 units.", {1.5})
 
 

@@ -1,6 +1,6 @@
 // Rejoue le journal de la réunion : en direct, en différé ou en démo. Tout texte reçu passe par textContent.
 import { creerSalle, EQUIPES } from './salle.js';
-import { lireLot, euros, montantsVerdict, DEVISES } from './lecture.js';
+import { lireLot, euros, montantsVerdict, perteHaute, DEVISES } from './lecture.js';
 
 const $ = id => document.getElementById(id);
 // Windows peut demander moins de mouvement : la page obéit, sauf si le lecteur choisit ici le contraire.
@@ -27,7 +27,7 @@ const NOMS = Object.fromEntries(Object.entries(TEXTES.equipes).map(([k, e]) => [
 const ACTEURS = Object.keys(NOMS);
 // Une phrase fixe porte un code, traduit ici. Les phrases des IA et les anciennes réunions n'ont que `texte`.
 const phrase = ({ code, params, texte = '' }) => Object.hasOwn(TEXTES.journal, code)
-  ? remplir(TEXTES.journal[code], { ...params, ...Object.fromEntries(['mise', 'perte'].filter(k => params?.[k] != null).map(k => [k, argent(Number(params[k]))])), equipes: Array.isArray(params?.equipes) ? params.equipes.map(k => NOMS[k] ?? k).join(', ') : undefined }) : texte;
+  ? remplir(TEXTES.journal[code], { ...params, ...Object.fromEntries(['mise', 'perte'].filter(k => params?.[k] != null).map(k => [k, argent(k === 'perte' ? perteHaute(Number(params[k])) : Number(params[k]))])), equipes: Array.isArray(params?.equipes) ? params.equipes.map(k => NOMS[k] ?? k).join(', ') : undefined }) : texte;
 const COULEURS = { ...Object.fromEntries(Object.entries(EQUIPES).map(([k, e]) => [k, e.couleur])), decideur: '#d8b15c' };
 const element = (nom, texte, parent) => { const e = document.createElement(nom); if (texte) e.textContent = texte; parent?.append(e); return e; };
 const prixLocal = (prix, devise) => { try { return new Intl.NumberFormat(langue, { style: 'currency', currency: devise }).format(prix); } catch { return `${prix.toLocaleString(langue)} ${devise ?? ''}`.trim(); } };

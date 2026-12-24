@@ -75,7 +75,7 @@
     "expl_entreprise": "{nom}: its short name on the stock market is {ticker}.",
     "expl_risque": "The price can fall. You can lose money.",
     "expl_argent": "Put in {mise} at most. With the buying and selling fees, you can lose {perte} in total.",
-    "expl_argent_sans_montant": "You gave no amount. Only put in money you can afford to lose entirely.",
+    "expl_argent_sans_montant": "You gave no amount. Only put in money you can afford to lose entirely. The buying and selling fees come on top of the loss.",
     "expl_argent_rien": "You put nothing in for now. No money at risk.",
     "expl_agir_acheter_stop": "If you agree, buy it yourself. Sell if the price drops to {prix}. If it falls all at once, you may sell lower.",
     "expl_agir_acheter": "If you agree, buy it yourself. First decide at what price you will sell.",

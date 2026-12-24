@@ -60,6 +60,9 @@ export function euros(valeur, langue, devise = 'EUR') {
   return (sousCentime ? '< ' : '') + format.format(sousCentime ? .01 : valeur);
 }
 
+// Une perte affichée sans centimes s'arrondit vers le haut : 102,25 € donne 103 €.
+export const perteHaute = perte => perte < 10 ? perte : Math.ceil(perte);
+
 export const DEVISES = ['EUR', 'USD', 'GBP', 'CHF'];
 
 export function montantsVerdict(ev) {
@@ -67,6 +70,6 @@ export function montantsVerdict(ev) {
   if (ev.montant_donne !== true) return { mise: null, perte: null };
   return {
     mise: montant(ev.mise_eur) ? ev.mise_eur : null,
-    perte: montant(ev.perte_max_eur) ? ev.perte_max_eur : null
+    perte: montant(ev.perte_max_eur) ? perteHaute(ev.perte_max_eur) : null
   };
 }

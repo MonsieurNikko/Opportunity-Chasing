@@ -38,6 +38,7 @@ test('distingue une perte inconnue d’une perte nulle', () => {
   const achat = { verdict: 'acheter', montant_donne: true, mise_eur: 1.5 };
   assert.deepEqual(montantsVerdict(achat), { mise: 1.5, perte: null });
   assert.deepEqual(montantsVerdict({ ...achat, perte_max_eur: 0 }), { mise: 1.5, perte: 0 });
+  assert.equal(montantsVerdict({ ...achat, perte_max_eur: 102.25 }).perte, 103);
   assert.deepEqual(montantsVerdict({ ...achat, montant_donne: false }), { mise: null, perte: null });
 });
 

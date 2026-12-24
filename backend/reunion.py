@@ -305,6 +305,7 @@ Utilise les codes uniquement dans « cible » ({cibles}).
             faits = json.loads((self.dossier / "dossier.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             faits = {}
+        explication.titres_surs(avis, faits)
         # Avant la relecture, pour que le prix revérifié reste frais.
         def raconter(prompt, cle):
             self.j.dire("travaille", "decideur", "prepare_explication")
