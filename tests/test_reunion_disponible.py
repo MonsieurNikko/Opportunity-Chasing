@@ -7,7 +7,7 @@ import json
 import pytest
 
 from backend import reunion, textes
-from tests.test_reunion import evenements, faux
+from tests.test_reunion import evenements, faux, faux_radar
 
 JOUR = "2026-12-23"
 
@@ -31,12 +31,8 @@ def monde(statuts, question_nomme=None, carnet=None):
             raise statut
         return {"ok": True, "statut": statut, "date": JOUR}
 
-    premier, *autres = list(statuts)
-    chasse = {"ticker": premier, "phrase": f"piste {premier}",
-              "autres": [{"ticker": t, "phrase": f"piste {t}"} for t in autres]}
     f["script"] = avec_disponible
-    f["claude"] = lambda prompt, *_: json.dumps(
-        {"ticker": question_nomme} if "symbole Yahoo Finance" in prompt else chasse)
+    f |= {"claude": lambda *_: json.dumps({"ticker": question_nomme}), "radar": faux_radar(*statuts)}
     return f, appels
 
 

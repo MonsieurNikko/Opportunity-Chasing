@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from backend import journal, regles, reunion, textes
+from tests.test_reunion import faux_radar
 
 QUESTIONS = json.loads((Path(__file__).parent / "questions_tri.json").read_text(encoding="utf-8"))
 PRIX = {"ok": True, "nom": "Test SA", "prix": 10, "devise": "EUR", "perime": False, "courbe": [7777, 8888], "alertes": ["Ratio gap."], "volatilite_annuelle_pct": 80}
@@ -58,7 +59,7 @@ def test_questions_d_essai_coherentes_avec_la_regle():
         assert regles.type_question(q["question"], {"type": q["type"], "ticker": ticker}) == q["type"], q["question"]
 
 
-def jouer(tmp_path, genre, ticker=None, montant=None, texte="Le marché recule.", scripts=None, question="Pourquoi ?", sources=(1, 2, True)):
+def jouer(tmp_path, genre, ticker=None, montant=None, texte="Le marché recule.", scripts=None, question="Pourquoi ?", sources=(1, 2, True), radar=None):
     appels, prompts = [], []
     reponses = {"snapshot": PRIX, "news": NEWS, "mise": MISE, **(scripts or {})}
 
@@ -82,7 +83,7 @@ def jouer(tmp_path, genre, ticker=None, montant=None, texte="Le marché recule."
     def demander(*_):
         raise AssertionError("aucun avis ni vote sans achat")
 
-    d = reunion.Reunion(tmp_path, demander=demander, script=script, claude=claude).tenir(question, None)
+    d = reunion.Reunion(tmp_path, demander=demander, script=script, claude=claude, radar=radar).tenir(question, None)
     evs = [json.loads(x) for x in (tmp_path / "evenements.jsonl").read_text(encoding="utf-8").splitlines()]
     assert not {"verdict", "vote", "avis"} & {e["type"] for e in evs} and "verdict" not in d
     assert evs[-1]["type"] == "reponse" and evs[-1]["acteur"] == "decideur" and evs[-1]["genre"] == d["genre"] == genre
@@ -137,7 +138,7 @@ def test_marche_chiffre_absent_du_dossier(tmp_path):
 
 def test_les_heures_des_articles_ne_prouvent_aucun_chiffre(tmp_path):
     news = {"ok": True, "articles": [{"titre": "Le marché recule", "url": URL, "date": "2026-12-23T14:37:52+00:00"}]}
-    d, _, _, _ = jouer(tmp_path, "marche", scripts={"news": news}, texte="Le marché perd 37 %.")
+    d, _, _, _ = jouer(tmp_path, "marche", "TEST", scripts={"news": news}, texte="Le marché perd 37 %.")
     assert texte_de(d) == textes.dire("rep_indisponible")
 
 
@@ -146,14 +147,19 @@ def test_definition_reste_dans_la_bourse(tmp_path):
     assert "ignore le reste" in prompts[0]
 
 
-def test_marche_sans_ticker_radar_seul(tmp_path):
-    _, _, appels, _ = jouer(tmp_path, "marche")
-    assert appels == [("veille", "news")]
+def test_marche_sans_ticker_le_rapport_de_radar_est_la_reponse(tmp_path):
+    d, evs, appels, prompts = jouer(tmp_path, "marche", radar=faux_radar("AAA"))
+    assert appels == prompts == [] and [e["type"] for e in evs].count("radar") == 1
+    assert d["explication"][0] == {"cle": "reponse", "texte": "Oui, à suivre.", "sources": [{"titre": "x.test", "url": "https://www.x.test/f"}]}
 
 
-def test_marche_sans_donnees_pas_d_appel(tmp_path):
-    d, _, _, prompts = jouer(tmp_path, "marche", scripts={"news": RuntimeError("en panne")})
-    assert prompts == [] and texte_de(d) == textes.dire("rep_indisponible")
+def test_marche_radar_en_panne(tmp_path):
+    d, evs, _, prompts = jouer(tmp_path, "marche")
+    assert prompts == [] and texte_de(d) == textes.dire("radar_panne") and not any(e["type"] == "radar" for e in evs)
+
+
+def test_prix_de_londres_en_livres():
+    assert textes.argent(13916, "GBp") == textes.argent(139.16, "GBP")
 
 
 def test_montant_ecrit_par_python(tmp_path):

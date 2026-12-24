@@ -101,6 +101,8 @@ def nombre(x: float) -> str:
 def argent(x: float, devise: str = "") -> str:
     """Un montant avec sa devise, placée selon la langue. Sans devise : celle du compte."""
     devise = devise or reglage("devise")
+    if devise == "GBp":  # Londres cote en pence
+        x, devise = x / 100, "GBP"
     symbole = SYMBOLES.get(devise, devise)
     modele = langue(langue_choisie())["page"]["format_argent"]
     if len(symbole) > 1 and "{symbole}{n}" in modele:  # « CHF 90 », pas « CHF90 »

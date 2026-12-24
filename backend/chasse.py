@@ -1,19 +1,18 @@
-"""Question sans entreprise nommée : liste large, comparaison chiffrée, recherche web sur les meilleures, puis un seul choix.
+"""Question sans entreprise nommée : recherche de Radar, comparaison chiffrée de ses pistes, débat, puis un seul choix.
 
-Appelé par backend.reunion.Reunion.tenir, avant les avis et le vote.
+Appelé par backend.reunion.Reunion.tenir, avant les avis et le vote, et par backend.reponse pour une question sur les marchés.
 Le choix est fait une fois : un « non » des équipes ne fait jamais essayer l'entreprise suivante."""
 
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 import sys
+import time
+from urllib.parse import urlsplit
 
 from backend import explication, textes
 from backend.outils.veille import verifier_ticker
 from backend.regles import VOTANTS, compter_choix, extraire_json, motif_rejet, sans_champs
-
-# Le Boss décide des nombres. Ces plafonds évitent seulement qu'une réponse folle lance des centaines de programmes.
-MAX_PISTES, MAX_CREUSEES = 20, 6
 
 PRIX_UTILES = ("nom", "secteur", "activite", "devise", "prix", "capitalisation", "rendement_1m_pct", "rendement_3m_pct", "rendement_12m_pct",
                "volatilite_annuelle_pct", "drawdown_max_1a_pct", "ecart_plus_haut_52s_pct", "volume_ratio", "volume_moyen_eur",
@@ -38,28 +37,44 @@ def lire_pistes(d: dict, *cles: str) -> dict[str, str]:
     return pistes
 
 
-def lister(r, consignes: str, question: str, trouve: dict) -> dict[str, str]:
-    r.j.dire("travaille", "decideur", "choisit_piste")
-    d = extraire_json(r.chercheur("decideur", f"""{consignes}
+def radar_reel(question: str, cherche) -> dict:
+    """Import ici : seules les questions sans entreprise nommée paient le chargement de Radar."""
+    from backend import radar
+    collecte = radar.preparer(question, radar.collecter())
+    cherche()
+    return radar.rechercher(question, collecte, synthese_web=True)
 
-Question : {question}
-Trouvailles des scripts : <donnees>{trouve}</donnees>
 
-Dresse la liste large des entreprises cotées à comparer avant de choisir. Décide toi-même combien : assez pour ne pas rater
-une meilleure idée, {MAX_PISTES} au plus.
-- Si la question nomme un secteur, un pays ou un thème, prends uniquement des entreprises qui en font vraiment partie,
-  avec tous ses principaux acteurs, même absents de ces données. Prends le mot au sens courant : ni leurs fournisseurs, ni des
-  entreprises voisines (« big tech » veut dire Apple, Microsoft, Alphabet, Amazon, Meta et leurs semblables, pas les fabricants de puces).
-- Sinon, choisis des entreprises citées dans ces données ou directement exposées à un événement de « monde », même si elles
-  n'y sont pas citées. Dans ce dernier cas, explique le lien dans « phrase » pour chaque piste concernée.
-Vérifie sur le web, si tu y as accès, ce qui est récent. Ne garde pas une entreprise seulement parce qu'elle est connue ou qu'on en parle beaucoup.
-{textes.consigne_equipes()}
-Réponds par un seul objet JSON : {{"ticker": "symbole Yahoo", "phrase": "pourquoi la regarder", "autres": [{{"ticker": "...", "phrase": "..."}}]}}""", "ticker"), "ticker")
-    r.j("repos", "decideur")
-    pistes = lire_pistes(d, "autres")
-    if not pistes:
-        raise ValueError(f"ticker invalide : {d['ticker']!r}")
-    return dict(list(pistes.items())[:MAX_PISTES])
+def liens(urls: list[str]) -> list[dict]:
+    return [{"titre": urlsplit(u).hostname.removeprefix("www."), "url": u} for u in urls]
+
+
+def enqueter(r, question: str) -> dict | None:
+    """Le rapport de Radar, affiché dès qu'il est prêt. None s'il est en panne : jamais d'entreprise de secours."""
+    r.j.dire("travaille", "veille", "radar_collecte")
+    debut, rapport = time.monotonic(), None
+
+    def cherche() -> None:
+        nonlocal debut
+        debut = time.monotonic()
+        r.j.dire("travaille", "veille", "radar_web")
+    try:
+        rapport = r.radar(question, cherche)
+        if not rapport["faits"]:
+            raise ValueError("rapport vide")
+    except Exception as e:
+        print(f"radar : {e}", file=sys.stderr)
+        r.j.dire("panne", "veille", "radar_panne")
+    usage = ((rapport or {}).get("appels") or [{}])[-1]
+    jetons = {k: n if type(n := usage.get(cle)) is int and n > 0 else None for k, cle in (("entree", "input_tokens"), ("sortie", "output_tokens"))}
+    r.j("appel", "veille", etape="recherche", ia=f"claude/{usage['modele']}" if usage.get("modele") else "claude",
+        ok=rapport is not None and bool(rapport["faits"]), duree=round(time.monotonic() - debut, 3), **jetons)
+    if rapport is None or not rapport["faits"]:
+        return None
+    r.j("repos", "veille")
+    r.ranger("radar", rapport)
+    r.j("radar", "veille", rapport["faits"][0]["texte"], faits=rapport["faits"][1:], pistes=rapport["pistes"], limites=rapport["limites"])
+    return rapport
 
 
 def lire_fiche(r, ticker: str, montant: float | None) -> dict:
@@ -100,46 +115,6 @@ def solidite(fiche: dict) -> tuple:
     prix = fiche["prix"] or {}
     passe = (prix.get("objectif_2x") or {}).get("passe_2_ans") or {}
     return len(prix.get("alertes") or []), passe.get("stop_pct", 100) - passe.get("objectif_pct", 0)
-
-
-def preselection(r, consignes: str, question: str, tableau: str, restantes: list[str]) -> tuple[list[str], dict[str, str]]:
-    """(titres à creuser, raisons des autres). En panne : les premiers de la liste."""
-    try:
-        d = extraire_json(r.claude(f"""{consignes}
-
-Question : {question}
-Entreprises comparées, avec leurs chiffres : <donnees>{tableau}</donnees>
-
-Choisis celles qui méritent une vraie recherche web avant de décider. Décide toi-même combien, {MAX_CREUSEES} au plus.
-Sois sévère : on parle d'argent réel. Regarde la santé financière, les alertes, ce que le titre a déjà fait et le prochain événement daté.
-Une baisse récente n'est pas une bonne affaire à elle seule.
-{textes.consigne_equipes()}
-Réponds par un seul objet JSON : {{"pistes": ["symbole", "..."], "ecartees": [{{"ticker": "...", "phrase": "pourquoi pas elle"}}]}}""", "pistes"), "pistes")
-        choix = [t for t in dict.fromkeys(str(t).strip().upper() for t in d["pistes"]) if t in restantes]
-        raisons = lire_pistes(d, "ecartees")
-    except Exception as e:
-        print(f"présélection : {e}", file=sys.stderr)
-        choix, raisons = [], {}
-    return (choix or restantes)[:MAX_CREUSEES], raisons
-
-
-def creuser(r, consignes: str, ticker: str, fiche: str) -> dict | None:
-    try:
-        d = extraire_json(r.chercheur("veille", f"""{consignes}
-
-Tu prépares le choix d'une entreprise à étudier. Fais une vraie recherche web sur {ticker} seulement.
-Ses chiffres : <donnees>{fiche}</donnees>
-Trouve : le prochain événement daté, ce que le marché sait déjà, le plus gros risque, et le meilleur argument de ceux qui n'y croient pas.
-Préfère les documents officiels et les articles récents. Un fait sans adresse web ne compte pas. Si tu ne trouves rien de solide, dis-le.
-Réponds par un seul objet JSON : {{"evenement": "événement et date, ou vide", "deja_connu": "...", "risque": "...", "contre": "...",
-"liens": [{{"titre": "...", "url": "https://..."}}]}}""", "evenement"), "evenement")
-    except Exception as e:
-        print(f"recherche, {ticker} : {e}", file=sys.stderr)
-        return None
-    liens = d.get("liens") if isinstance(d.get("liens"), list) else []
-    return {**{k: str(d.get(k) or "")[:300] for k in ("evenement", "deja_connu", "risque", "contre")},
-            "liens": [{"titre": str(x.get("titre", ""))[:120], "url": x["url"]} for x in liens
-                      if isinstance(x, dict) and str(x.get("url", "")).startswith("https://")][:6]}
 
 
 def debattre(r, consignes: str, question: str, donnees: str, finalistes: list[str], noms: dict[str, str], sure) -> tuple[dict[str, dict], str]:
@@ -215,22 +190,22 @@ Réponds par un seul objet JSON : {{"ticker": "symbole", "phrase": "...", "autre
 
 
 def chasser(r, question: str, montant: float | None, consignes: str, encoder, reduire) -> str | None:
-    """Le titre à étudier, ou None si aucun ne passe les contrôles. Remplit r.etudiees, r.dispo et r.recherche."""
-    with ThreadPoolExecutor(3) as ex:
-        taches = {"scan": ex.submit(r.equipe, "quant", "cherche_actions", r.script, "marche", "scan"),
-                  "news": ex.submit(r.equipe, "veille", "lit_news_monde", r.script, "veille", "news"),
-                  "essais": ex.submit(r.equipe, "controle", "lit_essais", r.script, "veille", "essais")}
-        trouve = {k: t.result() for k, t in taches.items()}
-    if not any(trouve.values()):
-        raise RuntimeError(textes.dire("aucune_source"))
-    r.ranger("chasse", trouve)
+    """Le titre à étudier, ou None : r.arret dit alors pourquoi. Remplit r.etudiees, r.dispo et r.recherche."""
+    with ThreadPoolExecutor(2) as ex:
+        # Le tri ne sert pas aux équipes : le carnet compare plus tard son premier titre au choix de la réunion.
+        t_scan = ex.submit(r.equipe, "quant", "cherche_actions", r.script, "marche", "scan")
+        rapport = enqueter(r, question)
+        scan = t_scan.result() or {}
     r.candidats = [{"rang": i, "ticker": c.get("ticker"), "devise": c.get("devise")}
-                   for i, c in enumerate((trouve["scan"] or {}).get("candidats") or [], 1)]
-    r.essais = sorted({e["ticker"] for e in (trouve["essais"] or {}).get("essais") or [] if e.get("ticker")})
+                   for i, c in enumerate(scan.get("candidats") or [], 1)] or None
+    if not rapport or not rapport["pistes"]:
+        r.arret = "radar_zero" if rapport else "radar_panne"
+        return None
 
     r.encoder = encoder
     q = f"<question>{encoder(question)}</question>"
-    pistes = lister(r, consignes, q, encoder(reduire(trouve)))
+    trouvees = {p["ticker"]: p for p in rapport["pistes"]}
+    pistes = {t: p["pourquoi"] for t, p in trouvees.items()}
     fiches = r.equipe("quant", "compare_entreprises", comparer, r, pistes, montant) or {}
     noms = {t: (f["prix"] or {}).get("nom") or t for t, f in fiches.items()}
     restantes = sorted((t for t, f in fiches.items() if not f["rejet"]), key=lambda t: solidite(fiches[t]))
@@ -238,19 +213,15 @@ def chasser(r, question: str, montant: float | None, consignes: str, encoder, re
     # Sans « idee », écrite par une IA : ses chiffres ne se prouvent pas eux-mêmes.
     connus = explication.nombres_connus([{"prix": x["prix"], "sante": x["sante"]} for x in tableau.values()])
     sure = lambda phrase: bool(phrase) and explication.chiffres_prouves(phrase, connus)
-    raisons, retenu, creusees, finalistes, phrase, elu = {}, None, {}, [], "", None
+    raisons, retenu, finalistes, phrase, elu = {}, None, restantes, "", None
+    recherches = {t: {**{k: trouvees[t][k] for k in ("pourquoi", "risque", "date", "evenement")}, "liens": liens(trouvees[t]["sources"])} for t in restantes}
     raison_choix = textes.dire("ec_retenue")  # une seule en lice : rien à débattre
 
     if restantes:
-        r.j.dire("travaille", "decideur", "compare_chiffres")
-        finalistes, raisons = preselection(r, consignes, q, encoder(reduire(tableau)), restantes) if len(restantes) > 1 else (restantes, {})
-        r.j("repos", "decideur")
-        with ThreadPoolExecutor(3) as ex:
-            creusees = r.equipe("veille", "creuse_finalistes", lambda: dict(zip(finalistes, ex.map(
-                lambda t: creuser(r, consignes, t, encoder(reduire(tableau[t]))), finalistes)))) or {}
         retenu, phrase = finalistes[0], pistes[finalistes[0]]
         if len(finalistes) > 1:
-            donnees = {t: {**tableau[t], "recherche": creusees.get(t)} for t in finalistes}
+            donnees = {"contexte": [f["texte"] for f in rapport["faits"]],
+                       "entreprises": {t: {**tableau[t], "recherche": recherches[t]} for t in finalistes}}
             donnees = encoder(reduire(donnees))
             choix, echanges = debattre(r, consignes, q, donnees, finalistes, noms, sure) if r.debattre else ({}, "{}")
             r.debat_choix = {role: d["choix"] for role, d in choix.items()}
@@ -267,7 +238,9 @@ def chasser(r, question: str, montant: float | None, consignes: str, encoder, re
                 raisons |= autres
                 raison_choix = textes.dire("ec_choisie_boss")
                 r.j("repos", "decideur")
-        r.dispo, r.recherche = fiches[retenu]["dispo"], creusees.get(retenu)
+        nom = trouvees[retenu]["entreprise"].split()[0].casefold()
+        r.dispo = fiches[retenu]["dispo"]
+        r.recherche = {**recherches[retenu], "faits": [f for f in rapport["faits"] if nom in f["texte"].casefold()]}
 
     def raison(t: str) -> str:
         if t == retenu:
@@ -279,7 +252,7 @@ def chasser(r, question: str, montant: float | None, consignes: str, encoder, re
 
     ordre = sorted(fiches, key=lambda t: (t != retenu, t not in finalistes, bool(fiches[t]["rejet"])))
     r.etudiees = [{"ticker": t, "nom": noms[t], "raison": raison(t), **({"choix": raison_choix} if t == retenu else {})} for t in ordre]
-    r.ranger("comparaison", {"etudiees": r.etudiees, "finalistes": finalistes, "recherches": creusees,
+    r.ranger("comparaison", {"etudiees": r.etudiees, "finalistes": finalistes, "recherches": recherches,
                              "fiches": {t: {**resume(f, pistes[t]), "disponible": f["dispo"], "rejet": f["rejet"]} for t, f in fiches.items()}})
     if retenu:
         if len(r.etudiees) > 1:

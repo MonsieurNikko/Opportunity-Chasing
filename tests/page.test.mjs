@@ -308,3 +308,53 @@ test('la démo suit la langue, avec repli sur le français', async contexte => {
     assert.ok(appels.includes(attendu));
   }
 });
+
+const rapportRadar = { n: 2, t: 1, type: 'radar', acteur: 'veille', texte: 'Sanofi semble le meilleur choix.', faits: [{ texte: 'Un fait', sources: ['https://www.lemonde.fr/a'] }],
+  pistes: [{ entreprise: 'Sanofi', ticker: 'SAN.PA', pourquoi: 'Bonne santé', risque: 'Procès', date: '2027-01-28', evenement: 'Résultats', sources: ['https://www.lemonde.fr/a', 'http://mauvais.fr'],
+    chiffres: { prix: 100.8, devise: 'EUR', multiple_benefices: 10.64, variation_1an_pct: 23.34, source: 'https://finance.yahoo.com/q' } }],
+  limites: ['Pas de cours du jour'] };
+
+test('le rapport Radar affiche réponse, piste, risque et sources', async contexte => {
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, rapportRadar, fin]) }, id);
+  assert.equal(ids.radar.hidden, false);
+  assert.equal(ids['radar-reponse'].textContent, 'Sanofi semble le meilleur choix.');
+  const [piste] = ids['radar-pistes'].children;
+  assert.equal(piste.children[0].textContent, 'Sanofi');
+  assert.match(piste.children[1].textContent, /^100,80\s€ · 10,6 fois les bénéfices attendus · \+23\s% sur 1 an$/);
+  assert.equal(piste.children[2].textContent, 'Bonne santé');
+  assert.equal(piste.children[3].textContent, 'Risque : Procès');
+  assert.equal(piste.children[4].textContent, 'Prochaine date : 28 janvier 2027, Résultats');
+  assert.deepEqual(piste.children[5].children.slice(1).map(p => p.children[0].textContent), ['lemonde.fr', 'Yahoo']);
+  assert.equal(ids['radar-faits'].children[0].children[0].textContent, 'Un fait');
+  assert.equal(ids['radar-limites'].children[0].textContent, 'Pas de cours du jour');
+});
+
+test('une autre lecture vide le bloc Radar', async contexte => {
+  const passe = '20260101-000002';
+  const { ids } = await ouvrir(contexte, {
+    '/passees': [{ id: passe, nom: 'Ancienne' }], [etat()]: lot([debut, rapportRadar, fin]), [`/etat?id=${passe}&depuis=0`]: lot([fin])
+  }, id);
+  assert.equal(ids.radar.hidden, false);
+  ids.passees.value = passe;
+  ids.passees.cliquer('change');
+  await ids.ouvrir.cliquer();
+  assert.equal(ids.radar.hidden, true);
+  assert.equal(ids['radar-pistes'].children.length, 0);
+});
+
+test('la raison d’une entreprise déjà montrée par Radar reste sous sa piste', async contexte => {
+  const etudiees = [{ ticker: 'SAN.PA', nom: 'Sanofi', raison: 'Déjà vue' }, { ticker: 'AIR.PA', nom: 'Airbus', raison: 'Autre' }];
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, rapportRadar, { ...verdict, etudiees }, fin]) }, id);
+  assert.equal(ids['radar-pistes'].children[0].children.at(-1).textContent, 'Déjà vue');
+  assert.deepEqual(ids['liste-etudiees'].children.map(li => li.children[0].textContent), ['Airbus']);
+  assert.equal(ids['radar-portee'].textContent, 'La décision ci-dessus porte seulement sur Société test.');
+  const sansRadar = await ouvrir(contexte, { [etat()]: lot([debut, { ...verdict, etudiees }, fin]) }, id);
+  assert.equal(sansRadar.ids['liste-etudiees'].children.length, 2);
+  assert.equal(sansRadar.ids.etudiees.hidden, false);
+});
+
+test('un prix en pence (GBp) s’affiche en livres', async contexte => {
+  const pence = { n: 2, t: 1, type: 'entreprise', acteur: 'quant', texte: 'Lloyds', ticker: 'LLOY.L', prix: 13916, devise: 'GBp' };
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, pence, fin]) }, id);
+  assert.ok(ids.journal.children.some(li => /^Lloyds : 139,16\s£$/.test(li.children[1].textContent)));
+});

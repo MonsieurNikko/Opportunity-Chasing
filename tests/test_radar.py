@@ -530,3 +530,17 @@ def test_symbole_illisible_signale(monkeypatch):
         dict(entreprise="A", ticker="A", pourquoi="Hausse", risque="Baisse", date="", evenement="", sources=[1])]})
     r = radar.rechercher("Bilan ?", collecte(), repondre=lambda p, **o: reponse, synthese_web=True)
     assert any("non vérifiés" in x and "A" in x for x in r["limites"])
+
+
+@pytest.mark.parametrize("question", ["j'ai 150 €, j'investis dans quoi ?", "trouve-moi une opportunité", "où placer mon argent ?", "je veux gagner de l'argent vite",
+                                      "tu penses quoi des marchés, j'achète quoi ?", "quelles sont les meilleures actions en ce moment", "donne-moi un gambit"])
+def test_une_question_vague_regarde_le_monde(question):
+    assert radar.termes_question(question) == []
+
+
+def test_radar_ecrit_dans_la_langue_choisie(monkeypatch):
+    prompts = []
+    monkeypatch.setattr(radar.textes, "langue_choisie", lambda: "en")
+    radar.rechercher("Bilan ?", collecte(), repondre=lambda p, **o: prompts.append(p) or json.dumps(
+        {"faits": [{"texte": "Bilan", "sources": [1]}], "limites": [], "manque": "", "pistes": []}), synthese_web=True)
+    assert "Résume en english les faits" in prompts[0]
