@@ -519,6 +519,8 @@ def test_deux_dates_proches_gardent_celle_de_la_piste(monkeypatch):
     a, b, c = radar.rechercher("Bilan ?", collecte(), repondre=lambda p, **o: reponse, synthese_web=True)["pistes"]
     assert a["date"] == "2099-03-11" and a["chiffres"] == {"prix": 1}
     assert b["chiffres"]["resultats"] == c["chiffres"]["resultats"] == "2099-03-10"
+    assert (b["date"], b["evenement"]) == ("2099-03-10", "Prochains résultats. Ensuite, le 2099-05-01 : Résultats")
+    assert (c["date"], c["evenement"]) == ("2099-03-08", "Dividende")
 
 
 def test_symbole_illisible_signale(monkeypatch):
