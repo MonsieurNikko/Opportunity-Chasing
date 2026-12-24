@@ -320,11 +320,11 @@ test('le rapport Radar affiche réponse, piste, risque et sources', async contex
   assert.equal(ids['radar-reponse'].textContent, 'Sanofi semble le meilleur choix.');
   const [piste] = ids['radar-pistes'].children;
   assert.equal(piste.children[0].textContent, 'Sanofi');
-  assert.match(piste.children[1].textContent, /^100,80\s€ · 10,6 fois les bénéfices attendus · \+23\s% sur 1 an$/);
-  assert.equal(piste.children[2].textContent, 'Bonne santé');
-  assert.equal(piste.children[3].textContent, 'Risque : Procès');
-  assert.equal(piste.children[4].textContent, 'Prochaine date : 28 janvier 2027, Résultats');
-  assert.deepEqual(piste.children[5].children.slice(1).map(p => p.children[0].textContent), ['lemonde.fr', 'Yahoo']);
+  assert.match(piste.children[2].textContent, /^100,80\s€ · 10,6 fois les bénéfices attendus · \+23\s% sur 1 an$/);
+  assert.equal(piste.children[3].textContent, 'Bonne santé');
+  assert.equal(piste.children[4].textContent, 'Risque : Procès');
+  assert.equal(piste.children[5].textContent, 'Prochaine date : 28 janvier 2027. Résultats');
+  assert.deepEqual(piste.children[6].children.slice(1).map(p => p.children[0].textContent), ['lemonde.fr', 'Yahoo']);
   assert.equal(ids['radar-faits'].children[0].children[0].textContent, 'Un fait');
   assert.equal(ids['radar-limites'].children[0].textContent, 'Pas de cours du jour');
 });
@@ -345,7 +345,7 @@ test('une autre lecture vide le bloc Radar', async contexte => {
 test('la raison d’une entreprise déjà montrée par Radar reste sous sa piste', async contexte => {
   const etudiees = [{ ticker: 'SAN.PA', nom: 'Sanofi', raison: 'Déjà vue' }, { ticker: 'AIR.PA', nom: 'Airbus', raison: 'Autre' }];
   const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, rapportRadar, { ...verdict, etudiees }, fin]) }, id);
-  assert.equal(ids['radar-pistes'].children[0].children.at(-1).textContent, 'Déjà vue');
+  assert.equal(ids['radar-pistes'].children[0].children[1].textContent, 'Déjà vue');
   assert.deepEqual(ids['liste-etudiees'].children.map(li => li.children[0].textContent), ['Airbus']);
   assert.equal(ids['radar-portee'].textContent, 'La décision ci-dessus porte seulement sur Société test.');
   const sansRadar = await ouvrir(contexte, { [etat()]: lot([debut, { ...verdict, etudiees }, fin]) }, id);

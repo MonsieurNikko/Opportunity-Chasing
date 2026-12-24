@@ -168,6 +168,7 @@ function montrerRadar(ev, reponse) {
   for (const p of ev.pistes) {
     const li = element('li', '', $('radar-pistes')), c = p.chiffres && typeof p.chiffres === 'object' ? p.chiffres : {};
     element('b', p.entreprise, li);
+    const raison = element('p', '', li); raison.className = 'raison';  // vide jusqu'au choix des équipes
     const chiffres = [
       Number.isFinite(c.prix) && prixLocal(c.prix, c.devise),
       Number.isFinite(c.multiple_benefices) && t('radar_benefices', { n: c.multiple_benefices.toLocaleString(langue, { maximumFractionDigits: 1 }) }),
@@ -177,10 +178,10 @@ function montrerRadar(ev, reponse) {
     if (typeof p.pourquoi === 'string' && p.pourquoi) element('p', p.pourquoi, li);
     if (typeof p.risque === 'string' && p.risque) element('p', t('radar_risque', { risque: p.risque }), li);
     const jour = /^\d{4}-\d\d-\d\d$/.test(p.date) ? new Date(p.date).toLocaleDateString(langue, { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }) : '';
-    element('p', jour ? [t('radar_date', { date: jour }), typeof p.evenement === 'string' ? p.evenement : ''].filter(Boolean).join(', ') : t('radar_date_inconnue'), li);
+    element('p', jour ? [t('radar_date', { date: jour }), typeof p.evenement === 'string' ? p.evenement : ''].filter(Boolean).join('. ') : t('radar_date_inconnue'), li);
     const sources = element('div', '', li); sources.className = 'sources';
     ecrireSources(sourcesRadar(p.sources, c.source), sources);
-    pisteParTicker.set(p.ticker, li);
+    pisteParTicker.set(p.ticker, raison);
   }
   for (const f of ev.faits) {
     const li = element('li', '', $('radar-faits'));
@@ -302,7 +303,7 @@ function montrerEtudiees(etudiees) {
   liste.replaceChildren();
   // Une entreprise que Radar a déjà montrée garde sa raison sous sa piste, sans deuxième liste.
   const restantes = [];
-  for (const e of lues) { const piste = pisteParTicker.get(e.ticker); if (piste) element('p', e.raison, piste); else restantes.push(e); }
+  for (const e of lues) { const piste = pisteParTicker.get(e.ticker); if (piste) piste.textContent = e.raison; else restantes.push(e); }
   for (const e of restantes) { const li = element('li', '', liste); element('b', e.nom, li); element('p', e.raison, li); }
   $('etudiees').hidden = !restantes.length;
 }
