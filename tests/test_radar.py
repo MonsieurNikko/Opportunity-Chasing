@@ -452,6 +452,25 @@ def test_prompt_parle_d_entreprises_cotees(synthese_web):
 
 @pytest.mark.parametrize("texte, ordre", [("Merck achète un concurrent", False), ("Le groupe veut vendre sa filiale", False),
                                           ("Achetez avant janvier", True), ("Il faut acheter ce titre", True),
-                                          ("Je te conseille d'acheter", True)])
+                                          ("Je te conseille d'acheter", True),
+                                          ("Nous recommandons d’acheter", True), ("Une action à acheter", True)])
 def test_un_rachat_nest_pas_un_ordre(texte, ordre):
     assert bool(radar.ORDRE.search(texte)) == ordre
+
+
+def test_pistes_plafond_fonds_indices_et_liens_non_prouves():
+    def piste(ticker, **autres):
+        return dict(entreprise="Groupe", ticker=ticker, pourquoi="Résultats en hausse", risque="Prix en baisse",
+                    date="", evenement="", sources=[1]) | autres
+
+    def lancer(pistes):
+        reponse = json.dumps({"faits": [{"texte": "Bilan", "sources": [1]}], "limites": [], "manque": "", "pistes": pistes})
+        r = radar.rechercher("Bilan ?", collecte(), repondre=lambda p, **o: reponse, synthese_web=True)
+        return [p["ticker"] for p in r["pistes"]], [l for l in r["limites"] if "Pistes retirées" in l]
+
+    assert lancer([piste(f"A{i}") for i in range(6)]) == (["A0", "A1", "A2", "A3", "A4"], [])
+    mauvaises = [piste("^GSPC"), piste("GC=F"), piste("CW8.PA", entreprise="Amundi MSCI World ETF"), piste("B", sources=[]),
+                 piste("C", sources=["https://exemple.fr/invente"]), piste("D", pourquoi="Voir https://exemple.fr"),
+                 piste("E", evenement="Achetez avant")]
+    gardees, limites = lancer([*mauvaises, piste("SAN.PA")])
+    assert gardees == ["SAN.PA"] and limites[0].endswith(": 7.")

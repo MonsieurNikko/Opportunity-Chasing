@@ -25,8 +25,10 @@ from backend.regles import extraire_json, jour_iso
 
 CACHE_VERSION = 3
 DELAI_COURS = 10
-ORDRE = re.compile(r"(?i)\b(?:achetez|vendez|investissez|(?:il faut|tu devrais|vous devriez|je (?:te |vous )?conseille d[e']) ?(?:acheter|vendre|investir))\b")
-TICKER = re.compile(r"[A-Z0-9.^=-]{1,15}")
+ORDRE = re.compile(r"(?i)\b(?:achetez|vendez|investissez|(?:il faut|il faudrait|tu devrais|vous devriez|"
+                   r"(?:conseill|recommand)\w+ d['’e]) ?(?:en )?(?:acheter|vendre|investir)|(?:titre|action|valeur) à (?:acheter|vendre))\b")
+TICKER = re.compile(r"[A-Z0-9][A-Z0-9.-]{0,14}")  # ni indice (^), ni contrat à terme ou change (=)
+FONDS = re.compile(r"(?i)\b(?:etf|etc|etn|ucits|opcvm|sicav|fcp|trackers?|fonds|fund|ishares|spdr)\b")
 
 
 def nettoyer(texte):
@@ -362,7 +364,8 @@ Uniquement du JSON, sans URL dans le texte :
             urls = resoudre(brute.get("sources"))
             if (not all((entreprise, ticker, pourquoi, risque)) or not TICKER.fullmatch(ticker)
                     or any("://" in x for x in (entreprise, pourquoi, risque, evenement or ""))
-                    or ORDRE.search(pourquoi) or ORDRE.search(risque) or not urls):
+                    or any(ORDRE.search(x) for x in (pourquoi, risque, evenement or ""))
+                    or FONDS.search(entreprise) or not urls):
                 retirees += 1
                 continue
             if ticker in tickers:
