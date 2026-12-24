@@ -110,7 +110,10 @@ def chercher(ticker, nom, titres):
             symboles = [q.get("symbol") for q in yf.Search(isin, max_results=8, news_count=0, timeout=10).quotes]
             if ticker in symboles:
                 return isin, n
-            if not symboles and est_sigle(m):  # Yahoo ne connaît pas l'ISIN de TSMC : on ne peut pas dire « introuvable »
+            if not symboles and est_sigle(m):  # Yahoo ne connaît pas l'ISIN de TSMC : son sigle doit mener au même nom complet
+                if cible and any(normaliser(q.get("longname") or "") == cible
+                                 for q in yf.Search(m[0], max_results=8, news_count=0, timeout=10).quotes):
+                    return isin, n
                 panne = ValueError(f"{n} ressemble au titre, mais Yahoo ne le confirme pas")
         except Exception as e:
             panne = e

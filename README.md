@@ -132,7 +132,7 @@ Cette règle n'est pas dans les réglages. Elle se trouve dans `backend/regles.p
 | Réunion complète avec vote | Une réunion réelle terminée le 23 décembre 2026 avec les trois votes, en 6 min 30 ; Veto prend la moitié de ce temps |
 | Actions au volume inhabituel, news, essais cliniques, contrats publics | Fonctionnent ; certaines sources refusent parfois de répondre |
 | Événements du monde en direct (conflits, cyber, séismes, catastrophes, ports, navires) | Fonctionnent ; une source en panne ne bloque ni les autres ni la réunion |
-| Présence du titre dans la liste publique de Trade Republic | Fonctionne sur 17 titres essayés sur 18 ; les cryptos n'y figurent pas, et une absence ne prouve pas tout |
+| Présence du titre dans la liste publique de Trade Republic | Reconnaît les 18 titres essayés ; les cryptos n'y figurent pas, et une absence ne prouve pas tout |
 | Choix de l'IA de chaque équipe dans la page | Fait |
 | Carnet, qui compare les conseils à un tri automatique | Testé, encore vide |
 | Prévision des prix | Anciens modèles (`chronos-3-base` et `kronos-small`) écartés le 23 décembre 2026 ; `chronos-3-large` et `kronos-base` pas encore évalués (Oracle ne vote pas) |

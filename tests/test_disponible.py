@@ -32,7 +32,7 @@ class Recherche:
         self.demandes.append(isin)
         if isinstance(self.reponses, Exception):
             raise self.reponses
-        self.quotes = [{"symbol": s} for s in self.reponses.get(isin, [])]
+        self.quotes = [s if isinstance(s, dict) else {"symbol": s} for s in self.reponses.get(isin, [])]
         return self
 
 
@@ -105,6 +105,9 @@ def test_un_sigle_est_cherche_en_premier(monde, monkeypatch):
     assert disponible.yf.Search.demandes == ["US8740391003"]
     monkeypatch.setattr(disponible.yf, "Search", Recherche())  # Yahoo ne rend rien pour cet ISIN
     assert disponible.verifier("TSM", "Taiwan Semiconductor Manufacturing")["statut"] == "inconnu"
+    for longname, statut in (("Taiwan Semiconductor Manufacturing Company Limited", "oui"), ("Taiwan Semiconductor Materials Co", "inconnu")):
+        monkeypatch.setattr(disponible.yf, "Search", Recherche({"tsmc": [{"symbol": "TSMC34.SA", "longname": longname}]}))
+        assert disponible.verifier("TSM", "Taiwan Semiconductor Manufacturing")["statut"] == statut
 
 
 def test_un_nom_long_n_est_pas_un_sigle(monde, monkeypatch):
