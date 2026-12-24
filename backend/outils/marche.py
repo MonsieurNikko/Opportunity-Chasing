@@ -23,6 +23,8 @@ MAX_HISTORIQUES_SCAN = 400  # large : pendant la séance, le volume du jour est 
 LOT_TELECHARGEMENT_SCAN = 50
 FRAIS_BACKTEST_AR_PCT = (2.0 / 150.0) * 100.0  # 2 € aller-retour sur 150 €
 BENCHMARK_MONDE = "IWDA.AS"
+STOP_ATR = 2.5  # distance au stop, en ATR 14
+DEPARTS_MIN = 120  # achats passés simulés ; en dessous, un pourcentage ne veut rien dire
 VOLATILITE_ABERRANTE_PCT = 500.0  # au-delà : erreur d'unité ou de cotation, pas un vrai marché
 
 REGIONS_EUROPE = ["fr", "de", "nl", "gb", "ch", "se", "dk", "it", "es", "be", "fi", "ie"]
@@ -276,6 +278,31 @@ def calculer_metriques_historique(
     }
 
 
+def calculer_objectif(df: pd.DataFrame, atr14_pct: float | None, seances: int) -> dict[str, Any] | None:
+    """Prix à atteindre pour gagner 2 fois la distance au stop, et ce que le titre a fait dans le passé (fonction pure)."""
+    if not _est_fini(atr14_pct) or atr14_pct <= 0 or not {"High", "Low"}.issubset(df.columns):
+        return None
+    stop, gain = STOP_ATR * atr14_pct / 100, 2 * STOP_ATR * atr14_pct / 100
+    close, haut, bas = (df[c].astype(float).to_numpy() for c in ("Close", "High", "Low"))
+    issues = {"objectif": 0, "stop": 0, "aucun": 0}
+    for i in range(len(close) - seances):
+        touche_bas = bas[i + 1:i + 1 + seances] <= close[i] * (1 - stop)
+        touche_haut = haut[i + 1:i + 1 + seances] >= close[i] * (1 + gain)
+        j_bas = touche_bas.argmax() if touche_bas.any() else seances
+        j_haut = touche_haut.argmax() if touche_haut.any() else seances
+        # Les deux le même jour : l'ordre est inconnu, on compte le stop.
+        issues["aucun" if j_bas == j_haut == seances else "objectif" if j_haut < j_bas else "stop"] += 1
+    departs = sum(issues.values())
+    passe = {f"{k}_pct": round(100 * v / departs) for k, v in issues.items()} if departs >= DEPARTS_MIN else None
+    return {
+        "objectif_prix": _arrondir(close[-1] * (1 + gain), 4),
+        "hausse_necessaire_pct": _arrondir(gain * 100, 1),
+        "delai": "3 mois",
+        "passe_2_ans": passe,
+        "note": "Objectif hors frais, pas une prévision. passe_2_ans : issue atteinte en premier dans les 3 mois, pour un achat fait chaque jour passé.",
+    }
+
+
 def calculer_score_scan(
     volume_ratio: float | None,
     rendement_1m_pct: float | None,
@@ -350,7 +377,7 @@ def calculer_mise(
         }
 
     atr14 = float(prix) * (float(atr14_pct) / 100.0)
-    stop_prix = max(0.0, float(prix) - 2.5 * atr14)
+    stop_prix = max(0.0, float(prix) - STOP_ATR * atr14)
     stop_pct = ((float(prix) - stop_prix) / float(prix)) * 100.0
 
     mise_max = (plafond_perte - frais_ar) / (stop_pct / 100.0)
@@ -648,6 +675,7 @@ def snapshot(ticker: str) -> dict[str, Any]:
             "courbe": [_arrondir(float(v), 4) for v in df["Close"].iloc[-126:].iloc[::-3][::-1]],  # six mois, pour l'écran de la salle
             "volume_moyen_eur": metriques["volume_moyen_eur"],
             "ecart_plus_haut_52s_pct": metriques["ecart_plus_haut_52s_pct"],
+            "objectif_2x": calculer_objectif(df, metriques["atr14_pct"], 90 if est_crypto else 63),
             "prochains_resultats": prochains,
             "alertes": metriques["alertes"],
         }

@@ -501,3 +501,19 @@ def test_scan_score_en_eur_et_une_requete_par_devise(monkeypatch: pytest.MonkeyP
     assert res["couverture"]["ecartes"]["devise_indisponible"] == 1
     assert res["couverture"]["ecartes"]["hors_cap"] == 1
     assert res["couverture"]["ecartes"]["prix_bas"] == 1
+
+
+def test_objectif_deux_fois_la_perte_et_ce_que_le_titre_a_fait() -> None:
+    def prix(closes, haut=1.0, bas=1.0):
+        return pd.DataFrame({"Close": closes, "High": [c * haut for c in closes], "Low": [c * bas for c in closes]})
+
+    # ATR de 4 % : stop à -10 %, objectif à +20 %.
+    monte = marche.calculer_objectif(prix([100 * 1.01**i for i in range(200)]), 4.0, 63)
+    assert monte["passe_2_ans"] == {"objectif_pct": 100, "stop_pct": 0, "aucun_pct": 0}
+    assert monte["hausse_necessaire_pct"] == 20 and monte["objectif_prix"] == pytest.approx(100 * 1.01**199 * 1.2, abs=.01)
+    assert marche.calculer_objectif(prix([100 * .99**i for i in range(200)]), 4.0, 63)["passe_2_ans"]["stop_pct"] == 100
+    plat = [100.0] * 200
+    assert marche.calculer_objectif(prix(plat), 4.0, 63)["passe_2_ans"]["aucun_pct"] == 100
+    assert marche.calculer_objectif(prix(plat, 1.3, .8), 4.0, 63)["passe_2_ans"]["stop_pct"] == 100  # les deux le même jour
+    assert marche.calculer_objectif(prix(plat[:182]), 4.0, 63)["passe_2_ans"] is None  # 119 départs
+    assert marche.calculer_objectif(prix(plat), None, 63) is None

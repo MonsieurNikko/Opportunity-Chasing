@@ -28,7 +28,9 @@ REGLES = """Tu participes à une réunion sur un pari en bourse, pour un particu
 - Français simple. « phrase » fait 110 caractères au plus et se comprend sans jargon."""
 
 THESE = """« acheter » seulement si la thèse tient en quatre points : un événement précis avec une date ou une fenêtre ;
-la raison pour laquelle le marché ne l'a pas encore intégré ; un gain visé d'au moins 2 fois la perte ;
+la raison pour laquelle le marché ne l'a pas encore intégré ; un gain visé d'au moins 2 fois la perte
+(« objectif_2x » donne le prix à atteindre et ce que le titre a fait dans le passé ; ce n'est pas une prévision :
+dis si l'événement peut amener le titre jusque-là) ;
 le fait qui prouverait que l'idée est fausse. Sinon « attendre ». « defaut_grave » est vrai seulement pour un défaut
 sérieux de l'entreprise ou du titre (fraude, faillite proche, titre invendable, manipulation)."""
 
