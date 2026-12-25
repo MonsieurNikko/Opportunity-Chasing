@@ -759,3 +759,72 @@ def test_questions_en_texte_simple_ignorees_et_lien_direct_prefere(monkeypatch):
     monkeypatch.setattr(radar.lecture, "extrait", lambda *_: "PAGE")
     r = radar.rechercher("j'investis dans quoi ?", {}, repondre=modele, complements=0, large=large)
     assert ouverts == ["https://direct.test/1"] and r["faits"]
+
+
+def test_monde_valide_borne_et_elements_invalides_ecartes():
+    large = [signal("S1", "https://a.test/1")]
+
+    def modele(prompt, **options):
+        if "questions : exactement quatre" in prompt:
+            return json.dumps({"choix": [], "questions": []})
+        return json.dumps({
+            "manque": "", "limites": [], "faits": [{"texte": "R", "sources": [1]}],
+            "monde": [
+                {"domaine": "cryptos", "texte": "Bitcoin stable.", "sources": [1]},
+                {"domaine": "guerres et politique", "texte": "Sommet en cours.", "sources": [1]},
+                {"domaine": "guerres et politique", "texte": "Doublon ignoré.", "sources": [1]},
+                {"domaine": "inconnu", "texte": "Domaine hors liste.", "sources": [1]},
+                {"domaine": "climat", "texte": "Achetez des actions vertes.", "sources": [1]},
+                {"domaine": "société", "texte": "Source inconnue.", "sources": [99]},
+                "invalide",
+            ],
+        })
+
+    r = radar.rechercher("j'investis dans quoi ?", {}, repondre=modele, complements=0, large=large)
+    assert r["monde"] == [
+        {"domaine": "guerres et politique", "texte": "Sommet en cours.", "sources": ["https://a.test/1"]},
+        {"domaine": "cryptos", "texte": "Bitcoin stable.", "sources": ["https://a.test/1"]},
+    ]
+    assert len(r["monde"]) <= 9 and r["investisseurs"] == []
+
+
+def test_achats_dans_prompt_stratege_pas_dans_tri_et_relation_hypothese():
+    large = [signal("Sécheresse", "https://a.test/1")]
+    investisseurs = [{
+        "ticker": "ACME", "entreprise": "Acme Corp", "industrie": "Industrie",
+        "personnes": 1, "montant_usd": 500000, "date_operation": "2026-12-20",
+        "date_publique": "2026-12-22",
+        "noms": [{"nom": "Jane Doe", "poste": "CEO", "montant_usd": 500000, "date": "2026-12-20"}],
+        "url": "https://sec.test/form4",
+    }]
+    prompts = []
+
+    def modele(prompt, **options):
+        prompts.append(prompt)
+        if "questions : exactement quatre" in prompt:
+            assert "Jane Doe" not in prompt and "achat de dirigeants" not in prompt
+            return json.dumps({"choix": [], "questions": []})
+        assert "Jane Doe (CEO)" in prompt and "500000 dollars" in prompt and "Acme Corp (ACME)" in prompt
+        assert "achat de dirigeants" in prompt
+        return json.dumps({
+            "manque": "", "limites": [], "faits": [{"texte": "R", "sources": [1]}],
+            "relations": [
+                {"titre": "Achat lié au climat", "mecanisme": "Le dirigeant anticipe.", "prevision": "Hausse.", "touches": "Acme.", "statut": "prouve", "sources": [1, 2]},
+                {"titre": "Climat seul", "mecanisme": "Effet direct.", "prevision": "Baisse.", "touches": "Fret.", "statut": "prouve", "sources": [1]},
+            ],
+        })
+
+    r = radar.rechercher("j'investis dans quoi ?", {}, repondre=modele, complements=0, large=large, investisseurs=investisseurs)
+    assert len(prompts) == 2
+    assert r["investisseurs"] == investisseurs
+    assert [rel["statut"] for rel in r["relations"]] == ["hypothese", "prouve"]
+
+
+def test_sans_large_rapport_inchange_avec_monde_et_investisseurs_vides():
+    def modele(prompt, **options):
+        assert "achat de dirigeants" not in prompt and "monde :" not in prompt
+        return json.dumps({"manque": "", "limites": [], "faits": [{"texte": "Bilan", "sources": [1]}],
+                           "monde": [{"domaine": "climat", "texte": "Ignoré sans large.", "sources": [1]}]})
+
+    r = radar.rechercher("Bilan ?", collecte(), repondre=modele, complements=0)
+    assert r["monde"] == [] and r["investisseurs"] == [] and r["faits"][0]["texte"] == "Bilan"
