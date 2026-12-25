@@ -112,6 +112,8 @@ Sous le rapport, un champ permet de poser des questions de suite. `backend/suite
 
 Radar utilise ici son IA de relais et ne cherche sur le web que si le rapport ne suffit pas. Mesuré le 25 décembre 2026 : environ 4 secondes et 11 000 tokens lus sans web, 15 secondes et 27 000 tokens avec web. Un lien s'affiche seulement s'il vient du rapport, d'un échange précédent ou d'une recherche faite pour la réponse.
 
+L'accueil liste les réunions où Radar a rendu un rapport (`GET /discussions`, 30 au plus). Ouvrir une ligne affiche tout de suite le rapport et les échanges, sans rejouer la réunion. La page nomme le modèle de la recherche et celui de chaque réponse.
+
 ### Mesurer la stabilité
 
 `tests/stabilite_radar.py` pose plusieurs fois la même question avec les mêmes nouvelles et compte les entreprises communes. Chaque essai est une recherche complète.
