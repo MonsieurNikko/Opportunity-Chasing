@@ -87,6 +87,8 @@ h2 { font-size: clamp(1.9rem, 2.7vw, 2.75rem); line-height: 1.04; letter-spacing
 #discussions h3 { font-size: 1rem; font-weight: 700; }
 #discussions ul { list-style: none; margin: .25rem 0 0; padding: 0; }
 #discussions .lien { width: 100%; padding: .5rem 0 0; text-align: left; overflow-wrap: anywhere; }
+#discussions .discussion-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; }
+#discussions .discussion-actions .lien { width: auto; min-height: 44px; padding: .5rem 0; }
 #radar-echanges li > p { margin-top: .4rem; white-space: pre-wrap; }
 #radar-statut:not(:empty) { margin-top: .75rem; color: var(--doux); }
 #mise-en-garde { margin-top: .7rem; font-size: .85em; font-weight: 700; }

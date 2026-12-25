@@ -491,3 +491,45 @@ test('Radar affiche les ' + '\u00e9v\u00e9nements titr\u00e9s, avis, preuves et 
   assert.equal(ids['radar-evenements'].children[0].children[5].textContent, 'Confirm\u00e9 par un document officiel');
   assert.equal(ids['radar-pistes'].children[0].children[1].textContent, 'Li\u00e9 \u00e0 : Décision');
 });
+
+test('supprimer une discussion demande confirmation, gère annulation, suppression et erreur', async contexte => {
+  const disc = [{ id, question: 'Question à supprimer', modele: 'opus', echanges: 0 }];
+  const { ids, appels } = await ouvrir(contexte, {
+    '/discussions': disc,
+    'POST /supprimer': { ok: true }
+  });
+  const li = ids['liste-discussions'].children[0];
+  const actions = li.children[2];
+  const sup = actions.children[0];
+  assert.equal(sup.textContent, 'Supprimer');
+  // Premier clic : confirmation, focus sur Annuler
+  sup.cliquer();
+  const [texte, oui, annuler] = actions.children;
+  assert.equal(texte.textContent, 'Supprimer définitivement ?');
+  assert.equal(oui.textContent, 'Oui, supprimer');
+  assert.equal(annuler.textContent, 'Annuler');
+  assert.equal(document.activeElement, annuler);
+  // Annulation : retour sur Supprimer et focus
+  annuler.cliquer();
+  assert.equal(actions.children[0], sup);
+  assert.equal(document.activeElement, sup);
+  // Suppression réussie : POST /supprimer puis recharge /discussions et /passees
+  sup.cliquer();
+  const avantD = appels.filter(u => u === '/discussions').length;
+  const avantP = appels.filter(u => u === '/passees').length;
+  await actions.children[1].cliquer();
+  await laisserRepondre();
+  assert.ok(appels.includes('/supprimer'));
+  assert.equal(appels.filter(u => u === '/discussions').length, avantD + 1);
+  assert.equal(appels.filter(u => u === '/passees').length, avantP + 1);
+  // Erreur affichée dans la ligne
+  const cas = await ouvrir(contexte, {
+    '/discussions': disc,
+    'POST /supprimer': Response.json({ erreur: 'Fichier ouvert' }, { status: 400 })
+  });
+  const liErr = cas.ids['liste-discussions'].children[0];
+  liErr.children[2].children[0].cliquer();
+  await liErr.children[2].children[1].cliquer();
+  assert.equal(liErr.children[3].hidden, false);
+  assert.equal(liErr.children[3].textContent, 'Fichier ouvert');
+});

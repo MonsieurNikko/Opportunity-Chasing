@@ -10,8 +10,10 @@ from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import ipaddress
 import json
+import os
 import re
 import secrets
+import shutil
 import socket
 import subprocess
 import sys
@@ -78,6 +80,31 @@ class Salle:
                 if not arreter(self.processus):
                     raise RuntimeError(textes.dire("arret_impossible"))
                 Journal(REUNIONS / id_).dire("fin", None, "arretee")
+
+    def supprimer(self, id_: str) -> None:
+        if not isinstance(id_, str) or not ID.fullmatch(id_):
+            raise ValueError("demande invalide")
+        with self.verrou:
+            if self.en_cours() == id_:
+                raise RuntimeError(textes.dire("supprimer_en_cours"))
+            if not suite.VERROU.acquire(blocking=False):
+                raise RuntimeError(textes.dire("suite_occupee"))
+            try:
+                dossier = REUNIONS / id_
+                if dossier.is_symlink() or (hasattr(os.path, "isjunction") and os.path.isjunction(dossier)):
+                    raise ValueError("demande invalide")
+                if not dossier.is_dir():
+                    raise ValueError(textes.dire("supprimer_absente"))
+                if dossier.resolve().parent != REUNIONS.resolve():
+                    raise ValueError("demande invalide")
+                corbeille = REUNIONS / f".efface-{id_}"
+                try:
+                    dossier.rename(corbeille)
+                except OSError:
+                    raise RuntimeError(textes.dire("supprimer_occupee")) from None
+                shutil.rmtree(corbeille, ignore_errors=True)
+            finally:
+                suite.VERROU.release()
 
 
 class Acces:
@@ -205,6 +232,9 @@ class Page(BaseHTTPRequestHandler):
             if self.path == "/arreter":
                 self.salle.arreter()
                 return self.repondre(200, {"ok": True})
+            if self.path == "/supprimer":
+                self.salle.supprimer(d.get("id"))
+                return self.repondre(200, {"ok": True})
         except (ValueError, AttributeError, RuntimeError, OSError) as e:
             return self.repondre(400, {"erreur": str(e)})
         self.repondre(404, {"erreur": "introuvable"})
@@ -237,7 +267,16 @@ def adresse_reseau() -> str | None:
     return str(ip) if ip.is_private and not ip.is_loopback and not ip.is_unspecified else None  # jamais sur une adresse publique
 
 
+def nettoyer_effaces() -> None:
+    if not REUNIONS.is_dir():
+        return
+    for d in REUNIONS.glob(".efface-*"):
+        if d.is_dir() and not d.is_symlink() and not (hasattr(os.path, "isjunction") and os.path.isjunction(d)):
+            shutil.rmtree(d, ignore_errors=True)
+
+
 def main() -> int:
+    nettoyer_effaces()
     telephone = "--telephone" in sys.argv
     url = f"http://127.0.0.1:{PORT}/"
     try:

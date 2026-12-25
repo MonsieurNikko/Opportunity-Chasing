@@ -54,7 +54,7 @@ def ouvrir(dossier: Path) -> dict:
 def discussions(reunions: Path) -> list[dict]:
     """Les 30 dernières réunions où Radar a rendu un rapport, la plus récente d'abord."""
     r = []
-    for f in sorted(reunions.glob("*/radar.json"), reverse=True)[:30]:
+    for f in sorted((p for p in reunions.glob("*/radar.json") if not p.parent.name.startswith(".")), reverse=True)[:30]:
         try:
             question = json.loads((f.parent / "question.json").read_text(encoding="utf-8"))["question"]
         except (OSError, ValueError, KeyError, TypeError):
