@@ -17,7 +17,8 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/
 - Claude consulte l'outil `advisor`, s'il est disponible, avant chaque grande étape et avant de la déclarer finie.
 - Claude délègue le code et les relectures avec `agent-run`. Antigravity utilise un modèle Gemini choisi selon la difficulté : Hydrogen (simple), Neon (courant), Carbon (difficile ou relecture).
 - Copilot sert seulement à relire le code. Il n'en écrit pas, sauf demande explicite. Les relectures passent d'abord par Antigravity ou Claude, jamais par l'auteur du code. Si les autres quotas sont épuisés, Claude code lui-même.
-- Codex sert peu, car son quota de 5 heures part vite : Claude code plus que lui. Une session Codex à la fois, deux au maximum, avec `-l 1` (Luna) pour une tâche mécanique ou `-l 2` (Sol) pour le reste. Jamais `-l 3` (Astra) sans demande explicite.
+- Le code part chez les modèles les moins chers : Codex Luna (`agent-run -p codex -l 1`) ou Antigravity Hydrogen (`agent-run --antigravity -l 1`). Monter d'un niveau seulement si les tests échouent encore. Claude garde le plan, les vérifications et les petites corrections.
+- Quand Claude a besoin de discuter d'un choix, il en parle avec Codex Sol (`agent-run -p codex -l 2 --ro`). Deux sessions Codex à la fois au maximum. Jamais `-l 3` (Astra) sans demande explicite.
 - Tout travail a son ticket GitHub, créé avant de commencer : nouvelle demande, correction, défaut trouvé en route ou limite connue à traiter. Chaque commit cite son numéro.
 - Une étape correspond à un ticket. Claude l'annonce en une phrase, attend l'accord, puis montre le résultat.
 - Un ticket est fini quand tous ses critères sont vérifiés, que les tests passent et qu'une autre IA a relu. Claude le fusionne alors dans `main`, pousse, ferme le ticket avec les preuves, puis supprime la branche et la copie de travail.
