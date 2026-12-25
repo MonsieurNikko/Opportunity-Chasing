@@ -289,7 +289,9 @@ def choisir(elements, maximum=250):
         par_theme[theme] = [x for i in range(len(xs)) for x in (*connus[2 * i:2 * i + 2], *rares[i:i + 1])]
     places = maximum - len(retenus)
     retenus += a_tour_de_role({t: xs for t, xs in par_theme.items() if t in TERRAIN}, min(PLACES_TERRAIN, places // 2))
-    return retenus + a_tour_de_role({t: xs for t, xs in par_theme.items() if t not in TERRAIN}, maximum - len(retenus))
+    retenus += a_tour_de_role({t: xs for t, xs in par_theme.items() if t not in TERRAIN}, maximum - len(retenus))
+    # places encore libres : le terrain qui n'a pas été pris
+    return retenus + [x for t in sorted(TERRAIN & set(par_theme)) for x in par_theme[t] if x not in retenus][:maximum - len(retenus)]
 
 
 def a_tour_de_role(par_theme, places):

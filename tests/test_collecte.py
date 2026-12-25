@@ -97,6 +97,7 @@ def test_places_gardees_pour_les_sources_de_terrain():
     tout = [element(t.replace("_", "x") if t == "monde" else t, i) for t in ("monde", "ia_tech", "regles", "terrain_sante") for i in range(150)]
     themes = [x["theme"] for x in collecte.choisir(tout)]
     assert len(themes) == 250 and sum(t in collecte.TERRAIN for t in themes) == collecte.PLACES_TERRAIN
+    assert len(collecte.choisir([x for x in tout if x["theme"] == "regles"])) == 150  # rien d'autre : aucune place perdue
 
 
 def test_regles_americaines_sans_avis_locaux():
