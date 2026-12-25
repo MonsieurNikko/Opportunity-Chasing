@@ -352,7 +352,7 @@ test('une ancienne discussion s\'ouvre depuis l\'accueil, avec son modèle', asy
   assert.equal(ids.discussions.hidden, false);
   const [bouton, infos] = ids['liste-discussions'].children[0].children;
   assert.equal(bouton.textContent, "J'investis dans quoi ?");
-  assert.match(infos.textContent, /Claude Opus, 2 questions de suite$/);
+  assert.match(infos.textContent, /Claude Opus, 2 questions$/);
   await bouton.cliquer();
   await new Promise(setImmediate); // les échanges se chargent après le rapport
   assert.equal(ids.radar.hidden, false);
@@ -370,7 +370,7 @@ test('les discussions affichent cinq questions puis un lien pour les autres', as
   await ids['autres-discussions'].cliquer();
   assert.equal(ids['liste-discussions'].children.filter(li => !li.hidden).length, 6);
   assert.equal(ids['autres-discussions'].hidden, true);
-  assert.match(ids['liste-discussions'].children[0].children[1].textContent, /1 question de suite$/);
+  assert.match(ids['liste-discussions'].children[0].children[1].textContent, /1 question$/);
 });
 
 test('cache la réponse Radar répétée et la réaffiche après vidage', async contexte => {
