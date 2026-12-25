@@ -29,6 +29,7 @@ function complet(ev, acteurs) {
       return VOTES.includes(ev.vote);
     case 'radar':
       return ['avis', 'preuve'].every(k => ev[k] == null || texte(ev[k]))
+        && ['relations', 'signaux'].every(k => ev[k] == null || (Array.isArray(ev[k]) && ev[k].every(x => objet(x) && texte(x.titre))))
         && Array.isArray(ev.faits) && ev.faits.every(f => objet(f) && texte(f.texte) && ['titre', 'passe', 'futur', 'effets', 'preuve'].every(k => f[k] == null || texte(f[k])))
         && Array.isArray(ev.pistes) && ev.pistes.every(p => objet(p) && texte(p.entreprise) && Boolean(p.entreprise) && texte(p.ticker) && Boolean(p.ticker) && (p.cause == null || texte(p.cause)))
         && Array.isArray(ev.limites) && ev.limites.every(texte);

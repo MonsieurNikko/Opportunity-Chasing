@@ -47,7 +47,7 @@ def utc(date):
     return date.astimezone(timezone.utc) if date.tzinfo else date.replace(tzinfo=timezone.utc)
 
 
-def regrouper(articles, maintenant, jours=3):
+def regrouper(articles, maintenant, jours=3, *, limite=True):
     groupes, mots, index = [], [], defaultdict(list)
     articles = [{**a, 'titre': borner_texte(a['titre']), 'source': borner_texte(a['source'])} for a in articles]
     articles = sorted(articles, key=lambda a: (utc(a['date']), a['titre'], a['source'], a['theme'], a['url']), reverse=True)
@@ -112,6 +112,8 @@ def regrouper(articles, maintenant, jours=3):
             sujet['peu_repris'] = True
         sujets.append(sujet)
     sujets.sort(key=lambda s: (s['nombre'], s['date'], s['titre']), reverse=True)
+    if not limite:
+        return sujets
     retenus, compte = [], Counter()
 
     def retenir(s, maxi=6):

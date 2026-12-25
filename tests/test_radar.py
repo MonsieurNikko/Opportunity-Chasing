@@ -575,3 +575,44 @@ def test_evenement_nettoie_futur_cause_inconnue_et_transmet_avis():
     resultat = radar.rechercher("Quoi ?", collecte(), repondre=modele, synthese_web=True)
     assert resultat["faits"] == [{"titre": "Décision", "texte": "En cours", "preuve": "officiel", "sources": ["https://exemple.fr/bilan"]}]
     assert resultat["avis"] == "Je reste prudente." and "cause" not in resultat["pistes"][0]
+
+
+def signal(titre, url, **plus):
+    return dict(titre=titre, theme="climat", source="A", urls=[url], date="2026-12-25T00:00:00+00:00", nature="nouvelle", nombre_de_sources=1) | plus
+
+
+def test_collecte_large_triee_verifiee_puis_reliee_en_un_passage(monkeypatch):
+    prompts = []
+    large = [signal("Sécheresse au Panama", "https://a.test/1"), signal("Fret plus cher", "https://news.google.com/2")]
+
+    def modele(prompt, **options):
+        prompts.append((prompt, options))
+        if "questions : exactement six" in prompt:
+            return json.dumps({"choix": [1, 2, 99, True], "questions": ["Q1 ?", "Q2 ?", "Q3 ?"]})
+        if options["outils"]:
+            if "Q3" in prompt:
+                raise RuntimeError("panne")
+            options["sources"].add("https://b.test/v")
+            return json.dumps({"documents": [{"texte": "Canal réduit", "url": "https://b.test/v", "date": "2026-12-20"},
+                                             {"texte": "Inventé", "url": "https://faux.test", "date": ""}]})
+        assert "Canal réduit" in prompt and "Inventé" not in prompt and "PAGE OUVERTE" in prompt
+        relation = dict(titre="L'eau agit sur le fret", mecanisme="Moins de navires passent.", prevision="Hausse au printemps.", touches="Armateurs.", sources=[1])
+        return json.dumps({"manque": "", "limites": [], "avis": "Fret porteur.", "faits": [{"texte": "R", "sources": [1]}], "relations": [
+            {**relation, "statut": "prouve"}, {**relation, "statut": "certain"}, {**relation, "sources": [77]}, {**relation, "mecanisme": ""}, "x"]})
+    ouverts = []
+    monkeypatch.setattr(radar.lecture, "telecharger", lambda url, timeout: ouverts.append(url) or (b"", ""))
+    monkeypatch.setattr(radar.lecture, "extrait", lambda *_: "PAGE OUVERTE")
+    r = radar.rechercher("J'ai 150 €, j'investis dans quoi ?", {}, repondre=modele, complements=0, large=large)
+    assert ouverts == ["https://a.test/1"]  # Google News ne s'ouvre pas
+    assert [x["statut"] for x in r["relations"]] == ["prouve", "hypothese"] and r["avis"] == "Fret porteur."
+    assert r["signaux"] == large and any("vérifications" in x for x in r["limites"])
+    assert [bool(o["outils"]) for _, o in prompts].count(False) == 2 and r["appels"][-1]["modele"] == "opus"
+
+
+def test_tri_en_panne_laisse_un_rapport(monkeypatch):
+    def modele(prompt, **options):
+        if "questions : exactement six" in prompt:
+            raise RuntimeError("panne")
+        return json.dumps({"manque": "", "limites": [], "faits": [{"texte": "R", "sources": [1]}]})
+    r = radar.rechercher("j'investis dans quoi ?", {}, repondre=modele, complements=0, large=[signal("T", "https://a.test/1")])
+    assert r["faits"] and any("tri" in x for x in r["limites"]) and r["relations"] == []

@@ -164,7 +164,7 @@ function sourcesRadar(urls, yahoo) {
 function montrerRadar(l, ev, reponse) {
   $('radar-reponse').textContent = reponse;
   ecrireSources(sourcesRadar(ev.sources), $('radar-sources'));
-  $('radar-pistes').replaceChildren(); $('radar-evenements').replaceChildren(); $('radar-faits').replaceChildren(); $('radar-limites').replaceChildren();
+  $('radar-pistes').replaceChildren(); $('radar-evenements').replaceChildren(); $('radar-relations').replaceChildren(); $('radar-signaux').replaceChildren(); $('radar-faits').replaceChildren(); $('radar-limites').replaceChildren();
   const avis = $('radar-avis'); $('radar-avis-texte').textContent = typeof ev.avis === 'string' ? ev.avis : ''; avis.hidden = !$('radar-avis-texte').textContent;
   pisteParTicker = new Map();
   for (const p of ev.pistes) {
@@ -200,6 +200,25 @@ function montrerRadar(l, ev, reponse) {
     const sources = element('div', '', li); sources.className = 'sources';
     ecrireSources(sourcesRadar(f.sources), sources);
   }
+  for (const r of ev.relations ?? []) {
+    const li = element('li', '', $('radar-relations'));
+    element('b', r.titre, li);
+    for (const [cle, champ] of [['mecanisme', 'mecanisme'], ['prevision', 'futur'], ['touches', 'touches']]) {
+      if (typeof r[cle] === 'string' && r[cle]) element('p', t(`radar_${champ}`, { texte: r[cle] }), li);
+    }
+    element('p', t(r.statut === 'prouve' ? 'radar_lien_prouve' : 'radar_lien_hypothese'), li);
+    const sources = element('div', '', li); sources.className = 'sources';
+    ecrireSources(sourcesRadar(r.sources), sources);
+  }
+  $('radar-titre-relations').hidden = !ev.relations?.length;
+  for (const s of ev.signaux ?? []) {
+    const li = element('li', '', $('radar-signaux'));
+    element('p', s.titre, li);
+    const sources = element('div', '', li); sources.className = 'sources';
+    ecrireSources(sourcesRadar(s.sources), sources);
+  }
+  $('radar-lus').hidden = !ev.signaux?.length;
+  $('radar-lus-titre').textContent = t('radar_lus', { n: ev.signaux?.length ?? 0 });
   for (const limite of ev.limites) element('li', limite, $('radar-limites'));
   $('radar-titre-limites').hidden = !ev.limites.length;
   $('radar-tout').hidden = !(ev.faits.length || ev.limites.length);
@@ -245,8 +264,8 @@ function viderRadar() {
   questionRadar = null;
   $('radar').hidden = true; $('radar-portee').textContent = ''; $('radar-reponse').textContent = '';
   $('radar-reponse').hidden = false;
-  for (const id of ['radar-sources', 'radar-pistes', 'radar-evenements', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
-  $('radar-avis').hidden = $('radar-titre-evenements').hidden = $('radar-titre-pistes').hidden = true; $('radar-avis-texte').textContent = ''; $('radar-titre-limites').hidden = true; $('radar-tout').hidden = true;
+  for (const id of ['radar-sources', 'radar-pistes', 'radar-evenements', 'radar-relations', 'radar-signaux', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
+  $('radar-avis').hidden = $('radar-lus').hidden = $('radar-titre-relations').hidden = $('radar-titre-evenements').hidden = $('radar-titre-pistes').hidden = true; $('radar-avis-texte').textContent = ''; $('radar-titre-limites').hidden = true; $('radar-tout').hidden = true;
   $('radar-suite').hidden = true; $('radar-modele').textContent = '';
   $('radar-echanges').replaceChildren(); $('radar-question').value = ''; $('radar-statut').textContent = '';
   $('radar-demander').disabled = $('radar-question').readOnly = false;

@@ -30,23 +30,16 @@ ORDRE = re.compile(r"(?i)\b(?:achetez|vendez|investissez|(?:il faut|il faudrait|
 TICKER = re.compile(r"[A-Z0-9][A-Z0-9.-]{0,14}")  # ni indice (^), ni contrat à terme ou change (=)
 FONDS = re.compile(r"(?i)\b(?:etf|etc|etn|ucits|opcvm|sicav|fcp|trackers?|fonds|fund|ishares|spdr)\b")
 
-CHERCHEURS = {
-    "économie et énergie": "croissance, prix, taux, emploi, dettes, monnaies, commerce, pétrole, gaz, électricité, métaux, agriculture",
-    "politique et conflits": "guerres, tensions, élections, lois, procès, sanctions, douanes, budgets publics, défense",
-    "technologie et science": "intelligence artificielle, puces, robots, espace, énergie nouvelle, matériaux, découvertes, brevets",
-    "santé, climat et société": "médicaments, épidémies, météo, eau, population, travail, éducation, logement, habitudes",
-    "culture, sport et consommation": "cinéma, musique, jeux vidéo, art, mode, tourisme, grands événements sportifs, modes sur les réseaux",
-}
-HORIZONS = {"recent": "récent", "bientot": "dans les prochains mois", "lent": "sur 1 à 5 ans"}
-CONSIGNE_CHERCHEUR = """Tu es un chercheur dans une équipe d'investissement. Ton domaine, et lui seul : {domaine} ({details}). D'autres s'occupent du reste.
-Rapporte huit à dix signaux du monde entier qui peuvent changer l'argent d'un secteur : au moins trois récents (moins de 30 jours), trois à venir dans les prochains mois avec leur date, et deux changements lents qui compteront dans 1 à 5 ans.
-Au moins trois doivent être peu repris par les grands médias : presse spécialisée, étude, régulateur, entreprise peu connue. Les gros titres, tout le monde les a déjà vus.
-Cherche des événements et des changements, pas des actions à la mode ni des avis de courtiers. Six recherches au plus, variées, dont une en anglais. Préfère la source d'origine.
-quoi : le fait précis avec ses dates et au plus deux chiffres, compris sans rien d'autre, 35 mots au plus. effet : qui pourrait gagner ou perdre de l'argent, même dans un autre domaine, 20 mots au plus. date : jour du fait ou de l'échéance. url : adresse exacte d'une page trouvée par ta recherche, qui dit ce fait.
-Uniquement du JSON, sans URL dans les textes :
-{{"signaux":[{{"quoi":"...","date":"AAAA-MM-JJ","horizon":"recent|bientot|lent","peu_repris":false,"effet":"...","url":"https://..."}}]}}"""
+CONSIGNE_TRI = """Tu prépares le travail d'un stratège qui cherche comment des événements de domaines différents agissent les uns sur les autres et sur des entreprises cotées. Les documents sont des titres collectés par un programme : beaucoup sont sans intérêt.
+choix : les identifiants des 25 documents les plus utiles à ouvrir. Prends des domaines variés, des événements à venir et des changements lents, et au moins cinq sujets dont peu de gens parlent. Un seul document par histoire. Écarte la publicité, les conseils de courtiers et les cas isolés.
+questions : exactement six recherches à faire sur le web, précises et différentes, chacune avec les noms et la période. Deux vérifient les événements les plus importants à leur source officielle. Deux cherchent si un événement agit vraiment sur un autre domaine, avec une entreprise exposée. Une cherche un changement lent, sur 1 à 5 ans. Une cherche ce que les documents oublient : un grand domaine absent ou une échéance proche.
+Uniquement du JSON : {"choix":[1,2],"questions":["..."]}"""
+CONSIGNE_VERIFICATION = """Réponds aux questions par des faits trouvés sur le web. Quatre recherches au plus. Privilégie la source officielle ou d'origine, puis un média indépendant.
+Au plus six faits courts, 45 mots chacun, avec dates et chiffres utiles, compris sans la question. Dis aussi ce qui contredit l'idée. Rien de vérifiable : liste vide.
+url : adresse exacte d'une page trouvée par ta recherche et qui dit ce fait. date : jour du fait ou de la publication. Uniquement du JSON, sans URL dans texte :
+{"documents":[{"texte":"...","url":"https://...","date":"AAAA-MM-JJ"}]}"""
 CONSIGNE_STRATEGE = """
-Tu es le stratège : cinq chercheurs ont travaillé séparément et leurs signaux sont dans les documents. Ton travail est de les relier. Fais un compte rendu détaillé pour les autres équipes, sans laisser de côté un événement qui compte. Prends au moins un changement lent et au moins un signal peu repris. Un gros titre est souvent déjà dans les prix : dis-le quand c'est probable.
+Tu es le stratège : une collecte large et des recherches sur le web sont dans les documents. Ton travail est de les relier. Un pari de site de prédiction est une opinion, jamais une preuve. Fais un compte rendu détaillé pour les autres équipes, sans laisser de côté un événement qui compte. Prends au moins un changement lent et au moins un signal peu repris. Un gros titre est souvent déjà dans les prix : dis-le quand c'est probable.
 passe : si un cas comparable existe dans les documents, dis ce qui s'était passé.
 relations : quatre à huit façons dont un signal agit sur un autre, surtout entre domaines différents. Deux choses qui arrivent en même temps ne sont pas reliées : sans mécanisme concret, écarte la relation. titre : « A agit sur B » en douze mots au plus. mecanisme : comment, étape par étape, deux phrases au plus. prevision : ce que tu attends, pour quand, et le signe qui te donnerait tort, deux phrases au plus. touches : les secteurs ou entreprises qui y gagnent et ceux qui y perdent, une phrase. statut : "prouve" si les documents disent eux-mêmes que l'un agit sur l'autre, sinon "hypothese".
 Dans manque, demande la vérification qui changerait le plus tes relations ou tes pistes : l'exposition réelle d'une entreprise, ou une nouvelle récente qui la contredit.
@@ -204,7 +197,23 @@ def preparer(question, collecte):
             "documents_en_erreur": erreurs + echecs, **reperes_mondiaux}
 
 
-def rechercher(question, collecte, *, repondre=None, complements=2, synthese_web=False, chercheurs=False):
+def reperes_seuls(lue):
+    """Les cours du moment, pour une collecte large qui apporte déjà les nouvelles et les dates."""
+    cours = {"lus": []}
+
+    def lire_cours():
+        try:
+            cours["lus"] = reperes()[0]
+        except Exception:  # les prix enrichissent le dossier, leur panne ne l'arrête jamais
+            pass
+    fil = threading.Thread(target=lire_cours, daemon=True)
+    fil.start()
+    fil.join(DELAI_COURS)
+    return dict(sujets=[], reperes=cours["lus"], date=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                sources_en_erreur=lue["sources_en_erreur"])
+
+
+def rechercher(question, collecte, *, repondre=None, complements=2, synthese_web=False, large=None):
     if type(complements) is not int or not 0 <= complements <= 3:
         raise ValueError("Nombre de compléments entre 0 et 3")
     repondre = repondre or claude.repondre
@@ -289,34 +298,44 @@ def rechercher(question, collecte, *, repondre=None, complements=2, synthese_web
         return extraire_json(reponse, cle, unique=True)
 
     def explorer():
-        """Les chercheurs travaillent en même temps, sans se lire. Une panne ne retire que son domaine."""
-        def chercher(domaine):
+        """Python a tout collecté : une petite IA dit quoi ouvrir et quoi vérifier. Une panne laisse les titres."""
+        petit = equipe.ias[-1][1]
+        for e in large:
+            ajouter(e["titre"], e["urls"][:3], e["date"], f"{e['nature']}, {e['theme']}" + (", peu repris" if e["nombre_de_sources"] == 1 else ""))
+        try:
+            tri = appeler(petit, CONSIGNE_TRI, en_lignes(), "choix")
+            choix = [i for i in tri["choix"] if type(i) is int and 1 <= i <= len(liens)][:25]
+            questions = [borner_texte(q) for q in tri.get("questions", []) if isinstance(q, str) and q.strip()][:6]
+        except (RuntimeError, OSError, ValueError, TypeError, KeyError, AttributeError) as e:
+            print(f"tri : {e}", file=sys.stderr)
+            limites.append("Le tri des informations n'a pas abouti : le rapport s'appuie surtout sur des titres.")
+            return
+        jours = {i: d["date"] for d in documents for i in d["sources"]}
+
+        def ouvrir(_, __, url, attente):
+            contenu, type_mime = lecture.telecharger(url, timeout=min(8, attente))
+            return [(url, lecture.extrait(contenu, type_mime, question))]
+
+        def verifier(lot):
             trouvees = set()
             try:
-                r = appeler(equipe.ias[-1][1], CONSIGNE_CHERCHEUR.format(domaine=domaine, details=CHERCHEURS[domaine]),
-                            dict(question=question), "signaux", "WebSearch,WebFetch", trouvees, 200)["signaux"]
-                return [s for s in r if isinstance(s, dict) and s.get("url") in trouvees and https(s["url"])]
+                rendus = appeler(petit, CONSIGNE_VERIFICATION, dict(questions=lot), "documents", "WebSearch,WebFetch", trouvees, 150)["documents"]
+                return [d for d in rendus[:6] if isinstance(d, dict) and d.get("url") in trouvees]
             except (RuntimeError, OSError, ValueError, TypeError, KeyError, AttributeError) as e:
-                print(f"chercheur {domaine} : {e}", file=sys.stderr)
-                return []
+                print(f"vérification : {e}", file=sys.stderr)
+                return None
 
-        with ThreadPoolExecutor(len(CHERCHEURS)) as ex:
-            rendus = dict(zip(CHERCHEURS, ex.map(chercher, CHERCHEURS)))
-        signaux = []
-        for domaine, lus in rendus.items():
-            propres = []
-            for s in lus[:12]:
-                quoi, effet = nettoyer(s.get("quoi")), nettoyer(s.get("effet")) or ""
-                if not quoi or "://" in quoi + effet or s.get("horizon") not in HORIZONS:
-                    continue
-                propres.append(dict(domaine=domaine, quoi=quoi, effet=effet, date=jour_iso(s.get("date")) or "",
-                                    horizon=s["horizon"], peu_repris=s.get("peu_repris") is True, sources=[s["url"]]))
-                ajouter(f"{quoi} Effet possible, selon le chercheur : {effet}", [s["url"]], propres[-1]["date"],
-                        f"signal {domaine}, {HORIZONS[s['horizon']]}" + (", peu repris" if propres[-1]["peu_repris"] else ""))
-            if not propres:
-                limites.append(f"Recherche sans résultat dans un domaine : {domaine}.")
-            signaux += propres
-        return signaux
+        a_ouvrir = [("", "", liens[i - 1]) for i in dict.fromkeys(choix) if urlsplit(liens[i - 1]).hostname != "news.google.com"]
+        with ThreadPoolExecutor(4) as ex:
+            pages = ex.submit(telecharger, a_ouvrir, 15, lecteur=ouvrir)
+            verifies = list(ex.map(verifier, [questions[i:i + 2] for i in range(0, len(questions), 2)]))
+            for url, texte in pages.result()[0]:
+                ajouter(texte[:900], [url], jours.get(liens.index(url) + 1), "page publique")
+        for lot in verifies:
+            for d in lot or []:
+                ajouter(d.get("texte"), [d["url"]], d.get("date"), "extrait web vérifié")
+        if None in verifies:
+            limites.append("Une partie des vérifications sur le web n'a pas abouti.")
 
     def en_lignes():
         """Une ligne par document : environ un quart plus court que le JSON, sans perdre de texte."""
@@ -391,7 +410,7 @@ Au plus deux pistes par thème (l'intelligence artificielle, l'obésité, le pé
 Termine par zéro à cinq pistes : des entreprises cotées précises à regarder, jamais un fonds, déduites des événements. cause : le titre exact de l'événement qui la touche. ticker : symbole Yahoo Finance de la place principale, avec son suffixe (Sanofi : SAN.PA, car SAN est Santander ; ASML : ASML.AS ; Apple : AAPL) ; pour une entreprise d'Asie aussi cotée à New York, le symbole de New York (TSMC : TSM). Classe-les de la mieux à la moins bien appuyée par les sources. pourquoi : comment l'événement change ses ventes, ses coûts ou ses bénéfices, ce que tu attends pour elle, et si une forte hausse récente en tient peut-être déjà compte. risque : ce qui pourrait mal tourner. date : prochaine date connue au format AAAA-MM-JJ, sinon vide ; evenement : ce qui est prévu ce jour-là. Zéro piste est une bonne réponse si rien n'est solide. N'écris jamais d'acheter, de vendre ou d'attendre.
 Uniquement du JSON, sans URL dans le texte :
 {"faits":[{"texte":"...","preuve":"officiel","sources":[1]},{"titre":"...","passe":"...","texte":"...","futur":"...","effets":"...","preuve":"deux_sources","sources":[1,2]}],"avis":"...","limites":["..."],"manque":"","pistes":[{"entreprise":"...","ticker":"...","cause":"...","pourquoi":"...","risque":"...","date":"","evenement":"...","sources":[1]}]}""".replace(
-                            "Sept faits", "Dix faits" if chercheurs else "Sept faits") + (CONSIGNE_STRATEGE if chercheurs else "") + "\n" + instruction,
+                            "Sept faits", "Dix faits" if large else "Sept faits") + (CONSIGNE_STRATEGE if large else "") + "\n" + instruction,
                         en_lignes(),
                         "faits", "WebSearch,WebFetch" if avec_web else "")
         if (not isinstance(bilan["faits"], list) or not isinstance(bilan.get("manque"), str)
@@ -485,7 +504,8 @@ Uniquement du JSON, sans URL dans le texte :
         return dict(faits=list(faits.values()), avis=libre(bilan.get("avis")),
                     limites=bilan["limites"], manque=manque, pistes=pistes, relations=relations[:8])
 
-    signaux_lus = explorer() if chercheurs else []
+    if large:
+        explorer()
     bilan = (evaluer(avec_web=bool(complements)) if synthese_web else
              evaluer() if documents else dict(faits=[], limites=[], manque=borner_texte(question), pistes=[], avis="", relations=[]))
     tentatives = set()
@@ -541,7 +561,7 @@ Si rien n'est vérifiable, retourne une liste vide. Uniquement du JSON :
                              + (" (date estimée)" if chiffres["resultats_estimes"] else "")
                              + (f". Ensuite, le {piste['date']} : {piste['evenement']}" if piste["evenement"] else ""))
     return dict(date=date.today().isoformat(), faits=bilan["faits"], avis=bilan["avis"], pistes=bilan["pistes"],
-                relations=bilan["relations"], signaux=signaux_lus,
+                relations=bilan["relations"], signaux=large or [],
                 a_verifier=bilan["manque"],  # pour l'équipe, pas pour le lecteur
                 limites=bilan["limites"] + limites,
                 collecte=dict(evenements_examines=evenements_examines, evenements_disponibles=len(agenda),

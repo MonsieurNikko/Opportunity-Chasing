@@ -1,0 +1,69 @@
+import json
+from datetime import datetime, timedelta, timezone
+
+from backend.outils import collecte
+
+JOUR = datetime.now(timezone.utc)
+
+
+def element(titre, theme="science", nature="nouvelle", source="A", decalage=0):
+    return dict(titre=titre, theme=theme, nature=nature, source=source, url="https://x.test/" + source,
+                date=(JOUR + timedelta(days=decalage)).isoformat(timespec="seconds"))
+
+
+def test_lecteurs_dates():
+    oms = collecte.lire_oms('{"value":[{"Title":"Foyer","UrlName":"f","PublicationDateAndTime":"2026-12-24T08:41:53Z"}]}')
+    assert oms[0]["url"].endswith("/f") and oms[0]["nature"] == "nouvelle"
+    vols = collecte.lire_lancements(json.dumps({"results": [{"name": "Vol", "net": "2027-01-02T10:00:00Z", "url": "https://x.test/1"}] * 9}))
+    assert len(vols) == 4 and vols[0]["nature"] == "a_venir"
+
+
+def test_paris_utiles_les_plus_joues_et_jamais_comme_nouvelle():
+    def pari(titre, categorie, volume, prix="0.4200"):
+        return {"title": titre, "category": categorie, "series_ticker": "KX",
+                "markets": [{"close_time": "2027-01-02T00:00:00Z", "volume_fp": volume, "last_price_dollars": prix}]}
+    lus = collecte.lire_kalshi(json.dumps({"events": [
+        pari("Peu joué", "Economics", "1"), pari("Match", "Sports", "999"), pari("Très joué", "Politics", "50"), {"title": "Vide", "category": "World"}]}))
+    assert [x["titre"] for x in lus] == ["Très joué (parieurs : 42 % de oui)", "Peu joué (parieurs : 42 % de oui)"]
+    assert {x["nature"] for x in lus} == {"pari"}
+
+
+def test_collecte_garde_les_dates_utiles_et_signale_les_pannes(monkeypatch):
+    lignes = [dict(element("Bonne"), date=JOUR), element("Vieille", decalage=-20), element("Future", nature="a_venir", decalage=30),
+              element("Passée", nature="a_venir", decalage=-5), dict(element("Sans date"), date=None), dict(element("Http"), url="http://x.test"),
+              element("Contrat", nature="contrat", decalage=-3)]
+    monkeypatch.setattr(collecte, "flux_du_catalogue", lambda _: 1 / 0)
+    monkeypatch.setattr(collecte, "telecharger", lambda *_: (lignes, ["source en panne"], 4))
+    c = collecte.collecter_large()
+    assert [x["titre"] for x in c["elements"]] == ["Bonne", "Future", "Contrat"]
+    assert "source en panne" in c["sources_en_erreur"] and any("catalogue" in e for e in c["sources_en_erreur"])
+
+
+def test_archive_sans_doublon_et_nettoyage_a_60_jours(tmp_path):
+    autre = tmp_path / "carnet.jsonl"
+    autre.write_text("à garder", encoding="utf-8")
+    vieux, recent = JOUR - timedelta(days=61), JOUR - timedelta(days=59)
+    collecte.archiver([element("Ancienne"), element("Ancienne 2", "climat")], tmp_path, vieux)
+    collecte.archiver([element("Récente")], tmp_path, recent)
+    with (tmp_path / f"{recent.date()}.jsonl").open("a", encoding="utf-8") as f:
+        f.write("{abîmé\n")
+    assert [x["titre"] for x in collecte.archiver([element("Récente"), element("Neuve")], tmp_path, JOUR)] == ["Neuve"]
+    assert not (tmp_path / f"{vieux.date()}.jsonl").exists() and (tmp_path / f"{recent.date()}.jsonl").exists()
+    assert collecte.lire_totaux(tmp_path) == {str(vieux.date()): {"science": 1, "climat": 1}}
+    assert autre.read_text(encoding="utf-8") == "à garder"
+
+
+def test_choix_varie_utile_et_sans_place_perdue():
+    lot = [element(f"Rice exports ban number{i} zone{i}", "climat") for i in range(9)] + [element("Season 5 trailer", "culture"), element("Film studio merger", "culture")]
+    lot += [element(f"Vote{i}", "pari", "pari", decalage=9) for i in range(20)] + [element("Fed", "dates", "a_venir", decalage=2)]
+    r = collecte.choisir(lot, maximum=18)
+    assert sum(x["nature"] == "pari" for x in r) == collecte.RESERVES["pari"] and r[0]["titre"] == "Fed"
+    nouvelles = [x for x in r if x["nature"] == "nouvelle"]
+    assert len(nouvelles) == 7 and [x["theme"] for x in nouvelles[:4]] == ["climat", "culture"] * 2  # les places vides de l'avenir reviennent aux nouvelles
+    assert nouvelles[1]["titre"] == "Film studio merger" and nouvelles[0]["urls"] and nouvelles[0]["nombre_de_sources"] == 1
+    assert r == collecte.choisir(lot[::-1], maximum=18)
+
+
+def test_nouvelle_confirmee_gardee_une_fois_avec_ses_sources():
+    r = collecte.choisir([element("Ormuz blocage des pétroliers", source=s) | {"titre": f"Ormuz blocage des pétroliers {s}"} for s in ("Un", "Deux", "Trois")])
+    assert len(r) == 1 and r[0]["nombre_de_sources"] == 3 and len(r[0]["urls"]) == 3

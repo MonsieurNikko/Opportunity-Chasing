@@ -40,6 +40,16 @@ def lire_pistes(d: dict, *cles: str) -> dict[str, str]:
 def radar_reel(question: str, cherche) -> dict:
     """Import ici : seules les questions sans entreprise nommée paient le chargement de Radar."""
     from backend import radar
+    if not radar.termes_question(question):  # question large : tout le monde, puis les liens entre domaines
+        from backend.outils import collecte as large
+        lue = large.collecter_large()
+        try:
+            large.archiver(lue["elements"])
+        except OSError as e:  # l'archive sert plus tard : disque plein ou fichier ouvert n'arrête pas la recherche
+            print(f"archive : {e}", file=sys.stderr)
+        if signaux := large.choisir(lue["elements"]):
+            cherche()
+            return radar.rechercher(question, radar.reperes_seuls(lue), complements=0, large=signaux)
     collecte = radar.preparer(question, radar.collecter())
     cherche()
     return radar.rechercher(question, collecte, synthese_web=True)
@@ -66,8 +76,9 @@ def enqueter(r, question: str) -> dict | None:
         rapport = None
         print(f"radar : {e}", file=sys.stderr)
         r.j.dire("panne", "veille", "radar_panne")
-    usage = ((rapport or {}).get("appels") or [{}])[-1]
-    jetons = {k: n if type(n := usage.get(cle)) is int and n > 0 else None for k, cle in (("entree", "input_tokens"), ("sortie", "output_tokens"))}
+    appels = (rapport or {}).get("appels") or [{}]
+    usage = appels[-1]  # la synthèse ; les tokens comptent tous les appels
+    jetons = {k: sum(n for a in appels if type(n := a.get(cle)) is int and n > 0) or None for k, cle in (("entree", "input_tokens"), ("sortie", "output_tokens"))}
     r.j("appel", "veille", etape="recherche", ia=f"claude/{usage['modele']}" if usage.get("modele") else "claude",
         ok=rapport is not None, duree=round(time.monotonic() - debut, 3), **jetons)
     if rapport is None:
@@ -75,7 +86,8 @@ def enqueter(r, question: str) -> dict | None:
     r.j("repos", "veille")
     r.ranger("radar", rapport)
     reponse, *faits = rapport["faits"]
-    r.j("radar", "veille", reponse["texte"], sources=reponse["sources"], preuve=reponse.get("preuve", ""), faits=faits, pistes=rapport["pistes"], limites=rapport["limites"], avis=rapport.get("avis", ""))
+    r.j("radar", "veille", reponse["texte"], sources=reponse["sources"], preuve=reponse.get("preuve", ""), faits=faits, pistes=rapport["pistes"], limites=rapport["limites"], avis=rapport.get("avis", ""),
+        relations=rapport.get("relations", []), signaux=[{"titre": s["titre"], "sources": s["urls"][:1]} for s in rapport.get("signaux", [])])
     return rapport
 
 
@@ -224,6 +236,7 @@ def chasser(r, question: str, montant: float | None, consignes: str, encoder, re
         if len(finalistes) > 1:
             donnees = {"contexte": [{k: f[k] for k in ("titre", "passe", "texte", "futur", "effets", "preuve") if f.get(k)} for f in rapport["faits"]],
                        "avis_radar": rapport.get("avis", ""),
+                       "relations": [{k: v for k, v in x.items() if k != "sources"} for x in rapport.get("relations", [])],
                        "entreprises": {t: {**tableau[t], "recherche": recherches[t]} for t in finalistes}}
             donnees = encoder(reduire(donnees))
             choix, echanges = debattre(r, consignes, q, donnees, finalistes, noms, sure) if r.debattre else ({}, "{}")

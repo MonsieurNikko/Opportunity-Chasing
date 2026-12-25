@@ -201,3 +201,23 @@ def test_entreprise_nommee_sans_comparaison(tmp_path):
 ])
 def test_motif_de_rejet(statut, prix, sante, attendu):
     assert regles.motif_rejet(statut, prix, sante) == attendu
+
+
+def test_les_equipes_recoivent_avis_preuves_et_relations(tmp_path):
+    f, _, prompts = monde(["BBB", "CCC"], choix="CCC", vote=NON)
+    base = f["radar"]
+
+    def radar(*a):
+        r = base(*a)
+        r["faits"][1] |= {"titre": "Port", "preuve": "non_confirme"}
+        r["appels"].insert(0, {"modele": "sonnet", "input_tokens": 100, "output_tokens": 10})
+        return r | {"avis": "Fret porteur.", "relations": [{"titre": "Eau et fret", "statut": "hypothese", "sources": ["https://x.test/r"]}],
+                    "signaux": [{"titre": "S", "urls": ["https://x.test/1", "https://x.test/2"]}]}
+    reunion.Reunion(tmp_path, **{**f, "radar": radar}).tenir("des opportunités ?", None)
+    evs = evenements(tmp_path)
+    vu = next(e for e in evs if e["type"] == "radar")
+    assert vu["avis"] == "Fret porteur." and vu["relations"][0]["statut"] == "hypothese" and vu["signaux"] == [{"titre": "S", "sources": ["https://x.test/1"]}]
+    appel = next(e for e in evs if e["type"] == "appel")
+    assert (appel["ia"], appel["entree"], appel["sortie"]) == ("claude/opus", 109, 13)
+    finale = next(p for _, p in prompts if "Finalistes" in p)
+    assert all(x in finale for x in ("Fret porteur.", "Eau et fret", "non_confirme"))
