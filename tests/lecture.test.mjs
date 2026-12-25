@@ -65,8 +65,8 @@ test('accepte un rapport Radar et une étape « recherche », refuse une piste s
 });
 
 test('valide les champs facultatifs Radar seulement quand ce sont des textes', () => {
-  const base = { n: 1, t: 1, type: 'radar', acteur: 'veille', texte: '\u0052\u00e9ponse', faits: [{ texte: '\u00c9v\u00e9nement', sources: [], titre: 'D\u00e9cision' }], pistes: [{ entreprise: 'A', ticker: 'A', cause: 'D\u00e9cision' }], limites: [] };
+  const base = { n: 1, t: 1, type: 'radar', acteur: 'veille', texte: '\u0052\u00e9ponse', faits: [{ texte: '\u00c9v\u00e9nement', sources: [], titre: 'D\u00e9cision', correction: 'Date modifiée.' }], pistes: [{ entreprise: 'A', ticker: 'A', cause: 'D\u00e9cision', correction: 'Chiffre corrigé.' }], limites: [], corrections: [{ sujet: 'A', texte: 'Chiffre corrigé.', sources: [] }] };
   assert.equal(lireLot([base], 0, acteurs).valides.length, 1);
-  for (const change of [{ avis: 2 }, { preuve: false }, { faits: [{ texte: 'x', futur: [] }] }, { pistes: [{ entreprise: 'A', ticker: 'A', cause: {} }] }])
+  for (const change of [{ avis: 2 }, { preuve: false }, { corrections: 'x' }, { corrections: [{ sujet: 'A' }] }, { faits: [{ texte: 'x', futur: [] }] }, { faits: [{ texte: 'x', correction: 3 }] }, { pistes: [{ entreprise: 'A', ticker: 'A', cause: {} }] }, { pistes: [{ entreprise: 'A', ticker: 'A', correction: false }] }])
     assert.equal(lireLot([{ ...base, ...change }], 0, acteurs).valides.length, 0);
 });

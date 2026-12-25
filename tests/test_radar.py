@@ -673,10 +673,59 @@ def test_controle_retire_fait_cause_relation_et_piste_et_garde_opus_en_dernier(m
     assert "cause" not in r["pistes"][0]
     assert "https://src.test/ok" in r["pistes"][0]["sources"]
     assert [rel["titre"] for rel in r["relations"]] == ["R2"]
-    assert any("Retiré après contrôle : Piste A. Démenti par la société." in l for l in r["limites"])
-    assert any("La réponse ou l'avis cite Piste A, retirée après contrôle." in l for l in r["limites"])
-    assert any("Retiré après contrôle : Fait douteux. Projet annulé." in l for l in r["limites"])
+    assert r["corrections"] == [
+        {"sujet": "Piste A", "texte": "Retiré : Démenti par la société.", "sources": ["https://src.test/dementi"]},
+        {"sujet": "Fait douteux", "texte": "Retiré : Projet annulé.", "sources": ["https://src.test/dementi"]},
+    ]
+    assert not any("Retiré" in l or "La réponse ou l'avis cite" in l for l in r["limites"])
     assert r["appels"][-1]["modele"] == "opus"
+
+
+def test_controle_a_corriger_garde_element_et_retire_relations_piste():
+    large = [signal("S1", "https://a.test/1"), signal("S2", "https://b.test/2")]
+
+    def modele(prompt, **options):
+        if "questions : exactement quatre" in prompt:
+            assert "dernière décision de la Fed" in prompt and "dernière inflation américaine" in prompt
+            return json.dumps({"choix": [], "questions": []})
+        if options["outils"]:
+            assert "a_corriger" in prompt
+            options["sources"].update({"https://src.test/date", "https://src.test/dementi"})
+            return json.dumps({"controles": [
+                {"id": 1, "verdict": "a_corriger", "raison": "Date reportée au 15 janvier.", "url": "https://src.test/date"},
+                {"id": 2, "verdict": "contredit", "raison": "Contrat annulé.", "url": "https://src.test/dementi"},
+                {"id": 3, "verdict": "a_corriger", "raison": "Chiffre révisé à 4 %.", "url": "https://src.test/date"},
+            ]})
+        return json.dumps({
+            "manque": "", "limites": [],
+            "faits": [
+                {"texte": "Réponse", "preuve": "non_confirme", "sources": [1]},
+                {"titre": "Hausse cuivre", "texte": "Hausse de 10 %.", "preuve": "non_confirme", "sources": [2]},
+            ],
+            "pistes": [
+                piste(entreprise="Alpha Bio", ticker="ALPH", pourquoi="Essai en cours", sources=[1]),
+                piste(entreprise="American Global Solar Corp", ticker="SOLR", pourquoi="Contrat géant", sources=[1]),
+            ],
+            "relations": [
+                {"titre": "Effet sur solar", "mecanisme": "Demande en hausse.", "touches": "Secteur", "statut": "hypothese", "sources": [1]},
+                {"titre": "Autre lien", "mecanisme": "SOLR profite.", "touches": "Secteur", "statut": "hypothese", "sources": [1]},
+                {"titre": "Lien générique", "mecanisme": "American Global bouge.", "touches": "solr en minuscule", "statut": "hypothese", "sources": [1]},
+            ],
+        })
+
+    r = radar.rechercher("j'investis dans quoi ?", {}, repondre=modele, complements=0, large=large)
+    assert [p["entreprise"] for p in r["pistes"]] == ["Alpha Bio"]
+    assert r["pistes"][0]["correction"] == "Date reportée au 15 janvier."
+    assert "https://src.test/date" in r["pistes"][0]["sources"]
+    assert r["faits"][1]["correction"] == "Chiffre révisé à 4 %."
+    assert r["faits"][1]["preuve"] == "non_confirme"
+    assert "https://src.test/date" in r["faits"][1]["sources"]
+    assert [rel["titre"] for rel in r["relations"]] == ["Lien générique"]
+    assert r["corrections"] == [
+        {"sujet": "American Global Solar Corp", "texte": "Retiré : Contrat annulé.", "sources": ["https://src.test/dementi"]},
+        {"sujet": "Alpha Bio", "texte": "Date reportée au 15 janvier.", "sources": ["https://src.test/date"]},
+        {"sujet": "Hausse cuivre", "texte": "Chiffre révisé à 4 %.", "sources": ["https://src.test/date"]},
+    ]
 
 
 def test_controle_ignore_url_non_trouvee_et_id_booleen():
@@ -804,7 +853,8 @@ def test_achats_dans_prompt_stratege_pas_dans_tri_et_relation_hypothese():
         if "questions : exactement quatre" in prompt:
             assert "Jane Doe" not in prompt and "achat de dirigeants" not in prompt
             return json.dumps({"choix": [], "questions": []})
-        assert "Jane Doe (CEO)" in prompt and "500000 dollars" in prompt and "Acme Corp (ACME)" in prompt
+        assert "1 personnes de Acme Corp (ACME) ont acheté des actions pour 500000 dollars au total sur 45 jours, à des dates différentes." in prompt
+        assert "Dernier achat : 2026-12-20. Rendu public : 2026-12-22. Plus gros acheteurs : Jane Doe (CEO) : 500000 dollars, le 2026-12-20." in prompt
         assert "achat de dirigeants" in prompt
         return json.dumps({
             "manque": "", "limites": [], "faits": [{"texte": "R", "sources": [1]}],
@@ -827,4 +877,4 @@ def test_sans_large_rapport_inchange_avec_monde_et_investisseurs_vides():
                            "monde": [{"domaine": "climat", "texte": "Ignoré sans large.", "sources": [1]}]})
 
     r = radar.rechercher("Bilan ?", collecte(), repondre=modele, complements=0)
-    assert r["monde"] == [] and r["investisseurs"] == [] and r["faits"][0]["texte"] == "Bilan"
+    assert r["monde"] == [] and r["investisseurs"] == [] and r["corrections"] == [] and r["faits"][0]["texte"] == "Bilan"

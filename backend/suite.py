@@ -70,7 +70,7 @@ def baliser(nom: str, donnees) -> str:
 
 
 def adresses(rapport: dict, echanges: list) -> set[str]:
-    return ({u for x in [*rapport["faits"], *rapport["pistes"], *rapport.get("relations", []), *rapport.get("monde", []), *echanges] for u in x.get("sources", [])}
+    return ({u for x in [*rapport["faits"], *rapport["pistes"], *rapport.get("relations", []), *rapport.get("monde", []), *rapport.get("corrections", []), *echanges] for u in x.get("sources", [])}
             | {x["url"] for x in rapport.get("investisseurs", []) if isinstance(x.get("url"), str)})
 
 
@@ -93,7 +93,7 @@ def demander(dossier: Path, question: str, repondre=claude.repondre) -> dict:
         def envoyer(session: str, reprendre: bool) -> dict:
             debut = "" if reprendre else "\n".join([
                 CONSIGNE.format(langue=textes.langue(textes.langue_choisie())["nom"].lower(), courtier=f"Son courtier est {reglages.actuels().courtier}." if reglages.actuels().courtier else ""),
-                baliser("rapport", {**{k: rapport[k] for k in ("date", "faits", "pistes", "limites")}, "avis": rapport.get("avis", ""), "relations": rapport.get("relations", []), "monde": rapport.get("monde", []), "investisseurs": rapport.get("investisseurs", [])}),
+                baliser("rapport", {**{k: rapport[k] for k in ("date", "faits", "pistes", "limites")}, "avis": rapport.get("avis", ""), "relations": rapport.get("relations", []), "monde": rapport.get("monde", []), "investisseurs": rapport.get("investisseurs", []), "corrections": rapport.get("corrections", [])}),
                 *([baliser("discussion", [{k: e[k] for k in ("question", "texte", "date")} for e in echanges])] if echanges else [])]) + "\n"
             trouvees: set[str] = set()
             r = extraire_json(repondre(debut + demande, modele=modele, delai=150, outils="WebSearch,WebFetch", usage=usage,

@@ -95,3 +95,12 @@ def test_avis_radar_est_transmis_si_present(tmp_path):
     (tmp_path / "radar.json").write_text(json.dumps({**RAPPORT, "avis": "Je reste prudente."}), encoding="utf-8")
     suite.demander(tmp_path, "question", repondre)
     assert '"avis":"Je reste prudente."' in appels[0][0]
+
+
+def test_corrections_transmises_et_sources_permises(tmp_path):
+    corrections = [{"sujet": "TSMC", "texte": "Date corrigée.", "sources": ["https://src.test/corr"]}]
+    repondre, appels = poser(tmp_path, {"texte": "Réponse.", "sources": ["https://src.test/corr"]})
+    (tmp_path / "radar.json").write_text(json.dumps({**RAPPORT, "corrections": corrections}), encoding="utf-8")
+    e = suite.demander(tmp_path, "question", repondre)
+    assert '"corrections":[{' in appels[0][0] and "Date corrigée." in appels[0][0]
+    assert e["sources"] == ["https://src.test/corr"]

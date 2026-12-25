@@ -92,7 +92,7 @@ def enqueter(r, question: str) -> dict | None:
     reponse, *faits = rapport["faits"]
     r.j("radar", "veille", reponse["texte"], sources=reponse["sources"], preuve=reponse.get("preuve", ""), faits=faits, pistes=rapport["pistes"], limites=rapport["limites"], avis=rapport.get("avis", ""),
         relations=rapport.get("relations", []), signaux=[{"titre": s["titre"], "sources": s["urls"][:1]} for s in rapport.get("signaux", [])],
-        monde=rapport.get("monde", []), investisseurs=rapport.get("investisseurs", []))
+        monde=rapport.get("monde", []), investisseurs=rapport.get("investisseurs", []), corrections=rapport.get("corrections", []))
     return rapport
 
 
@@ -243,6 +243,7 @@ def chasser(r, question: str, montant: float | None, consignes: str, encoder, re
                        "avis_radar": re.split(r"(?<=[.!?])\s+", avis) if (avis := rapport.get("avis", "").strip()) else [],
                        "relations": [{k: v for k, v in x.items() if k != "sources"} for x in rapport.get("relations", [])],
                        "monde": [{k: x[k] for k in ("domaine", "texte") if x.get(k)} for x in rapport.get("monde", [])],
+                       "corrections": [{k: x[k] for k in ("sujet", "texte") if x.get(k)} for x in rapport.get("corrections", [])],
                        "achats_dirigeants": [{k: x[k] for k in ("entreprise", "ticker", "personnes", "montant_usd", "date_publique") if k in x} for x in rapport.get("investisseurs", [])],
                        "entreprises": {t: {**tableau[t], "recherche": recherches[t]} for t in finalistes}}
             donnees = encoder(reduire(donnees))

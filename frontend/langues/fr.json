@@ -294,6 +294,8 @@
     "etape_reponse": "Ma réponse",
     "etape_a_savoir": "À savoir",
     "radar_avis_titre": "La conclusion de Radar",
+    "radar_corrections": "Corrigé après vérification",
+    "radar_correction": "Correction : {texte}",
     "radar_monde": "Le monde en ce moment",
     "radar_investisseurs": "Ce que les dirigeants ach\u00e8tent",
     "radar_investisseurs_note": "Un achat montre une confiance, sans garantir une hausse.",

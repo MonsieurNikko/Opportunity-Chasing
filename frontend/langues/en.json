@@ -294,6 +294,8 @@
     "etape_reponse": "My answer",
     "etape_a_savoir": "Good to know",
     "radar_avis_titre": "Radar's conclusion",
+    "radar_corrections": "Corrected after checking",
+    "radar_correction": "Correction: {texte}",
     "radar_monde": "The world right now",
     "radar_investisseurs": "What insiders are buying",
     "radar_investisseurs_note": "A purchase shows confidence, without guaranteeing a rise.",

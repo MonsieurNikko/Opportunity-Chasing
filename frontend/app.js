@@ -168,8 +168,16 @@ function montrerRadar(l, ev, reponse) {
   const preuve = ['officiel', 'deux_sources', 'non_confirme'].includes(ev.preuve) ? t(`radar_preuve_${ev.preuve}`) : '';
   $('radar-preuve').textContent = preuve; $('radar-preuve').hidden = !preuve;
   ecrireSources(sourcesRadar(ev.sources), $('radar-sources'));
-  for (const id of ['radar-pistes', 'radar-monde', 'radar-evenements', 'radar-relations', 'radar-investisseurs', 'radar-investisseurs-autres', 'radar-signaux', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
+  for (const id of ['radar-pistes', 'radar-corrections', 'radar-monde', 'radar-evenements', 'radar-relations', 'radar-investisseurs', 'radar-investisseurs-autres', 'radar-signaux', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
   const avis = $('radar-avis'); $('radar-avis-texte').textContent = typeof ev.avis === 'string' ? ev.avis : ''; avis.hidden = !$('radar-avis-texte').textContent;
+  for (const c of ev.corrections ?? []) {
+    const li = element('li', '', $('radar-corrections'));
+    element('b', c.sujet, li);
+    element('p', c.texte, li);
+    const sources = element('div', '', li); sources.className = 'sources';
+    ecrireSources(sourcesRadar(c.sources), sources);
+  }
+  $('radar-titre-corrections').hidden = !ev.corrections?.length;
   for (const m of ev.monde ?? []) {
     const li = element('li', '', $('radar-monde'));
     element('b', m.domaine ? m.domaine[0].toUpperCase() + m.domaine.slice(1) : '', li);
@@ -206,6 +214,7 @@ function montrerRadar(l, ev, reponse) {
     if (chiffres.length) element('p', chiffres.join(' · '), li);
     if (typeof p.pourquoi === 'string' && p.pourquoi) element('p', p.pourquoi, li);
     if (typeof p.risque === 'string' && p.risque) element('p', t('radar_risque', { risque: p.risque }), li);
+    if (typeof p.correction === 'string' && p.correction) element('p', t('radar_correction', { texte: p.correction }), li);
     const jour = dateCourte(p.date);
     element('p', jour ? [t('radar_date', { date: jour }), typeof p.evenement === 'string' ? p.evenement : ''].filter(Boolean).join('. ') : t('radar_date_inconnue'), li);
     const sources = element('div', '', li); sources.className = 'sources';
@@ -223,6 +232,7 @@ function montrerRadar(l, ev, reponse) {
     }
     if (!titre) element('p', f.texte, li);
     if (titre && ['officiel', 'deux_sources', 'non_confirme'].includes(f.preuve)) element('p', t(`radar_preuve_${f.preuve}`), li);
+    if (typeof f.correction === 'string' && f.correction) element('p', t('radar_correction', { texte: f.correction }), li);
     const sources = element('div', '', li); sources.className = 'sources';
     ecrireSources(sourcesRadar(f.sources), sources);
   }
@@ -290,8 +300,8 @@ function viderRadar() {
   questionRadar = null;
   $('radar').hidden = true; $('radar-portee').textContent = ''; $('radar-reponse').textContent = '';
   $('radar-reponse').hidden = false; $('radar-preuve').textContent = ''; $('radar-preuve').hidden = true;
-  for (const id of ['radar-sources', 'radar-pistes', 'radar-monde', 'radar-evenements', 'radar-relations', 'radar-investisseurs', 'radar-investisseurs-autres', 'radar-signaux', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
-  $('radar-avis').hidden = $('radar-lus').hidden = $('radar-titre-monde').hidden = $('radar-titre-relations').hidden = $('radar-titre-evenements').hidden = $('radar-titre-investisseurs').hidden = $('radar-investisseurs-note').hidden = $('radar-investisseurs-suite').hidden = $('radar-titre-pistes').hidden = true; $('radar-avis-texte').textContent = ''; $('radar-titre-limites').hidden = true; $('radar-tout').hidden = true;
+  for (const id of ['radar-sources', 'radar-pistes', 'radar-corrections', 'radar-monde', 'radar-evenements', 'radar-relations', 'radar-investisseurs', 'radar-investisseurs-autres', 'radar-signaux', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
+  $('radar-avis').hidden = $('radar-titre-corrections').hidden = $('radar-lus').hidden = $('radar-titre-monde').hidden = $('radar-titre-relations').hidden = $('radar-titre-evenements').hidden = $('radar-titre-investisseurs').hidden = $('radar-investisseurs-note').hidden = $('radar-investisseurs-suite').hidden = $('radar-titre-pistes').hidden = true; $('radar-avis-texte').textContent = ''; $('radar-titre-limites').hidden = true; $('radar-tout').hidden = true;
   $('radar-suite').hidden = true; $('radar-modele').textContent = '';
   $('radar-echanges').replaceChildren(); $('radar-question').value = ''; $('radar-statut').textContent = '';
   $('radar-demander').disabled = $('radar-question').readOnly = false;

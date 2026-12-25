@@ -214,6 +214,7 @@ def test_les_equipes_recoivent_avis_preuves_et_relations(tmp_path):
         return r | {"avis": "Fret porteur.", "relations": [{"titre": "Eau et fret", "statut": "hypothese", "sources": ["https://x.test/r"]}],
                     "signaux": [{"titre": "S", "urls": ["https://x.test/1", "https://x.test/2"]}],
                     "monde": [{"domaine": "energie", "texte": "Le petrole monte.", "sources": ["https://x.test/m"]}],
+                    "corrections": [{"sujet": "BBB", "texte": "Date ajustée.", "sources": ["https://x.test/corr"]}],
                     "investisseurs": [{"ticker": "BBB", "entreprise": "Societe BBB", "industrie": "Tech", "personnes": 3, "montant_usd": 500000,
                                        "date_operation": "2026-12-20", "date_publique": "2026-12-22", "noms": [{"nom": "Alice", "poste": "CEO", "montant_usd": 500000, "date": "2026-12-20"}],
                                        "url": "https://sec.gov/bbb"}]}
@@ -222,11 +223,12 @@ def test_les_equipes_recoivent_avis_preuves_et_relations(tmp_path):
     vu = next(e for e in evs if e["type"] == "radar")
     assert vu["avis"] == "Fret porteur." and vu["relations"][0]["statut"] == "hypothese" and vu["signaux"] == [{"titre": "S", "sources": ["https://x.test/1"]}]
     assert vu["monde"][0]["domaine"] == "energie" and vu["investisseurs"][0]["ticker"] == "BBB"
+    assert vu["corrections"] == [{"sujet": "BBB", "texte": "Date ajustée.", "sources": ["https://x.test/corr"]}]
     appel = next(e for e in evs if e["type"] == "appel")
     assert (appel["ia"], appel["entree"], appel["sortie"]) == ("claude/opus", 109, 13)
     finale = next(p for _, p in prompts if "Finalistes" in p)
-    assert all(x in finale for x in ("Fret porteur.", "Eau et fret", "non_confirme", "Le petrole monte.", "achats_dirigeants", "500000"))
-    assert "https://x.test/m" not in finale and "https://sec.gov/bbb" not in finale
+    assert all(x in finale for x in ("Fret porteur.", "Eau et fret", "non_confirme", "Le petrole monte.", "Date ajustée.", "achats_dirigeants", "500000"))
+    assert "https://x.test/m" not in finale and "https://sec.gov/bbb" not in finale and "https://x.test/corr" not in finale
 
 
 def test_avis_radar_long_en_plusieurs_phrases_arrive_entier(tmp_path):
