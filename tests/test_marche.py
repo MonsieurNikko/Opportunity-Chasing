@@ -253,6 +253,21 @@ def test_snapshot_variation_annuelle_yahoo_sans_dividendes(monkeypatch):
     assert marche.snapshot("TTE.PA")["rendement_12m_pct"] is None
 
 
+def test_snapshot_crypto_sans_variation_yahoo_reprend_historique(monkeypatch):
+    df = _faire_df(400)
+
+    class Ticker:
+        info = {"currency": "USD", "quoteType": "CRYPTOCURRENCY"}
+
+        def history(self, **options):
+            return df
+
+    monkeypatch.setattr(marche.yf, "Ticker", lambda _: Ticker())
+    resultat = marche.snapshot("BTC-USD")
+    attendu = marche.calculer_metriques_historique(df, est_crypto=True)["rendement_12m_pct"]
+    assert resultat["rendement_12m_pct"] == attendu
+
+
 def test_metriques_derniere_barre_conservee_avant_ouverture() -> None:
     df = _faire_df(40, debut="2025-01-01", volume=1000.0)
     df.iloc[-1, df.columns.get_loc("Volume")] = 2500.0

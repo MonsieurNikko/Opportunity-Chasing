@@ -44,6 +44,24 @@ def test_session_effacee_repart_du_rapport_et_des_echanges(tmp_path):
     assert suite.lire(tmp_path)["session"] == session
 
 
+@pytest.mark.parametrize("sources", [1, True, "texte"])
+def test_sources_non_listees_ignorees(tmp_path, sources):
+    repondre, _ = poser(tmp_path, {"texte": "Réponse.", "sources": sources})
+    assert suite.demander(tmp_path, "question", repondre)["sources"] == []
+
+
+def test_courtier_dans_consigne_seulement_si_renseigne(tmp_path, monkeypatch):
+    repondre, appels = poser(tmp_path, {"texte": "Réponse."})
+    suite.demander(tmp_path, "question", repondre)
+    assert "Son courtier est Trade Republic." in appels[0][0]
+    (tmp_path / "suite.json").unlink()
+    actuel = suite.reglages.actuels()
+    monkeypatch.setattr(suite.reglages, "actuels", lambda: type(actuel)(actuel.langue, actuel.local, actuel.delai_outils, actuel.equipes, actuel.devise, ""))
+    repondre, appels = poser(tmp_path, {"texte": "Réponse."})
+    suite.demander(tmp_path, "question", repondre)
+    assert "Son courtier est" not in appels[0][0]
+
+
 @pytest.mark.parametrize("panne", [EchecCommande("quota épuisé", ""), {"texte": "voir https://x.test"}, {"texte": 3}])
 def test_une_panne_ne_garde_rien_et_libere_radar(tmp_path, panne):
     repondre, appels = poser(tmp_path, panne)
