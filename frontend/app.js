@@ -150,6 +150,8 @@ async function parler(l, acteur, texte, instantane, cible) {
 let pisteParTicker = new Map();
 const site = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
 const pourcent = v => new Intl.NumberFormat(langue, { style: 'percent', signDisplay: 'always', maximumFractionDigits: 0 }).format(v / 100);
+const dateCourte = d => /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d))
+  ? new Date(d).toLocaleDateString(langue, { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }) : '';
 // Une source par site. Les chiffres viennent de Yahoo, ajouté en dernier.
 function sourcesRadar(urls, yahoo) {
   const candidates = (Array.isArray(urls) ? urls : []).map(url => ({ url, titre: site(url) }));
@@ -163,9 +165,33 @@ function sourcesRadar(urls, yahoo) {
 }
 function montrerRadar(l, ev, reponse) {
   $('radar-reponse').textContent = reponse;
+  const preuve = ['officiel', 'deux_sources', 'non_confirme'].includes(ev.preuve) ? t(`radar_preuve_${ev.preuve}`) : '';
+  $('radar-preuve').textContent = preuve; $('radar-preuve').hidden = !preuve;
   ecrireSources(sourcesRadar(ev.sources), $('radar-sources'));
-  $('radar-pistes').replaceChildren(); $('radar-evenements').replaceChildren(); $('radar-relations').replaceChildren(); $('radar-signaux').replaceChildren(); $('radar-faits').replaceChildren(); $('radar-limites').replaceChildren();
+  for (const id of ['radar-pistes', 'radar-monde', 'radar-evenements', 'radar-relations', 'radar-investisseurs', 'radar-investisseurs-autres', 'radar-signaux', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
   const avis = $('radar-avis'); $('radar-avis-texte').textContent = typeof ev.avis === 'string' ? ev.avis : ''; avis.hidden = !$('radar-avis-texte').textContent;
+  for (const m of ev.monde ?? []) {
+    const li = element('li', '', $('radar-monde'));
+    element('b', m.domaine ? m.domaine[0].toUpperCase() + m.domaine.slice(1) : '', li);
+    element('p', m.texte, li);
+    const sources = element('div', '', li); sources.className = 'sources';
+    ecrireSources(sourcesRadar(m.sources), sources);
+  }
+  $('radar-titre-monde').hidden = !ev.monde?.length;
+  const achats = ev.investisseurs ?? [];
+  for (const [i, a] of achats.entries()) {
+    const li = element('li', '', $(i < 5 ? 'radar-investisseurs' : 'radar-investisseurs-autres'));
+    element('b', `${a.entreprise} (${a.ticker})`, li);
+    const montant = Number.isFinite(a.montant_usd) ? new Intl.NumberFormat(langue, { maximumFractionDigits: 0 }).format(a.montant_usd) : '';
+    element('p', t('radar_achat_phrase', { personnes: a.personnes ?? '', montant, date: dateCourte(a.date_operation), publique: dateCourte(a.date_publique) }), li);
+    const noms = Array.isArray(a.noms) ? a.noms.map(n => n?.poste ? `${n.nom} (${n.poste})` : n?.nom).filter(Boolean).join(', ') : '';
+    if (noms) element('p', noms, li);
+    const sources = element('div', '', li); sources.className = 'sources';
+    ecrireSources(sourcesRadar(a.url ? [a.url] : []), sources);
+  }
+  $('radar-titre-investisseurs').hidden = $('radar-investisseurs-note').hidden = !achats.length;
+  $('radar-investisseurs-suite').hidden = achats.length <= 5;
+  if (achats.length > 5) $('radar-investisseurs-plus').textContent = t('radar_investisseurs_plus', { n: achats.length - 5 });
   pisteParTicker = new Map();
   for (const p of ev.pistes) {
     const li = element('li', '', $('radar-pistes')), c = p.chiffres && typeof p.chiffres === 'object' ? p.chiffres : {};
@@ -180,7 +206,7 @@ function montrerRadar(l, ev, reponse) {
     if (chiffres.length) element('p', chiffres.join(' · '), li);
     if (typeof p.pourquoi === 'string' && p.pourquoi) element('p', p.pourquoi, li);
     if (typeof p.risque === 'string' && p.risque) element('p', t('radar_risque', { risque: p.risque }), li);
-    const jour = /^\d{4}-\d\d-\d\d$/.test(p.date) && !Number.isNaN(Date.parse(p.date)) ? new Date(p.date).toLocaleDateString(langue, { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    const jour = dateCourte(p.date);
     element('p', jour ? [t('radar_date', { date: jour }), typeof p.evenement === 'string' ? p.evenement : ''].filter(Boolean).join('. ') : t('radar_date_inconnue'), li);
     const sources = element('div', '', li); sources.className = 'sources';
     ecrireSources(sourcesRadar(p.sources, c.source), sources);
@@ -263,9 +289,9 @@ let questionRadar = null;   // la question en attente ; « Arrêter » coupe la 
 function viderRadar() {
   questionRadar = null;
   $('radar').hidden = true; $('radar-portee').textContent = ''; $('radar-reponse').textContent = '';
-  $('radar-reponse').hidden = false;
-  for (const id of ['radar-sources', 'radar-pistes', 'radar-evenements', 'radar-relations', 'radar-signaux', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
-  $('radar-avis').hidden = $('radar-lus').hidden = $('radar-titre-relations').hidden = $('radar-titre-evenements').hidden = $('radar-titre-pistes').hidden = true; $('radar-avis-texte').textContent = ''; $('radar-titre-limites').hidden = true; $('radar-tout').hidden = true;
+  $('radar-reponse').hidden = false; $('radar-preuve').textContent = ''; $('radar-preuve').hidden = true;
+  for (const id of ['radar-sources', 'radar-pistes', 'radar-monde', 'radar-evenements', 'radar-relations', 'radar-investisseurs', 'radar-investisseurs-autres', 'radar-signaux', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
+  $('radar-avis').hidden = $('radar-lus').hidden = $('radar-titre-monde').hidden = $('radar-titre-relations').hidden = $('radar-titre-evenements').hidden = $('radar-titre-investisseurs').hidden = $('radar-investisseurs-note').hidden = $('radar-investisseurs-suite').hidden = $('radar-titre-pistes').hidden = true; $('radar-avis-texte').textContent = ''; $('radar-titre-limites').hidden = true; $('radar-tout').hidden = true;
   $('radar-suite').hidden = true; $('radar-modele').textContent = '';
   $('radar-echanges').replaceChildren(); $('radar-question').value = ''; $('radar-statut').textContent = '';
   $('radar-demander').disabled = $('radar-question').readOnly = false;

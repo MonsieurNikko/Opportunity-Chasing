@@ -36,15 +36,18 @@ def main() -> None:
     dossier = radar.preparer(a.question, brute)  # le même pour tous : seul le modèle varie
 
     if a.large:
-        from backend.outils import collecte
+        from backend.outils import collecte, investisseurs as inv_mod
         lue = a.dossier / "large.json"
         large = json.loads(lue.read_text(encoding="utf-8")) if lue.exists() else collecte.choisir(collecte.collecter_large()["elements"])
         lue.write_text(json.dumps(large, ensure_ascii=False), encoding="utf-8")
+        lu_inv = a.dossier / "investisseurs.json"
+        inv = json.loads(lu_inv.read_text(encoding="utf-8")) if lu_inv.exists() else inv_mod.collecter()["lignes"]
+        lu_inv.write_text(json.dumps(inv, ensure_ascii=False), encoding="utf-8")
 
     def essai(n: int):
         debut = time.monotonic()
         try:
-            r = radar.rechercher(a.question, dossier, **({"large": large, "complements": 0} if a.large else {"synthese_web": True}))
+            r = radar.rechercher(a.question, dossier, **({"large": large, "investisseurs": inv, "complements": 0} if a.large else {"synthese_web": True}))
         except Exception as e:
             print(f"essai {n} : {e}", file=sys.stderr)
             return None

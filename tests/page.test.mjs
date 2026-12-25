@@ -539,6 +539,42 @@ test('un ancien événement radar sans signaux ni relations ne plante pas', asyn
   const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, ancien, fin]) }, id);
   assert.equal(ids.radar.hidden, false);
   assert.equal(ids['radar-tout'].hidden, true);
+  assert.equal(ids['radar-preuve'].hidden, true);
+  assert.equal(ids['radar-titre-monde'].hidden, true);
+  assert.equal(ids['radar-titre-investisseurs'].hidden, true);
+  assert.equal(ids['radar-investisseurs-note'].hidden, true);
+  assert.equal(ids['radar-investisseurs-suite'].hidden, true);
+});
+
+test('Radar affiche preuve principale, monde et achats de dirigeants (5 visibles puis details)', async contexte => {
+  const achat = i => ({
+    ticker: `T${i}`, entreprise: `Societe ${i}`, industrie: 'Tech', personnes: 2, montant_usd: 1250000,
+    date_operation: '2026-12-20', date_publique: '2026-12-22',
+    noms: [{ nom: `Alice ${i}`, poste: 'CEO', montant_usd: 1250000, date: '2026-12-20' }],
+    url: `https://sec.gov/t${i}`
+  });
+  const rapport = {
+    ...rapportRadar, preuve: 'deux_sources',
+    monde: [{ domaine: 'energie', texte: 'Le petrole monte.', sources: ['https://www.reuters.com/e'] }],
+    investisseurs: Array.from({ length: 6 }, (_, i) => achat(i + 1))
+  };
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, rapport, fin]) }, id);
+  assert.equal(ids['radar-preuve'].hidden, false);
+  assert.equal(ids['radar-preuve'].textContent, 'Confirmé par deux sources');
+  assert.equal(ids['radar-titre-monde'].hidden, false);
+  assert.equal(ids['radar-monde'].children[0].children[0].textContent, 'Energie');
+  assert.equal(ids['radar-monde'].children[0].children[1].textContent, 'Le petrole monte.');
+  assert.equal(ids['radar-titre-investisseurs'].hidden, false);
+  assert.equal(ids['radar-investisseurs-note'].hidden, false);
+  assert.equal(ids['radar-investisseurs'].children.length, 5);
+  assert.equal(ids['radar-investisseurs-suite'].hidden, false);
+  assert.equal(ids['radar-investisseurs-plus'].textContent, 'Voir les 1 autres achats');
+  assert.equal(ids['radar-investisseurs-autres'].children.length, 1);
+  const premier = ids['radar-investisseurs'].children[0];
+  assert.equal(premier.children[0].textContent, 'Societe 1 (T1)');
+  assert.match(premier.children[1].textContent, /2 personnes ont acheté pour 1[\s\u202f]250[\s\u202f]000 dollars\. Dernier achat le 20 décembre 2026, rendu public le 22 décembre 2026\./);
+  assert.equal(premier.children[2].textContent, 'Alice 1 (CEO)');
+  assert.equal(premier.children[3].children[1].children[0].textContent, 'sec.gov');
 });
 
 test('après suppression, le focus suit la position de la ligne puis le titre', async contexte => {

@@ -42,15 +42,18 @@ def radar_reel(question: str, cherche) -> dict:
     """Import ici : seules les questions sans entreprise nommée paient le chargement de Radar."""
     from backend import radar
     if not radar.termes_question(question):  # question large : tout le monde, puis les liens entre domaines
-        from backend.outils import collecte as large
-        lue = large.collecter_large()
+        from backend.outils import collecte as large, investisseurs
+        with ThreadPoolExecutor(2) as ex:
+            t_inv = ex.submit(investisseurs.collecter)
+            lue = large.collecter_large()
+            inv = t_inv.result()
         try:
             large.archiver(lue["elements"])
         except OSError as e:  # l'archive sert plus tard : disque plein ou fichier ouvert n'arrête pas la recherche
             print(f"archive : {e}", file=sys.stderr)
         if signaux := large.choisir(lue["elements"]):
             cherche()
-            return radar.rechercher(question, radar.reperes_seuls(lue), complements=0, large=signaux)
+            return radar.rechercher(question, radar.reperes_seuls(lue), complements=0, large=signaux, investisseurs=inv["lignes"])
     collecte = radar.preparer(question, radar.collecter())
     cherche()
     return radar.rechercher(question, collecte, synthese_web=True)
@@ -88,7 +91,8 @@ def enqueter(r, question: str) -> dict | None:
     r.ranger("radar", rapport)
     reponse, *faits = rapport["faits"]
     r.j("radar", "veille", reponse["texte"], sources=reponse["sources"], preuve=reponse.get("preuve", ""), faits=faits, pistes=rapport["pistes"], limites=rapport["limites"], avis=rapport.get("avis", ""),
-        relations=rapport.get("relations", []), signaux=[{"titre": s["titre"], "sources": s["urls"][:1]} for s in rapport.get("signaux", [])])
+        relations=rapport.get("relations", []), signaux=[{"titre": s["titre"], "sources": s["urls"][:1]} for s in rapport.get("signaux", [])],
+        monde=rapport.get("monde", []), investisseurs=rapport.get("investisseurs", []))
     return rapport
 
 
@@ -238,6 +242,8 @@ def chasser(r, question: str, montant: float | None, consignes: str, encoder, re
             donnees = {"contexte": [{k: f[k] for k in ("titre", "passe", "texte", "futur", "effets", "preuve") if f.get(k)} for f in rapport["faits"]],
                        "avis_radar": re.split(r"(?<=[.!?])\s+", avis) if (avis := rapport.get("avis", "").strip()) else [],
                        "relations": [{k: v for k, v in x.items() if k != "sources"} for x in rapport.get("relations", [])],
+                       "monde": [{k: x[k] for k in ("domaine", "texte") if x.get(k)} for x in rapport.get("monde", [])],
+                       "achats_dirigeants": [{k: x[k] for k in ("entreprise", "ticker", "personnes", "montant_usd", "date_publique") if k in x} for x in rapport.get("investisseurs", [])],
                        "entreprises": {t: {**tableau[t], "recherche": recherches[t]} for t in finalistes}}
             donnees = encoder(reduire(donnees))
             choix, echanges = debattre(r, consignes, q, donnees, finalistes, noms, sure) if r.debattre else ({}, "{}")

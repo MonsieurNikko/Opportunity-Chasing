@@ -68,9 +68,10 @@ h2 { font-size: clamp(1.9rem, 2.7vw, 2.75rem); line-height: 1.04; letter-spacing
 #radar #radar-portee { margin-top: .3rem; color: var(--doux); }
 #radar #radar-reponse { margin-top: .6rem; color: var(--clair); line-height: 1.42; text-wrap: pretty; overflow-wrap: anywhere; }
 #radar ul { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .9rem; }
-#radar #radar-pistes, #radar #radar-evenements, #radar #radar-relations { margin-top: 1.4rem; gap: 1.8rem; }
-#radar-pistes > li > b, #radar-evenements > li > b, #radar-relations > li > b { font-size: 1.1875rem; }
-#radar-pistes > li > p, #radar-evenements > li > p, #radar-relations > li > p { margin-top: .4rem; }
+#radar #radar-pistes, #radar #radar-monde, #radar #radar-evenements, #radar #radar-relations, #radar #radar-investisseurs, #radar #radar-investisseurs-autres { margin-top: 1.4rem; gap: 1.8rem; }
+#radar-pistes > li > b, #radar-monde > li > b, #radar-evenements > li > b, #radar-relations > li > b, #radar-investisseurs > li > b, #radar-investisseurs-autres > li > b { font-size: 1.1875rem; }
+#radar-pistes > li > p, #radar-monde > li > p, #radar-evenements > li > p, #radar-relations > li > p, #radar-investisseurs > li > p, #radar-investisseurs-autres > li > p { margin-top: .4rem; }
+#radar-preuve, #radar-investisseurs-note { margin-top: .4rem; color: var(--doux); }
 #radar-pistes .raison:empty { display: none; }
 #radar-pistes .raison { color: var(--clair); }
 #radar li p { color: var(--doux); line-height: 1.42; overflow-wrap: anywhere; }
