@@ -278,16 +278,22 @@ def rechercher(question, collecte, *, repondre=None, complements=2, synthese_web
         return "\n".join(lignes)
 
     def evaluer(avec_web=False):
-        instruction = ("Tu as accès au web, en deux temps. D'abord une vue large du sujet et de ses principaux acteurs. "
-                       "Ensuite, pour chaque entreprise retenue, ses nouvelles des 30 derniers jours : direction, enquêtes, "
-                       "justice, résultats. Un communiqué ancien peut être dépassé : garde l'état le plus récent. Pour les perspectives d'un secteur ou d'une entreprise, cherche "
+        instruction = ("Tu as accès au web. Cherche des événements, pas des entreprises. D'abord une vue large de ce qui se passe "
+                       "en ce moment sur le sujet. Ensuite, pour chaque événement retenu : ce qui l'a provoqué, son état le plus "
+                       "récent, les prochaines étapes datées et ce qui pourrait le faire tourner autrement. Déduis-en seulement après "
+                       "les entreprises qu'il touche, même peu connues. Pour chacune, vérifie juste qu'aucune nouvelle des 30 derniers "
+                       "jours ne contredit l'idée : résultats, enquête, justice, direction. Un communiqué ancien peut être dépassé : garde l'état le plus récent. Pour les perspectives d'un secteur ou d'une entreprise, cherche "
                        "aussi une source indépendante et un fait qui pourrait contredire le scénario dominant. "
                        "Si la question demande des échéances, cherche les jalons concrets annoncés et leur date. "
                        "Pour une nouvelle source web, cite son URL HTTPS exacte dans sources. "
                        "Pour les documents fournis, conserve leurs identifiants.") if avec_web else ""
         if mondiale:
-            instruction += (" Pour cette question mondiale, commence par les événements qui affectent "
-                            "plusieurs marchés ou secteurs. Vérifie la couverture de l'Amérique du Nord, "
+            instruction += (" Pour cette question mondiale, balaie d'abord tous les domaines, avec au moins une recherche "
+                            "pour chaque groupe : guerres, politique et lois ; économie, taux et énergie ; inventions, "
+                            "intelligence artificielle et science ; santé, climat et société ; cinéma, musique, jeux, art, "
+                            "sport et culture. Cherche ce qui vient de se passer et ce qui arrive bientôt. Garde les événements "
+                            "qui peuvent changer l'argent d'un domaine entier, pris dans au moins quatre groupes si les "
+                            "sources le permettent. Un groupe sans rien d'important se dit en une phrase dans limites. Vérifie la couverture de l'Amérique du Nord, "
                             "de l'Europe et de l'Asie, de l'inflation et des taux, du commerce, "
                             "de la réglementation, de la géopolitique et de l'énergie. "
                             "Les informations collectées sont des pistes partielles. Signale les lacunes dans "
@@ -320,16 +326,19 @@ dans manque. Laisse manque vide si aucun complément ne peut améliorer utilemen
 Le lecteur est un débutant qui s'intéresse à la bourse. Un secteur (la santé, l'énergie…) désigne ses entreprises cotées. Écarte une nouvelle qui ne peut pas toucher d'entreprise cotée. Pour un secteur, couvre ses principales entreprises, les bénéfices attendus, le niveau des prix en bourse et les risques. Donne aussi les grandes nouvelles des deux dernières semaines : autorisations, rachats, échecs.
 Place un fait sur le contexte général : dernière décision de la banque centrale, inflation, et ce que cela change pour ce secteur.
 Le lecteur ne voit pas les documents : ne parle jamais de dossier, de cours fournis ni de vérification à faire dans les faits, les pistes ou les limites. Mets cela dans manque. Un doute qui compte pour le lecteur se dit clairement dans limites.
-Le premier fait répond directement à la question, en deux ou trois phrases courtes : ce qui se passe, puis, s'il y a des pistes, celle que les sources appuient le mieux parmi celles étudiées, et pourquoi. Ne la présente pas comme la meilleure.
-Phrases courtes, mots simples, explique chaque terme technique. Une idée par phrase, 20 mots au plus, trois phrases au plus par fait et par champ d'une piste. Huit faits au plus : écarte ceux qui ne changent pas la conclusion.
+Le premier fait répond directement à la question, en deux ou trois phrases courtes : l'événement qui compte le plus, puis, s'il y a des pistes, l'entreprise touchée que les sources appuient le mieux parmi celles étudiées, et pourquoi. Ne la présente pas comme la meilleure. Il n'a que texte, preuve et sources.
+Les autres faits sont des événements en cours, du plus important au moins important pour les entreprises cotées. titre : l'événement en huit mots au plus. passe : ce qui l'a provoqué ou préparé, avec les dates. texte : où on en est aujourd'hui. futur : ce que tu attends et pour quand, puis le signe précis qui te donnerait tort. C'est ta prévision, pas un fait : dis « je m'attends à », sans pourcentage de chance ni objectif de cours inventé. Si l'avenir est trop incertain, dis les deux issues possibles. effets : ce que tu en déduis pour les domaines, celui qui pourrait en profiter et celui qui pourrait en souffrir, avec la raison (exemple : une IA qui crée des images peut aider les fabricants de puces et fragiliser les banques d'images).
+preuve, pour chaque fait, selon son affirmation la plus importante : "officiel" si un document officiel cité la dit, "deux_sources" si deux médias indépendants cités la disent chacun, sinon "non_confirme". Deux sites qui reprennent la même dépêche ne comptent que pour un.
+avis : ce que tu penses de l'ensemble, à la première personne, en quatre phrases au plus : le domaine qui te paraît porteur, celui qui te paraît fragile, ta confiance (faible, moyenne ou forte) avec sa raison, et ce qui te ferait changer d'avis.
+Phrases courtes, mots simples, explique chaque terme technique. Une idée par phrase, 20 mots au plus, deux phrases au plus par champ. Sept faits au plus : écarte ceux qui ne changent pas la conclusion.
 Pas de nom de molécule, d'essai ou de produit sans dire à quoi il sert. Une piste se comprend sans avoir lu les faits.
-Dates à part, deux chiffres au plus par fait et par champ d'une piste : garde ceux qui changent la conclusion et dis ce qu'ils veulent dire.
+Dates à part, deux chiffres au plus par champ : garde ceux qui changent la conclusion et dis ce qu'ils veulent dire.
 Une hausse ou une baisse prévue donne son niveau et sa date de départ, dans les faits, les pistes et les limites. Si l'entreprise n'a pas donné de chiffre, écris « sans chiffre annoncé ». Sinon ne la cite pas.
 Ne donne jamais le PER d'une entreprise précise, ni dans un fait ni dans une piste : le programme l'ajoute. Celui d'un secteur est utile.
 Au plus deux pistes par thème (l'intelligence artificielle, l'obésité, le pétrole…). Si plusieurs pistes dépendent du même thème, dis dans limites qu'elles peuvent baisser ensemble.
-Termine par zéro à cinq pistes : des entreprises cotées précises à regarder, jamais un fonds, reliées aux faits. ticker : symbole Yahoo Finance de la place principale, avec son suffixe (Sanofi : SAN.PA, car SAN est Santander ; ASML : ASML.AS ; Apple : AAPL) ; pour une entreprise d'Asie aussi cotée à New York, le symbole de New York (TSMC : TSM). Classe-les de la mieux à la moins bien appuyée par les sources. pourquoi : ce qui se passe maintenant, puis ce qui pourrait encore faire monter l'action, et si une forte hausse récente en tient peut-être déjà compte. risque : ce qui pourrait mal tourner. date : prochaine date connue au format AAAA-MM-JJ, sinon vide ; evenement : ce qui est prévu ce jour-là. Zéro piste est une bonne réponse si rien n'est solide. N'écris jamais d'acheter, de vendre ou d'attendre.
+Termine par zéro à cinq pistes : des entreprises cotées précises à regarder, jamais un fonds, déduites des événements. cause : le titre exact de l'événement qui la touche. ticker : symbole Yahoo Finance de la place principale, avec son suffixe (Sanofi : SAN.PA, car SAN est Santander ; ASML : ASML.AS ; Apple : AAPL) ; pour une entreprise d'Asie aussi cotée à New York, le symbole de New York (TSMC : TSM). Classe-les de la mieux à la moins bien appuyée par les sources. pourquoi : comment l'événement change ses ventes, ses coûts ou ses bénéfices, ce que tu attends pour elle, et si une forte hausse récente en tient peut-être déjà compte. risque : ce qui pourrait mal tourner. date : prochaine date connue au format AAAA-MM-JJ, sinon vide ; evenement : ce qui est prévu ce jour-là. Zéro piste est une bonne réponse si rien n'est solide. N'écris jamais d'acheter, de vendre ou d'attendre.
 Uniquement du JSON, sans URL dans le texte :
-{"faits":[{"texte":"...","sources":[1]}],"limites":["..."],"manque":"","pistes":[{"entreprise":"...","ticker":"...","pourquoi":"...","risque":"...","date":"","evenement":"...","sources":[1]}]}""" + "\n" + instruction,
+{"faits":[{"texte":"...","preuve":"officiel","sources":[1]},{"titre":"...","passe":"...","texte":"...","futur":"...","effets":"...","preuve":"deux_sources","sources":[1,2]}],"avis":"...","limites":["..."],"manque":"","pistes":[{"entreprise":"...","ticker":"...","cause":"...","pourquoi":"...","risque":"...","date":"","evenement":"...","sources":[1]}]}""" + "\n" + instruction,
                         en_lignes(),
                         "faits", "WebSearch,WebFetch" if avec_web else "")
         if (not isinstance(bilan["faits"], list) or not isinstance(bilan.get("manque"), str)
@@ -349,6 +358,11 @@ Uniquement du JSON, sans URL dans le texte :
                     return None
             return urls
 
+        def libre(texte):
+            """Texte facultatif : vide s'il contient une adresse ou un ordre d'achat."""
+            texte = nettoyer(texte) or ""
+            return "" if "://" in texte or ORDRE.search(texte) else texte
+
         faits, ecartes = {}, 0
         for fait in bilan["faits"]:
             if not isinstance(fait, dict) or not isinstance(fait.get("texte"), str):
@@ -363,13 +377,22 @@ Uniquement du JSON, sans URL dans le texte :
             if not fait["texte"].strip() or "://" in fait["texte"]:
                 raise ValueError("Texte du fait invalide")
             texte = " ".join(fait["texte"].split())
-            sources = faits.setdefault(texte, {})
-            sources.update(dict.fromkeys(urls))
+            if texte in faits:
+                faits[texte]["sources"] = list(dict.fromkeys(faits[texte]["sources"] + urls))
+                continue
+            preuve = fait.get("preuve") if fait.get("preuve") in ("officiel", "deux_sources") else "non_confirme"
+            # Python ne fait que rétrograder : compter les sites ne prouve pas qu'ils disent la même chose
+            sites = {urlsplit(u).hostname.removeprefix("www.") for u in urls} - {"news.google.com"}
+            if len(sites) < (2 if preuve == "deux_sources" else 1):
+                preuve = "non_confirme"
+            faits[texte] = dict({k: v for k in ("titre", "passe", "futur", "effets") if (v := libre(fait.get(k)))},
+                                texte=texte, preuve=preuve, sources=list(dict.fromkeys(urls)))
         if ecartes and not faits:
             raise ValueError("Source inconnue dans le résumé")
         if ecartes:
             bilan["limites"].append(f"Faits retirés car leur source n'a pas été retrouvée : {ecartes}.")
         pistes, retirees, tickers = [], 0, set()
+        titres = {f["titre"] for f in faits.values() if "titre" in f}
         brutes = bilan.get("pistes")
         for brute in brutes if isinstance(brutes, list) else []:
             if len(pistes) == 5:
@@ -391,17 +414,18 @@ Uniquement du JSON, sans URL dans le texte :
             if not jour or jour < date.today().isoformat():
                 jour, evenement = "", ""
             pistes.append(dict(entreprise=entreprise, ticker=ticker, pourquoi=pourquoi, risque=risque,
-                               date=jour, evenement=evenement or "", sources=list(dict.fromkeys(urls))))
+                               date=jour, evenement=evenement or "", sources=list(dict.fromkeys(urls)),
+                               **({"cause": cause} if (cause := nettoyer(brute.get("cause"))) in titres else {})))
         if retirees:
             bilan["limites"].append(f"Pistes retirées, faute de source ou de forme correcte : {retirees}.")
         manque = " ".join(bilan["manque"].split())
         if not faits and not manque:
             manque = borner_texte(question)
-        return dict(faits=[dict(texte=t, sources=list(s)) for t, s in faits.items()],
+        return dict(faits=list(faits.values()), avis=libre(bilan.get("avis")),
                     limites=bilan["limites"], manque=manque, pistes=pistes)
 
     bilan = (evaluer(avec_web=bool(complements)) if synthese_web else
-             evaluer() if documents else dict(faits=[], limites=[], manque=borner_texte(question), pistes=[]))
+             evaluer() if documents else dict(faits=[], limites=[], manque=borner_texte(question), pistes=[], avis=""))
     tentatives = set()
     for tour in range(0 if synthese_web else complements):
         manque = bilan["manque"]
@@ -454,7 +478,7 @@ Si rien n'est vérifiable, retourne une liste vide. Uniquement du JSON :
                 piste.update(date=chiffres["resultats"], evenement="Prochains résultats"
                              + (" (date estimée)" if chiffres["resultats_estimes"] else "")
                              + (f". Ensuite, le {piste['date']} : {piste['evenement']}" if piste["evenement"] else ""))
-    return dict(date=date.today().isoformat(), faits=bilan["faits"], pistes=bilan["pistes"],
+    return dict(date=date.today().isoformat(), faits=bilan["faits"], avis=bilan["avis"], pistes=bilan["pistes"],
                 a_verifier=bilan["manque"],  # pour l'équipe, pas pour le lecteur
                 limites=bilan["limites"] + limites,
                 collecte=dict(evenements_examines=evenements_examines, evenements_disponibles=len(agenda),

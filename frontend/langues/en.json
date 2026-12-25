@@ -279,6 +279,17 @@
     "hors_sujet": "Off topic",
     "aller_reponse": "Skip to the answer",
     "etape_reponse": "My answer",
-    "etape_a_savoir": "Good to know"
+    "etape_a_savoir": "Good to know",
+    "radar_avis_titre": "What Radar thinks",
+    "radar_evenements": "What is happening",
+    "radar_pistes_titre": "Companies affected",
+    "radar_cause": "Linked to: {cause}",
+    "radar_avant": "Before: {texte}",
+    "radar_maintenant": "Now: {texte}",
+    "radar_futur": "Next, according to Radar: {texte}",
+    "radar_effets": "Expected effect: {texte}",
+    "radar_preuve_officiel": "Confirmed by an official document",
+    "radar_preuve_deux_sources": "Confirmed by two sources",
+    "radar_preuve_non_confirme": "Not confirmed"
   }
 }

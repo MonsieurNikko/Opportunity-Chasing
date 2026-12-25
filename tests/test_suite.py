@@ -88,3 +88,10 @@ def test_discussions_avec_leur_modele(tmp_path):
     assert suite.demander(dossier, "a ?", repondre)["modele"] == "sonnet"
     (dossier / "radar.json").write_text(json.dumps({**RAPPORT, "appels": [{"modele": "opus"}]}), encoding="utf-8")
     assert suite.discussions(tmp_path) == [{"id": "20261225-000001", "question": "Où investir ?", "modele": "opus", "echanges": 1}]
+
+
+def test_avis_radar_est_transmis_si_present(tmp_path):
+    repondre, appels = poser(tmp_path, {"texte": "R?ponse."})
+    (tmp_path / "radar.json").write_text(json.dumps({**RAPPORT, "avis": "Je reste prudente."}), encoding="utf-8")
+    suite.demander(tmp_path, "question", repondre)
+    assert '"avis":"Je reste prudente."' in appels[0][0]

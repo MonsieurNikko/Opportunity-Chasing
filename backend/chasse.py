@@ -75,7 +75,7 @@ def enqueter(r, question: str) -> dict | None:
     r.j("repos", "veille")
     r.ranger("radar", rapport)
     reponse, *faits = rapport["faits"]
-    r.j("radar", "veille", reponse["texte"], sources=reponse["sources"], faits=faits, pistes=rapport["pistes"], limites=rapport["limites"])
+    r.j("radar", "veille", reponse["texte"], sources=reponse["sources"], preuve=reponse.get("preuve", ""), faits=faits, pistes=rapport["pistes"], limites=rapport["limites"], avis=rapport.get("avis", ""))
     return rapport
 
 
@@ -216,13 +216,14 @@ def chasser(r, question: str, montant: float | None, consignes: str, encoder, re
     connus = explication.nombres_connus([{"prix": x["prix"], "sante": x["sante"]} for x in tableau.values()])
     sure = lambda phrase: bool(phrase) and explication.chiffres_prouves(phrase, connus)
     raisons, retenu, finalistes, phrase, elu = {}, None, restantes, "", None
-    recherches = {t: {**{k: trouvees[t][k] for k in ("pourquoi", "risque", "date", "evenement")}, "liens": liens(trouvees[t]["sources"])} for t in restantes}
+    recherches = {t: {**{k: trouvees[t].get(k, "") for k in ("pourquoi", "risque", "date", "evenement", "cause")}, "liens": liens(trouvees[t]["sources"])} for t in restantes}
     raison_choix = textes.dire("ec_retenue")  # une seule en lice : rien à débattre
 
     if restantes:
         retenu, phrase = finalistes[0], pistes[finalistes[0]]
         if len(finalistes) > 1:
-            donnees = {"contexte": [f["texte"] for f in rapport["faits"]],
+            donnees = {"contexte": [{k: f[k] for k in ("titre", "passe", "texte", "futur", "effets", "preuve") if f.get(k)} for f in rapport["faits"]],
+                       "avis_radar": rapport.get("avis", ""),
                        "entreprises": {t: {**tableau[t], "recherche": recherches[t]} for t in finalistes}}
             donnees = encoder(reduire(donnees))
             choix, echanges = debattre(r, consignes, q, donnees, finalistes, noms, sure) if r.debattre else ({}, "{}")

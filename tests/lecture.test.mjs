@@ -63,3 +63,10 @@ test('accepte un rapport Radar et une étape « recherche », refuse une piste s
   assert.deepEqual(lot.valides.map(e => e.n), [6, 10]);
   assert.equal(lot.ignores.length, 3);
 });
+
+test('valide les champs facultatifs Radar seulement quand ce sont des textes', () => {
+  const base = { n: 1, t: 1, type: 'radar', acteur: 'veille', texte: '\u0052\u00e9ponse', faits: [{ texte: '\u00c9v\u00e9nement', sources: [], titre: 'D\u00e9cision' }], pistes: [{ entreprise: 'A', ticker: 'A', cause: 'D\u00e9cision' }], limites: [] };
+  assert.equal(lireLot([base], 0, acteurs).valides.length, 1);
+  for (const change of [{ avis: 2 }, { preuve: false }, { faits: [{ texte: 'x', futur: [] }] }, { pistes: [{ entreprise: 'A', ticker: 'A', cause: {} }] }])
+    assert.equal(lireLot([{ ...base, ...change }], 0, acteurs).valides.length, 0);
+});

@@ -26,7 +26,7 @@ def test_collecte_suffisante_sans_recherche_web(monkeypatch):
 
     monkeypatch.setattr(radar.claude, "repondre", modele)
     resultat = radar.rechercher("Quelles publications ?", collecte())
-    assert resultat["faits"] == [{"texte": "Bilan annoncé", "sources": ["https://exemple.fr/bilan"]}]
+    assert resultat["faits"][0]["preuve"] == "non_confirme" and resultat["faits"][0]["sources"] == ["https://exemple.fr/bilan"]
     assert len(appels) == 1 and not appels[0].get("outils")
 
 
@@ -552,3 +552,26 @@ def test_une_somme_a_placer_ne_mene_ni_au_livret_ni_aux_fonds(question, attendu)
     radar.rechercher(question, collecte(), repondre=lambda p, **o: prompts.append(p) or json.dumps(
         {"faits": [{"texte": "Bilan", "sources": [1]}], "limites": [], "manque": "", "pistes": []}), synthese_web=True)
     assert ("Ne propose ni livret" in prompts[0]) == attendu
+
+
+def test_preuve_rabais_sources_et_champs_facultatifs():
+    def lancer(preuve, sources):
+        def modele(prompt, **options):
+            options["sources"].update({"https://autre.fr/actualite", "https://news.google.com/article"})
+            return json.dumps({"faits": [{"texte": "?v?nement", "preuve": preuve, "sources": sources}],
+                               "pistes": [], "limites": [], "manque": ""})
+        return radar.rechercher("Quoi ?", collecte(), repondre=modele, synthese_web=True)["faits"][0]["preuve"]
+    assert lancer("deux_sources", [1]) == "non_confirme"
+    assert lancer("deux_sources", [1, "https://news.google.com/article"]) == "non_confirme"
+    assert lancer("mystere", [1]) == "non_confirme"
+
+
+def test_evenement_nettoie_futur_cause_inconnue_et_transmet_avis():
+    def modele(prompt, **options):
+        options["sources"].add("https://exemple.fr/communique")
+        return json.dumps({"faits": [{"titre": "Décision", "texte": "En cours", "futur": "Achetez maintenant",
+            "preuve": "officiel", "sources": [1]}], "avis": "Je reste prudente.", "limites": [], "manque": "",
+            "pistes": [piste(cause="Titre absent")]})
+    resultat = radar.rechercher("Quoi ?", collecte(), repondre=modele, synthese_web=True)
+    assert resultat["faits"] == [{"titre": "Décision", "texte": "En cours", "preuve": "officiel", "sources": ["https://exemple.fr/bilan"]}]
+    assert resultat["avis"] == "Je reste prudente." and "cause" not in resultat["pistes"][0]

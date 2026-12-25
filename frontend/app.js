@@ -164,11 +164,13 @@ function sourcesRadar(urls, yahoo) {
 function montrerRadar(l, ev, reponse) {
   $('radar-reponse').textContent = reponse;
   ecrireSources(sourcesRadar(ev.sources), $('radar-sources'));
-  $('radar-pistes').replaceChildren(); $('radar-faits').replaceChildren(); $('radar-limites').replaceChildren();
+  $('radar-pistes').replaceChildren(); $('radar-evenements').replaceChildren(); $('radar-faits').replaceChildren(); $('radar-limites').replaceChildren();
+  const avis = $('radar-avis'); $('radar-avis-texte').textContent = typeof ev.avis === 'string' ? ev.avis : ''; avis.hidden = !$('radar-avis-texte').textContent;
   pisteParTicker = new Map();
   for (const p of ev.pistes) {
     const li = element('li', '', $('radar-pistes')), c = p.chiffres && typeof p.chiffres === 'object' ? p.chiffres : {};
     element('b', p.entreprise, li);
+    if (typeof p.cause === 'string' && p.cause) element('p', t('radar_cause', { cause: p.cause }), li);
     const raison = element('p', '', li); raison.className = 'raison';  // vide jusqu'au choix des équipes
     const chiffres = [
       Number.isFinite(c.prix) && prixLocal(c.prix, c.devise),
@@ -184,9 +186,17 @@ function montrerRadar(l, ev, reponse) {
     ecrireSources(sourcesRadar(p.sources, c.source), sources);
     pisteParTicker.set(p.ticker, raison);
   }
+  const titres = ev.faits.some(f => typeof f.titre === 'string' && f.titre);
+  $('radar-titre-evenements').hidden = !titres; $('radar-titre-pistes').hidden = !titres;
   for (const f of ev.faits) {
-    const li = element('li', '', $('radar-faits'));
-    element('p', f.texte, li);
+    const titre = typeof f.titre === 'string' && f.titre;
+    const li = element('li', '', titre ? $('radar-evenements') : $('radar-faits'));
+    if (titre) element('b', f.titre, li);
+    for (const [cle, champ] of [['passe', 'avant'], ...(titre ? [['texte', 'maintenant']] : []), ['futur', 'futur'], ['effets', 'effets']]) {
+      if (typeof f[cle] === 'string' && f[cle]) element('p', t(`radar_${champ}`, { texte: f[cle] }), li);
+    }
+    if (!titre) element('p', f.texte, li);
+    if (titre && ['officiel', 'deux_sources', 'non_confirme'].includes(f.preuve)) element('p', t(`radar_preuve_${f.preuve}`), li);
     const sources = element('div', '', li); sources.className = 'sources';
     ecrireSources(sourcesRadar(f.sources), sources);
   }
@@ -235,7 +245,8 @@ function viderRadar() {
   questionRadar = null;
   $('radar').hidden = true; $('radar-portee').textContent = ''; $('radar-reponse').textContent = '';
   $('radar-reponse').hidden = false;
-  for (const id of ['radar-sources', 'radar-pistes', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
+  for (const id of ['radar-sources', 'radar-pistes', 'radar-evenements', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
+  $('radar-avis').hidden = $('radar-titre-evenements').hidden = $('radar-titre-pistes').hidden = true; $('radar-avis-texte').textContent = ''; $('radar-titre-limites').hidden = true; $('radar-tout').hidden = true;
   $('radar-suite').hidden = true; $('radar-modele').textContent = '';
   $('radar-echanges').replaceChildren(); $('radar-question').value = ''; $('radar-statut').textContent = '';
   $('radar-demander').disabled = $('radar-question').readOnly = false;

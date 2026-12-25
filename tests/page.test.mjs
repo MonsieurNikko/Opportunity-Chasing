@@ -477,3 +477,17 @@ test('un prix en pence (GBp) s’affiche en livres', async contexte => {
   const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, pence, fin]) }, id);
   assert.ok(ids.journal.children.some(li => /^Lloyds : 139,16\s£$/.test(li.children[1].textContent)));
 });
+
+test('Radar affiche les ' + '\u00e9v\u00e9nements titr\u00e9s, avis, preuves et causes', async contexte => {
+  const evenement = { titre: 'Décision', passe: 'Après le vote.', texte: 'Le port ferme.', futur: 'Il pourrait rouvrir.', effets: 'Le fret ralentit.', preuve: 'officiel', sources: ['https://www.lemonde.fr/a'] };
+  const rapport = { ...rapportRadar, avis: 'Je reste prudente.', faits: [evenement], pistes: [{ ...rapportRadar.pistes[0], cause: 'Décision' }] };
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, rapport, fin]) }, id);
+  assert.equal(ids['radar-avis'].hidden, false);
+  assert.equal(ids['radar-avis-texte'].textContent, 'Je reste prudente.');
+  assert.equal(ids['radar-titre-evenements'].hidden, false);
+  assert.equal(ids['radar-titre-pistes'].hidden, false);
+  assert.equal(ids['radar-evenements'].children[0].children[0].textContent, 'Décision');
+  assert.equal(ids['radar-evenements'].children[0].children[1].textContent, 'Avant : Après le vote.');
+  assert.equal(ids['radar-evenements'].children[0].children[5].textContent, 'Confirm\u00e9 par un document officiel');
+  assert.equal(ids['radar-pistes'].children[0].children[1].textContent, 'Li\u00e9 \u00e0 : Décision');
+});

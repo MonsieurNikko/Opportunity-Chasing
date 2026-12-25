@@ -279,6 +279,17 @@
     "hors_sujet": "Hors sujet",
     "aller_reponse": "Aller à la réponse",
     "etape_reponse": "Ma réponse",
-    "etape_a_savoir": "À savoir"
+    "etape_a_savoir": "À savoir",
+    "radar_avis_titre": "Ce que Radar en pense",
+    "radar_evenements": "Ce qui se passe",
+    "radar_pistes_titre": "Les entreprises touch\u00e9es",
+    "radar_cause": "Li\u00e9 \u00e0 : {cause}",
+    "radar_avant": "Avant : {texte}",
+    "radar_maintenant": "Maintenant : {texte}",
+    "radar_futur": "Ensuite, selon Radar : {texte}",
+    "radar_effets": "Effet attendu : {texte}",
+    "radar_preuve_officiel": "Confirm\u00e9 par un document officiel",
+    "radar_preuve_deux_sources": "Confirm\u00e9 par deux sources",
+    "radar_preuve_non_confirme": "Pas confirm\u00e9"
   }
 }
