@@ -623,6 +623,33 @@ async function chargerDiscussions(l) {
       const jour = new Date(d.id.slice(0, 8).replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3')).toLocaleDateString(langue, { timeZone: 'UTC', day: 'numeric', month: 'long' });
       element('span', [jour, d.modele && nomModele(d.modele), d.echanges > 0 && t(d.echanges === 1 ? 'nb_question' : 'nb_questions', { n: d.echanges })].filter(Boolean).join(', '), li);
       b.addEventListener('click', () => rejouer(d.id, true, true));
+      const actions = element('div', '', li); actions.className = 'discussion-actions';
+      const err = element('p', '', li); err.className = 'erreur'; err.setAttribute('role', 'alert'); err.hidden = true;
+      const sup = element('button', t('supprimer'), actions);
+      sup.type = 'button'; sup.className = 'lien';
+      sup.setAttribute('aria-label', t('supprimer_discussion', { question: d.question }));
+      sup.addEventListener('click', () => {
+        err.hidden = true; err.textContent = '';
+        const texte = element('span', t('supprimer_confirmer'));
+        const oui = element('button', t('supprimer_oui')); oui.type = 'button'; oui.className = 'lien';
+        const annuler = element('button', t('annuler')); annuler.type = 'button'; annuler.className = 'lien';
+        annuler.addEventListener('click', () => { err.hidden = true; err.textContent = ''; actions.replaceChildren(sup); sup.focus(); });
+        oui.addEventListener('click', async () => {
+          oui.disabled = annuler.disabled = true; err.hidden = true; err.textContent = '';
+          try {
+            await demander(l, '/supprimer', { corps: { id: d.id } });
+            if (!active(l)) return;
+            chargerDiscussions(l); chargerPassees(l);
+          } catch (x) {
+            if (!active(l)) return;
+            err.textContent = x instanceof TypeError ? t('programme_ferme') : x.message;
+            err.hidden = false;
+            oui.disabled = annuler.disabled = false;
+          }
+        });
+        actions.replaceChildren(texte, oui, annuler);
+        annuler.focus();
+      });
     }
     $('discussions').hidden = !liste.length;
   } catch { /* la liste est un plus : la page marche sans elle */ }
