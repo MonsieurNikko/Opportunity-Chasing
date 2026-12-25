@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, urlparse
 import urllib.request
 import webbrowser
 
-from backend import reglages, reunion, textes
+from backend import reglages, reunion, suite, textes
 from backend.chemins import FRONTEND, RACINE, REUNIONS
 from backend.journal import Journal, evenements, passees
 from backend.processus import arreter, ouvrir
@@ -156,6 +156,9 @@ class Page(BaseHTTPRequestHandler):
             if id_ and not ID.fullmatch(id_) or not depuis.isdigit():
                 return self.repondre(400, {"erreur": "demande invalide"})
             return self.repondre(200, {"en_cours": en_cours, "evenements": evenements(id_, int(depuis)) if id_ else []})
+        if url.path == "/suite":
+            id_ = parse_qs(url.query).get("id", [""])[0]
+            return self.repondre(200, suite.lire(REUNIONS / id_)["echanges"]) if ID.fullmatch(id_) else self.repondre(400, {"erreur": "demande invalide"})
         if url.path == "/passees":
             return self.repondre(200, passees())
         if url.path == "/reglages":
@@ -190,6 +193,10 @@ class Page(BaseHTTPRequestHandler):
             d = json.loads(self.rfile.read(taille) or b"{}")
             if self.path == "/lancer":
                 return self.repondre(200, {"id": self.salle.lancer(str(d.get("question", "")), d.get("montant"))})
+            if self.path == "/suite":
+                if not ID.fullmatch(str(d.get("id", ""))):
+                    raise ValueError("demande invalide")
+                return self.repondre(200, suite.demander(REUNIONS / d["id"], str(d.get("question", ""))))
             if self.path == "/reglages":
                 self.salle.regler(d)
                 return self.repondre(200, {"ok": True})

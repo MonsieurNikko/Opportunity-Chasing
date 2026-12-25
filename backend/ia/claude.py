@@ -68,10 +68,14 @@ def lire_recherche(sortie, sources):
 
 
 def repondre(prompt: str, *, usage: dict | None = None, outils: str = "", agent: str = "", modele: str = "",
-             delai: int = 420, sources: set[str] | None = None, effort: str = "") -> str:
-    """Claude sans accès au PC : au plus la recherche web. La consigne passe par l'entrée standard."""
+             delai: int = 420, sources: set[str] | None = None, effort: str = "",
+             session: str = "", reprendre: bool = False) -> str:
+    """Claude sans accès au PC : au plus la recherche web. La consigne passe par l'entrée standard.
+
+    `session` (UUID) garde la conversation sur ce PC ; `reprendre` la rouvre. Sans session, rien n'est gardé."""
     cmd = [shutil.which("claude") or "claude", "-p", "--model", modele or "sonnet", "--tools", outils, "--strict-mcp-config",
-           "--setting-sources", "", "--no-session-persistence", "--output-format", "json"]
+           "--setting-sources", "", *(["--resume" if reprendre else "--session-id", session] if session else ["--no-session-persistence"]),
+           "--output-format", "json"]
     if sources is not None:
         cmd[-1] = "stream-json"
         cmd += ["--verbose", "--max-turns", "10"]
