@@ -6,6 +6,7 @@ Le choix est fait une fois : un « non » des équipes ne fait jamais essayer l'
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+import re
 import sys
 import time
 from urllib.parse import urlsplit
@@ -235,7 +236,7 @@ def chasser(r, question: str, montant: float | None, consignes: str, encoder, re
         retenu, phrase = finalistes[0], pistes[finalistes[0]]
         if len(finalistes) > 1:
             donnees = {"contexte": [{k: f[k] for k in ("titre", "passe", "texte", "futur", "effets", "preuve") if f.get(k)} for f in rapport["faits"]],
-                       "avis_radar": rapport.get("avis", ""),
+                       "avis_radar": re.split(r"(?<=[.!?])\s+", avis) if (avis := rapport.get("avis", "").strip()) else [],
                        "relations": [{k: v for k, v in x.items() if k != "sources"} for x in rapport.get("relations", [])],
                        "entreprises": {t: {**tableau[t], "recherche": recherches[t]} for t in finalistes}}
             donnees = encoder(reduire(donnees))

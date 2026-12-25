@@ -221,3 +221,21 @@ def test_les_equipes_recoivent_avis_preuves_et_relations(tmp_path):
     assert (appel["ia"], appel["entree"], appel["sortie"]) == ("claude/opus", 109, 13)
     finale = next(p for _, p in prompts if "Finalistes" in p)
     assert all(x in finale for x in ("Fret porteur.", "Eau et fret", "non_confirme"))
+
+
+def test_avis_radar_long_en_plusieurs_phrases_arrive_entier(tmp_path):
+    phrases = [
+        "La demande en énergie électrique accélère fortement dans tous les centres de données.",
+        "Les réseaux de transport haute tension manquent déjà de transformateurs pour suivre.",
+        "Les carnets de commandes des fabricants européens couvrent plus de trois années entières.",
+        "Les marges restent protégées tant que les délais de livraison demeurent aussi tendus.",
+        "Le risque principal reste un report des projets."
+    ]
+    avis = " ".join(phrases)
+    assert len(avis) == 395
+    f, _, prompts = monde(["BBB", "CCC"], choix="CCC", vote=NON)
+    base = f["radar"]
+    f["radar"] = lambda *a: base(*a) | {"avis": avis}
+    reunion.Reunion(tmp_path, **f).tenir("des opportunités ?", None)
+    finale = next(p for _, p in prompts if "Finalistes" in p)
+    assert all(p in finale for p in phrases)

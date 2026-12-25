@@ -67,3 +67,25 @@ def test_choix_varie_utile_et_sans_place_perdue():
 def test_nouvelle_confirmee_gardee_une_fois_avec_ses_sources():
     r = collecte.choisir([element("Ormuz blocage des pétroliers", source=s) | {"titre": f"Ormuz blocage des pétroliers {s}"} for s in ("Un", "Deux", "Trois")])
     assert len(r) == 1 and r[0]["nombre_de_sources"] == 3 and len(r[0]["urls"]) == 3
+
+
+def test_archiver_ignore_nom_invalide_et_dossier_date(tmp_path):
+    invalide = tmp_path / "0000-ab-cd.jsonl"
+    invalide.write_text(json.dumps(element("Ignoré")) + "\n", encoding="utf-8")
+    dossier_date = tmp_path / "2020-01-01.jsonl"
+    dossier_date.mkdir()
+    nouveaux = collecte.archiver([element("Ignoré")], tmp_path, JOUR)
+    assert [x["titre"] for x in nouveaux] == ["Ignoré"]
+    assert invalide.exists() and dossier_date.is_dir()
+
+
+def test_lire_contrats_desactive_tickers(monkeypatch):
+    appels = []
+
+    def faux_contrats(**kw):
+        appels.append(kw)
+        return {"contrats": []}
+
+    monkeypatch.setattr(collecte, "contrats", faux_contrats)
+    assert collecte.lire_contrats(None, None) == []
+    assert appels == [{"avec_tickers": False}]

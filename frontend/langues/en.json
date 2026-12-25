@@ -174,7 +174,7 @@
     "radar_relations": "What affects what",
     "radar_mecanisme": "How: {texte}",
     "radar_touches": "Affected: {texte}",
-    "radar_lien_prouve": "Link proven by the sources",
+    "radar_lien_prouve": "Link described by the sources",
     "radar_lien_hypothese": "Radar's hypothesis",
     "radar_lus": "The {n} items given to the strategist",
     "radar_limites": "Limits",

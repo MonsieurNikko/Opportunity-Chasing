@@ -533,3 +533,37 @@ test('supprimer une discussion demande confirmation, gère annulation, suppressi
   assert.equal(liErr.children[3].hidden, false);
   assert.equal(liErr.children[3].textContent, 'Fichier ouvert');
 });
+
+test('un ancien événement radar sans signaux ni relations ne plante pas', async contexte => {
+  const ancien = { ...rapportRadar, faits: [], limites: [] };
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, ancien, fin]) }, id);
+  assert.equal(ids.radar.hidden, false);
+  assert.equal(ids['radar-tout'].hidden, true);
+});
+
+test('après suppression, le focus suit la position de la ligne puis le titre', async contexte => {
+  let liste = [
+    { id: '20260101-000001', question: 'Q1', modele: 'opus', echanges: 0 },
+    { id: '20260102-000001', question: 'Q2', modele: 'opus', echanges: 0 },
+    { id: '20260103-000001', question: 'Q3', modele: 'opus', echanges: 0 },
+  ];
+  const { ids } = await ouvrir(contexte, {
+    get '/discussions'() { return liste; },
+    'POST /supprimer': { ok: true }
+  });
+  // Supprime Q2 (position 1) -> focus sur le bouton Supprimer de Q3 qui prend la position 1
+  liste = [liste[0], liste[2]];
+  ids['liste-discussions'].children[1].children[2].children[0].cliquer();
+  await ids['liste-discussions'].children[1].children[2].children[1].cliquer();
+  assert.equal(document.activeElement, ids['liste-discussions'].children[1].children[2].children[0]);
+  // Supprime la dernière ligne (position 1) -> focus sur la nouvelle dernière (position 0)
+  liste = [liste[0]];
+  ids['liste-discussions'].children[1].children[2].children[0].cliquer();
+  await ids['liste-discussions'].children[1].children[2].children[1].cliquer();
+  assert.equal(document.activeElement, ids['liste-discussions'].children[0].children[2].children[0]);
+  // Supprime la dernière restante -> focus sur le titre
+  liste = [];
+  ids['liste-discussions'].children[0].children[2].children[0].cliquer();
+  await ids['liste-discussions'].children[0].children[2].children[1].cliquer();
+  assert.equal(document.activeElement, ids['titre-discussions']);
+});

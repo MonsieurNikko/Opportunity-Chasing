@@ -103,6 +103,8 @@ class Salle:
                 except OSError:
                     raise RuntimeError(textes.dire("supprimer_occupee")) from None
                 shutil.rmtree(corbeille, ignore_errors=True)
+                if corbeille.exists():
+                    print("Dossier effacé en partie, nouvel essai au prochain démarrage.", file=sys.stderr)
             finally:
                 suite.VERROU.release()
 

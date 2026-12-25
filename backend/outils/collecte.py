@@ -101,7 +101,7 @@ def lire_agenda(lecteur):
 def lire_contrats(_, __):
     return [dict(titre=f"Contrat public américain : {x['entreprise']}, {x['montant_usd'] / 1e6:.0f} millions de dollars, {borner_texte(x['description'])[:80]}",
                  theme="contrats", source=x["agence"] or "USAspending", date=x["date"], nature="contrat", url=x["url"])
-            for x in contrats()["contrats"][:RESERVES["contrat"]] if x["entreprise"] and x["montant_usd"]]
+            for x in contrats(avec_tickers=False)["contrats"][:RESERVES["contrat"]] if x["entreprise"] and x["montant_usd"]]
 
 
 def lire_hn(_, __):
@@ -183,6 +183,12 @@ def archiver(elements, dossier=None, maintenant=None):
     limite, vus, totaux = (maintenant - GARDE).date().isoformat(), set(), lire_totaux(dossier)
     perimes = []
     for f in sorted(dossier.glob("????-??-??.jsonl")):
+        if f.is_symlink() or not f.is_file():
+            continue
+        try:
+            date.fromisoformat(f.stem)
+        except ValueError:
+            continue
         compte = Counter()
         for x in lire_jour(f):
             vus.add((_cle(x["titre"]), x["source"]))

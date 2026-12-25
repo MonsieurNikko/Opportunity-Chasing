@@ -221,7 +221,7 @@ function montrerRadar(l, ev, reponse) {
   $('radar-lus-titre').textContent = t('radar_lus', { n: ev.signaux?.length ?? 0 });
   for (const limite of ev.limites) element('li', limite, $('radar-limites'));
   $('radar-titre-limites').hidden = !ev.limites.length;
-  $('radar-tout').hidden = !(ev.faits.length || ev.limites.length);
+  $('radar-tout').hidden = !(ev.faits.length || ev.limites.length || ev.signaux?.length);
   $('radar').hidden = false;
   chargerSuiteRadar(l);
 }
@@ -627,12 +627,12 @@ async function chargerPassees(l) {
     $('bloc-passees').hidden = !passees.length;
   } catch { /* la liste est un plus : la page marche sans elle */ }
 }
-async function chargerDiscussions(l) {
+async function chargerDiscussions(l, focusIndex = null) {
   try {
     const liste = await demander(l, '/discussions');
     if (!active(l)) return;
     $('liste-discussions').replaceChildren();
-    const ul = $('liste-discussions'), boutonAutres = $('autres-discussions');
+    const ul = $('liste-discussions'), boutonAutres = $('autres-discussions'), cibles = [];
     boutonAutres.hidden = liste.length <= 5;
     boutonAutres.textContent = t('voir_autres');
     for (const [index, d] of liste.entries()) {
@@ -647,6 +647,7 @@ async function chargerDiscussions(l) {
       const sup = element('button', t('supprimer'), actions);
       sup.type = 'button'; sup.className = 'lien';
       sup.setAttribute('aria-label', t('supprimer_discussion', { question: d.question }));
+      cibles.push(sup);
       sup.addEventListener('click', () => {
         err.hidden = true; err.textContent = '';
         const texte = element('span', t('supprimer_confirmer'));
@@ -658,7 +659,7 @@ async function chargerDiscussions(l) {
           try {
             await demander(l, '/supprimer', { corps: { id: d.id } });
             if (!active(l)) return;
-            chargerDiscussions(l); chargerPassees(l);
+            await chargerDiscussions(l, index); chargerPassees(l);
           } catch (x) {
             if (!active(l)) return;
             err.textContent = x instanceof TypeError ? t('programme_ferme') : x.message;
@@ -671,6 +672,10 @@ async function chargerDiscussions(l) {
       });
     }
     $('discussions').hidden = !liste.length;
+    if (focusIndex !== null && active(l)) {
+      if (cibles.length) cibles[Math.min(focusIndex, cibles.length - 1)].focus();
+      else $('titre-discussions').focus();
+    }
   } catch { /* la liste est un plus : la page marche sans elle */ }
 }
 $('demande').addEventListener('submit', async e => {
