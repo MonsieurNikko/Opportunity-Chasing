@@ -183,22 +183,23 @@ Rien de tout cela n'est envoyé sur GitHub.
 
 ## Mesures
 
-Trois recherches larges ont été faites le 25 décembre 2026 avec les modèles par défaut :
+Quatre recherches larges ont été faites le 25 décembre 2026 avec les modèles par défaut :
 
 | Essai | Durée | Tokens lus | Sources de métier |
 |---|---|---|---|
 | Réunion complète, partie Radar | 225 s | 300 213 | Non |
 | Après les corrections du contrôle | 249 s | 287 870 | Non |
 | Avec les sources de métier | 259 s | 305 670 | Oui |
+| Version fusionnée dans `main` | 311 s | 411 636 | Oui |
 
-Deux IA ont noté les idées du premier et du dernier essai, sans voir la note de l'autre :
+Deux IA ont noté les idées du premier et du troisième essai, sans voir la note de l'autre :
 
 | Note sur 10 | Codex avant | Codex après | Gemini avant | Gemini après |
 |---|---|---|---|---|
 | Potentiel global | 6 | 6,5 | 5 | 5 |
 | Originalité, en moyenne | 4,6 | 5,8 | 4,4 | 5,1 |
 
-Un seul essai par version ne suffit pas à prouver un progrès. Ces notes jugent l'intérêt des idées, pas l'argent qu'elles rapporteraient. La consigne sur les achats de dirigeants sans raison connue a été ajoutée après le dernier essai et n'a pas encore été vérifiée dans un rapport réel.
+Un seul essai par version ne suffit pas à prouver un progrès. Ces notes jugent l'intérêt des idées, pas l'argent qu'elles rapporteraient. Le quatrième essai n'a pas été noté. Il a servi à vérifier la consigne sur les achats de dirigeants sans raison connue : ils apparaissent bien comme une question ouverte dans la conclusion, et dans aucun lien.
 
 ## Lancer une partie à la main
 

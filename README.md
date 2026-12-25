@@ -80,7 +80,7 @@ Radar part alors de ce qui se passe dans le monde, et non d'une liste d'entrepri
 
 Python écarte ensuite les entreprises introuvables chez votre courtier, trop peu échangées ou à court d'argent. S'il en reste plusieurs, les équipes débattent pour en choisir une, puis l'étudient et votent.
 
-La recherche prend environ 4 minutes et lit environ 300 000 tokens. Le détail est dans [le déroulé de Radar](docs/RADAR.md).
+La recherche prend 4 à 5 minutes et lit entre 290 000 et 410 000 tokens. Le détail est dans [le déroulé de Radar](docs/RADAR.md).
 
 ### Qui utilise quel modèle
 
@@ -162,7 +162,7 @@ Cette règle n'est pas dans les réglages. Elle se trouve dans `backend/regles.p
 | Salle 3D, démo et explication du Boss | Faites |
 | Tri des questions | 53 questions d'essai, 0 erreur avec Claude Opus (24 décembre 2026) comme avec Claude Sonnet |
 | Réunion complète avec vote | Deux réunions réelles terminées les 23 et 24 décembre 2026 avec les trois votes, en 6 min 30 et 7 min 15 ; Veto prend plus de la moitié de ce temps |
-| Recherche large de Radar | Fonctionne ; plusieurs essais complets le 25 décembre 2026. Deux IA ont noté le potentiel des idées du dernier : 6,5 et 5 sur 10 |
+| Recherche large de Radar | Fonctionne ; plusieurs essais complets le 25 décembre 2026. Deux IA ont noté le potentiel des idées de l'un d'eux : 6,5 et 5 sur 10 |
 | Achats de dirigeants | Fonctionnent pour les entreprises américaines ; les grands investisseurs et les élus manquent encore |
 | Actions au volume inhabituel, news, essais cliniques, contrats publics | Fonctionnent ; certaines sources refusent parfois de répondre |
 | Événements du monde en direct (conflits, cyber, séismes, catastrophes, ports, navires) | Fonctionnent ; une source en panne ne bloque ni les autres ni la réunion |

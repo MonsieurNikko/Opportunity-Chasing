@@ -82,7 +82,7 @@ Radar then starts from what is happening in the world, not from a list of compan
 
 Python then removes companies that your broker does not list, that trade too little or that are short of cash. If several remain, the teams debate to pick one, then study it and vote.
 
-The research takes about 4 minutes and reads about 300,000 tokens. The details are in [Radar's workflow](docs/RADAR.md) (in French).
+The research takes 4 to 5 minutes and reads between 290,000 and 410,000 tokens. The details are in [Radar's workflow](docs/RADAR.md) (in French).
 
 ### Which team uses which model
 
@@ -166,7 +166,7 @@ This rule is not in the settings. It lives in `backend/regles.py`.
 | 3D room, demo and the Boss's explanation | Done |
 | Sorting questions | 53 test questions (in French), 0 errors with Claude Opus (24 December 2026) and with Claude Sonnet |
 | Full meeting with a vote | Two real meetings completed on 23 and 24 December 2026 with all three votes, in 6 min 30 and 7 min 15; Veto takes more than half of that time |
-| Radar's broad research | Working; several full runs on 25 December 2026. Two AIs rated the potential of the last run's ideas: 6.5 and 5 out of 10 |
+| Radar's broad research | Working; several full runs on 25 December 2026. Two AIs rated the potential of the ideas in one of them: 6.5 and 5 out of 10 |
 | Insider purchases | Working for American companies; large investors and elected officials are still missing |
 | Stocks with unusual volume, news, clinical trials, public contracts | Working; some sources sometimes refuse to answer |
 | Live world events (conflicts, cyber, earthquakes, disasters, ports, ships) | Working; a failing source blocks neither the others nor the meeting |
