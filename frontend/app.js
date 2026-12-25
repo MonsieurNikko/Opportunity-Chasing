@@ -218,14 +218,21 @@ async function chargerSuiteRadar(l) {
     $('radar-modele').textContent = d.modele ? t('modele_recherche', { modele: nomModele(d.modele) }) : '';
     $('radar-echanges').replaceChildren();
     for (const echange of d.echanges) ajouterEchangeRadar(echange);
+    if (l.depuisDiscussion && active(l)) {
+      $('radar-suite').scrollIntoView({ block: 'start', behavior: 'instant' });
+      $('radar-suite').focus();
+    }
   } catch (x) {
     if (active(l)) $('radar-statut').textContent = x instanceof TypeError ? t('programme_ferme') : x.message;
   } finally {
     if (active(l)) $('radar-demander').disabled = false;
   }
 }
+let questionRadar = null;   // la question en attente ; « Arrêter » coupe la réunion, pas elle
 function viderRadar() {
+  questionRadar = null;
   $('radar').hidden = true; $('radar-portee').textContent = ''; $('radar-reponse').textContent = '';
+  $('radar-reponse').hidden = false;
   for (const id of ['radar-sources', 'radar-pistes', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
   $('radar-suite').hidden = true; $('radar-modele').textContent = '';
   $('radar-echanges').replaceChildren(); $('radar-question').value = ''; $('radar-statut').textContent = '';
@@ -415,6 +422,7 @@ async function montrerReponse(l, ev, raison, instantane) {
   dire(null);
   const titre = t(ev.genre === 'hors_sujet' ? 'hors_sujet' : 'reponse_boss');
   const lues = ev.explication.filter(e => ['reponse', 'a_savoir'].includes(e?.cle) && typeof e.texte === 'string' && e.texte);
+  $('radar-reponse').hidden = ev.genre === 'marche' && lues.some(e => e.cle === 'reponse' && e.texte === $('radar-reponse').textContent);
   const note = lues.at(-1)?.cle === 'a_savoir' ? lues.pop().texte : '';
   if (!lues.length) lues.push({ cle: 'reponse', texte: raison });
   $('phase').textContent = '';
@@ -551,10 +559,11 @@ async function suivre(id, { premierLot, reprise = false, message } = {}) {
     await attendre(l, 700);
   }
 }
-async function rejouer(source, instantane = false) {
+async function rejouer(source, instantane = false, depuisDiscussion = false) {
   if (!source || $('lancer').disabled || (lecture.mode === 'replay' && lecture.source === source && $('revoir').hidden)) return;
   const l = remplacer('replay', source);
   l.rapide = instantane;
+  l.depuisDiscussion = depuisDiscussion;
   preparer(l);
   const demo = source === 'demo';
   try {
@@ -591,12 +600,16 @@ async function chargerDiscussions(l) {
     const liste = await demander(l, '/discussions');
     if (!active(l)) return;
     $('liste-discussions').replaceChildren();
-    for (const d of liste) {
-      const li = element('li', '', $('liste-discussions')), b = element('button', d.question, li);
+    const ul = $('liste-discussions'), boutonAutres = $('autres-discussions');
+    boutonAutres.hidden = liste.length <= 5;
+    boutonAutres.textContent = t('voir_autres');
+    for (const [index, d] of liste.entries()) {
+      const li = element('li', '', ul); li.hidden = index >= 5;
+      const b = element('button', d.question, li);
       b.type = 'button'; b.className = 'lien';
       const jour = new Date(d.id.slice(0, 8).replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3')).toLocaleDateString(langue, { timeZone: 'UTC', day: 'numeric', month: 'long' });
-      element('span', [jour, d.modele && nomModele(d.modele), t('nb_questions', { n: d.echanges })].filter(Boolean).join(', '), li);
-      b.addEventListener('click', () => rejouer(d.id, true));
+      element('span', [jour, d.modele && nomModele(d.modele), d.echanges > 0 && t(d.echanges === 1 ? 'nb_question' : 'nb_questions', { n: d.echanges })].filter(Boolean).join(', '), li);
+      b.addEventListener('click', () => rejouer(d.id, true, true));
     }
     $('discussions').hidden = !liste.length;
   } catch { /* la liste est un plus : la page marche sans elle */ }
@@ -626,22 +639,28 @@ $('demande').addEventListener('submit', async e => {
 $('question').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('demande').requestSubmit(); } });
 $('radar-formulaire').addEventListener('submit', async e => {
   e.preventDefault();
-  const l = lecture, champ = $('radar-question'), b = $('radar-demander'), statut = $('radar-statut');
+  const champ = $('radar-question'), b = $('radar-demander'), statut = $('radar-statut');
   if (b.disabled || $('radar-suite').hidden || !champ.value.trim()) return;
+  const moi = questionRadar = {};
   b.disabled = champ.readOnly = true;
   statut.textContent = t('radar_suite_attente');
   try {
-    const d = await demander(l, '/suite', { corps: { id: l.source, question: champ.value } });
-    if (!active(l)) return;
-    if (d.erreur) throw new Error(d.erreur);
+    // Hors de la lecture : son signal annulerait la réponse à l'arrêt de la réunion.
+    const r = await fetch('/suite', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jeton': jeton }, body: JSON.stringify({ id: lecture.source, question: champ.value })
+    });
+    const d = await r.json();
+    if (questionRadar !== moi) return;
+    if (!r.ok || d.erreur) throw new Error(d.erreur || t('programme_ferme'));
     ajouterEchangeRadar(d);
     champ.value = ''; statut.textContent = '';
   } catch (x) {
-    if (active(l)) statut.textContent = x instanceof TypeError ? t('programme_ferme') : x.message;
+    if (questionRadar === moi) statut.textContent = x instanceof TypeError || x instanceof SyntaxError ? t('programme_ferme') : x.message;
   } finally {
-    if (active(l)) b.disabled = champ.readOnly = false;
+    if (questionRadar === moi) { questionRadar = null; b.disabled = champ.readOnly = false; }
   }
 });
+$('autres-discussions').addEventListener('click', () => { for (const li of $('liste-discussions').children) li.hidden = false; $('autres-discussions').hidden = true; });
 $('radar-question').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('radar-formulaire').requestSubmit(); } });
 $('demo').addEventListener('click', () => rejouer('demo'));
 $('passees').addEventListener('change', e => { $('ouvrir').disabled = $('lancer').disabled || !e.target.value; });
@@ -655,7 +674,7 @@ $('passer').addEventListener('click', () => { lecture.rapide = true; lecture.cou
 $('arreter').addEventListener('click', async () => {
   if ($('arreter').disabled) return;
   const l = remplacer('direct', lecture.source, lecture.appels);
-  if (!$('radar').hidden) chargerSuiteRadar(l);
+  if (!$('radar').hidden && !questionRadar) chargerSuiteRadar(l);
   $('arreter').disabled = true;
   $('phase').textContent = t('reunion_arretee');
   ($('resultat').hidden ? $('sujet') : $('verdict')).focus();

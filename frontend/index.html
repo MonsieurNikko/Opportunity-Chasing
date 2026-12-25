@@ -37,6 +37,7 @@
       <section id="discussions" aria-labelledby="titre-discussions" hidden>
         <h3 id="titre-discussions" data-t="discussions"></h3>
         <ul id="liste-discussions"></ul>
+        <button id="autres-discussions" class="lien" type="button" hidden data-t="voir_autres"></button>
       </section>
     </form>
 
@@ -69,7 +70,7 @@
           <h4 id="radar-titre-limites" data-t="radar_limites"></h4>
           <ul id="radar-limites"></ul>
         </details>
-        <div id="radar-suite" hidden>
+        <div id="radar-suite" tabindex="-1" hidden>
           <p id="radar-modele"></p>
           <ul id="radar-echanges" aria-live="polite"></ul>
           <form id="radar-formulaire">

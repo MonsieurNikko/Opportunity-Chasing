@@ -64,6 +64,7 @@ async function ouvrir(contexte, reponses = {}, memoire = null, racine = { lang: 
     add(e) { this.append(e); }
     setAttribute() {}
     focus() { document.activeElement = this; }
+    scrollIntoView(options) { this.scrollOptions = options; }
     addEventListener(type, fn) { this.ecouteurs[type] = fn; }
     cliquer(type = 'click') { if (!this.disabled) return this.ecouteurs[type]?.({ target: this, preventDefault() {} }); }
   }
@@ -351,11 +352,36 @@ test('une ancienne discussion s\'ouvre depuis l\'accueil, avec son modèle', asy
   assert.equal(ids.discussions.hidden, false);
   const [bouton, infos] = ids['liste-discussions'].children[0].children;
   assert.equal(bouton.textContent, "J'investis dans quoi ?");
-  assert.match(infos.textContent, /Claude Opus, questions de suite : 2$/);
+  assert.match(infos.textContent, /Claude Opus, 2 questions de suite$/);
   await bouton.cliquer();
   await new Promise(setImmediate); // les échanges se chargent après le rapport
   assert.equal(ids.radar.hidden, false);
   assert.equal(ids['radar-echanges'].children.length, 1);
+  assert.deepEqual(ids['radar-suite'].scrollOptions, { block: 'start', behavior: 'instant' });
+  assert.equal(document.activeElement, ids['radar-suite']);
+});
+
+test('les discussions affichent cinq questions puis un lien pour les autres', async contexte => {
+  const discussions = Array.from({ length: 6 }, (_, i) => ({ id: `2026010${i + 1}-000001`, question: `Q${i}`, modele: 'opus', echanges: i === 0 ? 1 : 0 }));
+  const { ids } = await ouvrir(contexte, { '/discussions': discussions });
+  assert.equal(ids['liste-discussions'].children.filter(li => !li.hidden).length, 5);
+  assert.equal(ids['autres-discussions'].textContent, 'Voir les autres');
+  ids['autres-discussions'].cliqueur;
+  await ids['autres-discussions'].cliquer();
+  assert.equal(ids['liste-discussions'].children.filter(li => !li.hidden).length, 6);
+  assert.equal(ids['autres-discussions'].hidden, true);
+  assert.match(ids['liste-discussions'].children[0].children[1].textContent, /1 question de suite$/);
+});
+
+test('cache la réponse Radar répétée et la réaffiche après vidage', async contexte => {
+  const rapport = { ...rapportRadar, texte: 'Réponse identique.' };
+  const boss = { n: 3, t: 2, type: 'reponse', acteur: 'decideur', texte: rapport.texte, genre: 'marche', explication: [{ cle: 'reponse', texte: rapport.texte }] };
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, rapport, boss, fin]) }, id);
+  assert.equal(ids['radar-reponse'].hidden, true);
+  assert.equal(ids['radar-sources'].children.length, 2);
+  ids['radar-reponse'].hidden = false;
+  ids['radar-reponse'].textContent = 'x';
+  ids.ouvrir?.cliquer();
 });
 
 test('Radar ajoute sa réponse et vide la question après envoi', async contexte => {
@@ -369,6 +395,20 @@ test('Radar ajoute sa réponse et vide la question après envoi', async contexte
   await attente;
   assert.equal(ids['radar-question'].value, '');
   assert.equal(ids['radar-echanges'].children[0].children[1].textContent, echangeRadar.texte);
+  assert.equal(ids['radar-demander'].disabled, false);
+});
+
+test('arrêter la réunion ne perd pas la réponse attendue de Radar', async contexte => {
+  const reponse = Promise.withResolvers();
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, rapportRadar]), [`/suite?id=${id}`]: { modele: 'opus', echanges: [] }, 'POST /suite': reponse.promise, 'POST /arreter': { ok: true } }, id);
+  ids['radar-question'].value = echangeRadar.question;
+  const attente = ids['radar-formulaire'].cliquer('submit');
+  await ids.arreter.cliquer();
+  assert.equal(ids['radar-demander'].disabled, true);
+  assert.match(ids['radar-statut'].textContent, /2 minutes/);
+  reponse.resolve(echangeRadar);
+  await attente;
+  assert.equal(ids['radar-echanges'].children.length, 1);
   assert.equal(ids['radar-demander'].disabled, false);
 });
 
