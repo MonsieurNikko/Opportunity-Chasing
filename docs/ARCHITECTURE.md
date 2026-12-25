@@ -37,9 +37,9 @@ flowchart LR
 - `frontend/` : page statique, feuilles de style, scène 3D Three.js (`salle.js`), lecteur d'événements (`app.js`) et scénario de démonstration (`demo.jsonl` et sa traduction `demo.en.jsonl`). Aucun framework, aucune étape de build, aucune règle métier.
 - `backend/` : serveur HTTP local (`serveur.py`), déroulement de la réunion et consignes (`reunion.py`), règles pures de vote et d'extraction JSON (`regles.py`), lecture et écriture du journal (`journal.py`), lancement et arrêt des sous-processus (`processus.py`), constantes de chemins (`chemins.py`), lecture et contrôle de `reglages.toml` (`reglages.py`), phrases fixes dans la langue choisie (`textes.py`), appel de Radar et choix d'une de ses entreprises (`chasse.py`), explication du verdict en mots simples avec contrôle des phrases d'IA (`explication.py`), réponse sans vote aux questions qui ne demandent pas d'acheter (`reponse.py`).
 - `backend/ia/` : essai des IA de l'équipe dans l'ordre de `reglages.toml` (`__init__.py`), plus un module par moteur (`qwen.py`, `claude.py`, `agent_run.py`). Chaque adaptateur expose la même fonction `repondre`.
-- `backend/outils/` : scripts de collecte et de suivi (`marche.py`, `veille.py`, `carnet.py`, `moniteur.py`, `disponible.py`) lancés avec `python -m backend.outils.<nom>`, ainsi que `prevision.py`, script PEP 723 autonome lancé avec `uv run --script` pour isoler `torch` et les modèles.
+- `backend/outils/` : scripts de collecte et de suivi (`marche.py`, `veille.py`, `collecte.py`, `investisseurs.py`, `carnet.py`, `moniteur.py`, `disponible.py`) lancés avec `python -m backend.outils.<nom>`, ainsi que `prevision.py`, script PEP 723 autonome lancé avec `uv run --script` pour isoler `torch` et les modèles.
 - `tests/` : suite hors ligne `pytest` et script `generer_demo.py` qui produit `frontend/demo.jsonl` et `demo.en.jsonl` avec les vraies règles de vote.
-- `data/` : données locales ignorées par Git (journaux de réunions, `carnet.jsonl`, `evaluation_modeles.json`, `moniteur.html`, caches et dépôts externes).
+- `data/` : données locales ignorées par Git (journaux de réunions, `signaux/` pour les informations collectées, gardées 60 jours, `carnet.jsonl`, `evaluation_modeles.json`, `moniteur.html`, caches et dépôts externes).
 - `docs/` : documentation d'architecture et conventions de suivi pour les agents.
 
 ## Contrat du journal
@@ -62,7 +62,7 @@ Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acte
 | `absent` | équipe | aucun | Indique que l'équipe n'a pas de mise ou de vote, ou qu'elle n'est pas appelée (`pas_besoin`, `rien_a_calculer`) |
 | `sujet` | `decideur` | `ticker`, `montant` | Annonce le symbole retenu pour la réunion |
 | `entreprise` | `quant` ou `controle` | `ticker`, `prix`, `devise`, `courbe` | Affiche le nom, le prix et la courbe de six mois au mur |
-| `radar` | `veille` | `sources` (celles de la réponse directe), `faits` (liste de `{texte, sources}`), `pistes` (zéro à cinq `{entreprise, ticker, pourquoi, risque, date, evenement, sources, chiffres}`), `limites` ; `texte` porte la réponse directe | Affiche le rapport de Radar dès qu'il est prêt, sans attendre le vote |
+| `radar` | `veille` | `sources` (celles de la réponse directe), `faits` (liste de `{titre, passe, texte, futur, effets, preuve, sources, correction}`, sans la réponse directe), `avis`, `monde` (`{domaine, texte, sources}`), `relations` (`{titre, mecanisme, prevision, touches, statut, sources}`), `investisseurs`, `corrections` (`{sujet, texte, sources}`), `signaux`, `pistes` (zéro à cinq `{entreprise, ticker, cause, pourquoi, risque, date, evenement, sources, chiffres, correction}`), `limites` ; `preuve` (celle de la réponse directe) ; `texte` porte la réponse directe | Affiche le rapport de Radar dès qu'il est prêt, sans attendre le vote |
 | `parole` | toute équipe | `cible` (optionnel, équipe à qui elle répond pendant un débat) | Affiche une bulle de parole temporaire |
 | `avis` | `quant`, `veille`, `controle` | `position`, `confiance` | Affiche la thèse initiale de l'équipe |
 | `vote` | votant | `vote` (`oui` ou `non`), `cible` (optionnel, équipe à qui il répond) | Fait lever la pancarte OUI ou NON et relie les deux équipes |
@@ -72,7 +72,9 @@ Chaque ligne contient `n` (entier à partir de 1), `t` (secondes), `type`, `acte
 
 ## Radar — Recherche d’informations
 
-La salle appelle Radar pour une question sans entreprise nommée (voir « Question ouverte »). Il se lance aussi seul en ligne de commande. Python automatise la collecte et prépare les sources. Les modèles évaluent ce qui manque et rédigent le résumé.
+La salle appelle Radar pour une question sans entreprise nommée (voir « Question ouverte »). Une question large, comme « J'investis dans quoi ? », suit le parcours détaillé dans [RADAR.md](RADAR.md). Cette section décrit la recherche ciblée, utilisée quand la question porte sur un sujet précis.
+
+Il se lance aussi seul en ligne de commande. Python automatise la collecte et prépare les sources. Les modèles évaluent ce qui manque et rédigent le résumé.
 
 ```powershell
 python -m backend.radar --collecte-seule
@@ -99,8 +101,8 @@ Le script `tests/mesurer_radar.py` mesure la collecte, la préparation, le pic m
 
 Sans entreprise nommée, `backend/chasse.py` prépare le choix avant les avis :
 
-1. Radar reçoit la question telle quelle et mène sa recherche (`backend.radar`, un appel avec le web, environ 2 minutes). Son rapport part aussitôt vers la page (événement `radar`) et dans `radar.json`. En panne ou sans piste, la réunion s'arrête avec un message : aucune entreprise de secours n'est proposée. Pour une question de type `marche`, ce rapport est la réponse et la réunion s'arrête là, sans vote.
-2. Pour chaque piste, quatre à la fois : courtier, prix et historique, santé financière. `regles.motif_rejet` écarte un titre introuvable chez le courtier, un fonds, un prix absent ou périmé, moins de 100 000 € échangés par jour, ou moins de 6 mois de trésorerie.
+1. Radar reçoit la question telle quelle et mène sa recherche : environ 4 minutes et cinq appels pour une question large, un seul appel avec le web pour un sujet précis. Son rapport part aussitôt vers la page (événement `radar`) et dans `radar.json`. En panne ou sans piste, la réunion s'arrête avec un message : aucune entreprise de secours n'est proposée. Pour une question de type `marche`, ce rapport est la réponse et la réunion s'arrête là, sans vote.
+2. Pour chaque piste, quatre à la fois : courtier, prix et historique, santé financière. `regles.motif_rejet` écarte un titre introuvable chez le courtier, un fonds, un prix absent ou périmé, moins de 100 000 € échangés par jour, ou moins de 6 mois de trésorerie. Une entreprise au statut inconnu chez le courtier est aussi écartée si une autre est vérifiée.
 3. Alpha, Radar et Veto débattent en deux tours : chacun défend une piste et attaque les autres, puis répond et choisit. Deux voix suffisent (`regles.compter_choix`). Sans majorité ou en cas de pannes, le Boss tranche.
 4. Les équipes étudient cette seule entreprise et votent. Un « non » ne fait jamais essayer la suivante : chercher jusqu'à obtenir un « oui » fausserait le résultat.
 
@@ -112,7 +114,7 @@ Sous le rapport, un champ permet de poser des questions de suite. `backend/suite
 
 Radar utilise ici son IA de relais et ne cherche sur le web que si le rapport ne suffit pas. Mesuré le 25 décembre 2026 : environ 4 secondes et 11 000 tokens lus sans web, 15 secondes et 27 000 tokens avec web. Un lien s'affiche seulement s'il vient du rapport, d'un échange précédent ou d'une recherche faite pour la réponse.
 
-L'accueil liste les réunions où Radar a rendu un rapport (`GET /discussions`, 30 au plus). Ouvrir une ligne affiche tout de suite le rapport et les échanges, sans rejouer la réunion. La page nomme le modèle de la recherche et celui de chaque réponse.
+L'accueil liste les réunions où Radar a rendu un rapport (`GET /discussions`, 30 au plus). Ouvrir une ligne affiche tout de suite le rapport et les échanges, sans rejouer la réunion. La page nomme le modèle de la recherche et celui de chaque réponse. Supprimer une ligne efface tout le dossier de la réunion, après confirmation (`POST /supprimer`).
 
 ### Mesurer la stabilité
 
