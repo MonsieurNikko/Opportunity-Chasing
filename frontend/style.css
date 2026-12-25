@@ -77,6 +77,11 @@ h2 { font-size: clamp(1.9rem, 2.7vw, 2.75rem); line-height: 1.04; letter-spacing
 #radar h4 { margin: 1rem 0 0; font-size: 1rem; font-weight: 700; }
 #radar .sources { display: flex; flex-wrap: wrap; gap: 0 .8rem; margin-top: .4rem; font-size: .9375rem; }
 #radar .sources a { color: var(--clair); text-underline-offset: .2em; }
+#radar-suite { margin-top: 1.5rem; overflow-wrap: anywhere; }
+#radar-suite form { margin-top: 1rem; grid-template-columns: minmax(0, 1fr); }
+#radar-question { min-height: 0; }
+#radar-echanges li > p { margin-top: .4rem; white-space: pre-wrap; }
+#radar-statut:not(:empty) { margin-top: .75rem; color: var(--doux); }
 #mise-en-garde { margin-top: .7rem; font-size: .85em; font-weight: 700; }
 #resultat .boss { margin: 1.6rem 0 0; font-size: 1.35rem; font-weight: 700; }
 #explication { list-style: none; padding: 0; margin: .9rem 0 0; display: grid; gap: 1rem; max-width: 38ch; }

@@ -86,10 +86,10 @@ async function ouvrir(contexte, reponses = {}, memoire = null, racine = { lang: 
     sessionStorage: { getItem: () => memoire, setItem: (_, valeur) => { memoire = valeur; }, removeItem: () => { memoire = null; } },
     setTimeout: fn => { minuteries.set(++prochain, fn); return prochain; },
     clearTimeout: id => minuteries.delete(id),
-    fetch: async url => {
+    fetch: async (url, options) => {
       appels.push(url);
       const defaut = { 'langues/fr.json': langue, 'langues/en.json': anglais, '/passees': [], '/etat': lot([]) };
-      const reponse = await (reponses[url] ?? defaut[url] ?? lot([]));
+      const reponse = await (reponses[options?.method === 'POST' ? `POST ${url}` : url] ?? reponses[url] ?? defaut[url] ?? lot([]));
       return reponse instanceof Response ? reponse : Response.json(reponse);
     }
   };
@@ -330,6 +330,52 @@ test('le rapport Radar affiche réponse, piste, risque et sources', async contex
   assert.equal(ids['radar-limites'].children[0].textContent, 'Pas de cours du jour');
 });
 
+const echangeRadar = { question: 'Pourquoi pas Nvidia ?', texte: 'Le prix est élevé.', sources: ['https://www.reuters.com/b'], date: '2026-01-01' };
+
+test('Radar affiche les échanges déjà enregistrés', async contexte => {
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, rapportRadar, fin]), [`/suite?id=${id}`]: [echangeRadar] }, id);
+  assert.equal(ids['radar-suite'].hidden, false);
+  const [echange] = ids['radar-echanges'].children;
+  assert.equal(echange.children[0].textContent, echangeRadar.question);
+  assert.equal(echange.children[1].textContent, echangeRadar.texte);
+  assert.equal(echange.children[2].children[1].children[0].textContent, 'reuters.com');
+});
+
+test('Radar ajoute sa réponse et vide la question après envoi', async contexte => {
+  const reponse = Promise.withResolvers();
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, rapportRadar, fin]), [`/suite?id=${id}`]: [], 'POST /suite': reponse.promise }, id);
+  ids['radar-question'].value = echangeRadar.question;
+  const attente = ids['radar-formulaire'].cliquer('submit');
+  assert.equal(ids['radar-demander'].disabled, true);
+  assert.match(ids['radar-statut'].textContent, /2 minutes/);
+  reponse.resolve(echangeRadar);
+  await attente;
+  assert.equal(ids['radar-question'].value, '');
+  assert.equal(ids['radar-echanges'].children[0].children[1].textContent, echangeRadar.texte);
+  assert.equal(ids['radar-demander'].disabled, false);
+});
+
+test('une erreur de Radar conserve la question', async contexte => {
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, rapportRadar, fin]), [`/suite?id=${id}`]: [], 'POST /suite': Response.json({ erreur: 'Erreur test' }, { status: 400 }) }, id);
+  ids['radar-question'].value = echangeRadar.question;
+  await ids['radar-formulaire'].cliquer('submit');
+  assert.equal(ids['radar-question'].value, echangeRadar.question);
+  assert.equal(ids['radar-statut'].textContent, 'Erreur test');
+  assert.equal(ids['radar-demander'].disabled, false);
+});
+
+test('la démo masque la discussion Radar', async contexte => {
+  const { ids, appels, horloge } = await ouvrir(contexte, { 'demo.jsonl': new Response([debut, rapportRadar, fin].map(e => JSON.stringify(e)).join('\n')) });
+  const rejeu = ids.demo.cliquer();
+  await laisserRepondre();
+  ids.passer.cliquer();
+  await horloge();
+  await rejeu;
+  assert.equal(ids.radar.hidden, false);
+  assert.equal(ids['radar-suite'].hidden, true);
+  assert.ok(!appels.some(url => url.startsWith('/suite')));
+});
+
 test('un rapport Radar sans limites ni vraie date reste propre', async contexte => {
   const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, { ...rapportRadar, limites: [], pistes: [{ ...rapportRadar.pistes[0], date: '2027-99-99' }] }, fin]) }, id);
   assert.equal(ids['radar-titre-limites'].hidden, true);
@@ -338,15 +384,24 @@ test('un rapport Radar sans limites ni vraie date reste propre', async contexte 
 
 test('une autre lecture vide le bloc Radar', async contexte => {
   const passe = '20260101-000002';
+  const reponse = Promise.withResolvers();
   const { ids } = await ouvrir(contexte, {
-    '/passees': [{ id: passe, nom: 'Ancienne' }], [etat()]: lot([debut, rapportRadar, fin]), [`/etat?id=${passe}&depuis=0`]: lot([fin])
+    '/passees': [{ id: passe, nom: 'Ancienne' }], [etat()]: lot([debut, rapportRadar, fin]), [`/etat?id=${passe}&depuis=0`]: lot([fin]),
+    [`/suite?id=${id}`]: [echangeRadar], 'POST /suite': reponse.promise
   }, id);
   assert.equal(ids.radar.hidden, false);
+  ids['radar-question'].value = 'Autre question';
+  const attente = ids['radar-formulaire'].cliquer('submit');
   ids.passees.value = passe;
   ids.passees.cliquer('change');
   await ids.ouvrir.cliquer();
+  reponse.resolve(echangeRadar);
+  await attente;
   assert.equal(ids.radar.hidden, true);
   assert.equal(ids['radar-pistes'].children.length, 0);
+  assert.equal(ids['radar-suite'].hidden, true);
+  assert.equal(ids['radar-echanges'].children.length, 0);
+  assert.equal(ids['radar-question'].value, '');
 });
 
 test('la raison d’une entreprise déjà montrée par Radar reste sous sa piste', async contexte => {

@@ -65,6 +65,15 @@
           <h4 id="radar-titre-limites" data-t="radar_limites"></h4>
           <ul id="radar-limites"></ul>
         </details>
+        <div id="radar-suite" hidden>
+          <ul id="radar-echanges" aria-live="polite"></ul>
+          <form id="radar-formulaire">
+            <label for="radar-question" data-t="radar_suite_label"></label>
+            <textarea id="radar-question" rows="2" maxlength="500" required data-t-placeholder="radar_suite_exemple"></textarea>
+            <button id="radar-demander" class="principal" type="submit" data-t="radar_suite_demander"></button>
+            <p id="radar-statut" role="status"></p>
+          </form>
+        </div>
       </section>
       <details id="details" hidden><summary data-t="voir_detail"></summary><div id="detail"></div></details>
       <ol id="journal" data-t-aria-label="journal"></ol>
