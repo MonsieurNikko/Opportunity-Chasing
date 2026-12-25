@@ -35,6 +35,33 @@ def lire(dossier: Path) -> dict:
         return {"session": "", "echanges": []}
 
 
+def modele_recherche(rapport: dict) -> str:
+    appels = rapport.get("appels") or [{}]
+    return str(appels[-1].get("modele") or "") if isinstance(appels[-1], dict) else ""
+
+
+def ouvrir(dossier: Path) -> dict:
+    """Ce que la page affiche : le modèle de la recherche et les échanges."""
+    try:
+        modele = modele_recherche(json.loads((dossier / "radar.json").read_text(encoding="utf-8")))
+    except (OSError, ValueError, AttributeError):
+        modele = ""
+    return {"modele": modele, "echanges": lire(dossier)["echanges"]}
+
+
+def discussions(reunions: Path) -> list[dict]:
+    """Les 30 dernières réunions où Radar a rendu un rapport, la plus récente d'abord."""
+    r = []
+    for f in sorted(reunions.glob("*/radar.json"), reverse=True)[:30]:
+        try:
+            question = json.loads((f.parent / "question.json").read_text(encoding="utf-8"))["question"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        d = ouvrir(f.parent)
+        r.append({"id": f.parent.name, "question": question, "modele": d["modele"], "echanges": len(d["echanges"])})
+    return r
+
+
 def baliser(nom: str, donnees) -> str:
     texte = donnees if isinstance(donnees, str) else json.dumps(donnees, ensure_ascii=False, separators=(",", ":"))
     return f"<{nom}>{texte.replace('<', '‹').replace('>', '›')}</{nom}>"
@@ -85,7 +112,7 @@ def demander(dossier: Path, question: str, repondre=claude.repondre) -> dict:
             print(f"suite : {e}", file=sys.stderr)
             raise RuntimeError(textes.dire("suite_panne")) from None
         sources = [u for u in r.get("sources") or [] if isinstance(u, str) and u.startswith("https://") and u in permises]
-        echange = {"question": question, "texte": texte, "sources": list(dict.fromkeys(sources)), "date": date.today().isoformat()}
+        echange = {"question": question, "texte": texte, "sources": list(dict.fromkeys(sources)), "date": date.today().isoformat(), "modele": modele}
         ecrire(dossier / "suite.json", json.dumps({"session": session, "echanges": [*echanges, {**echange, "usage": usage}]}, ensure_ascii=False, indent=1))
         return echange
     finally:

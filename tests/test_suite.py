@@ -59,3 +59,14 @@ def test_questions_refusees(tmp_path):
     repondre, _ = poser(tmp_path)
     with suite.VERROU, pytest.raises(RuntimeError, match="déjà"):
         suite.demander(tmp_path, "a ?", repondre)
+
+
+def test_discussions_avec_leur_modele(tmp_path):
+    dossier = tmp_path / "20261225-000001"
+    dossier.mkdir()
+    repondre, _ = poser(dossier, {"texte": "Un."})
+    assert suite.discussions(tmp_path) == []  # sans question gardée, rien à montrer
+    (dossier / "question.json").write_text('{"question": "Où investir ?"}', encoding="utf-8")
+    assert suite.demander(dossier, "a ?", repondre)["modele"] == "sonnet"
+    (dossier / "radar.json").write_text(json.dumps({**RAPPORT, "appels": [{"modele": "opus"}]}), encoding="utf-8")
+    assert suite.discussions(tmp_path) == [{"id": "20261225-000001", "question": "Où investir ?", "modele": "opus", "echanges": 1}]

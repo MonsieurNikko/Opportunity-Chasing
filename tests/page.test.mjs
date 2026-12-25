@@ -88,7 +88,7 @@ async function ouvrir(contexte, reponses = {}, memoire = null, racine = { lang: 
     clearTimeout: id => minuteries.delete(id),
     fetch: async (url, options) => {
       appels.push(url);
-      const defaut = { 'langues/fr.json': langue, 'langues/en.json': anglais, '/passees': [], '/etat': lot([]) };
+      const defaut = { 'langues/fr.json': langue, 'langues/en.json': anglais, '/passees': [], '/discussions': [], '/etat': lot([]) };
       const reponse = await (reponses[options?.method === 'POST' ? `POST ${url}` : url] ?? reponses[url] ?? defaut[url] ?? lot([]));
       return reponse instanceof Response ? reponse : Response.json(reponse);
     }
@@ -330,20 +330,37 @@ test('le rapport Radar affiche réponse, piste, risque et sources', async contex
   assert.equal(ids['radar-limites'].children[0].textContent, 'Pas de cours du jour');
 });
 
-const echangeRadar = { question: 'Pourquoi pas Nvidia ?', texte: 'Le prix est élevé.', sources: ['https://www.reuters.com/b'], date: '2026-01-01' };
+const echangeRadar = { question: 'Pourquoi pas Nvidia ?', texte: 'Le prix est élevé.', sources: ['https://www.reuters.com/b'], date: '2026-01-01', modele: 'sonnet' };
 
 test('Radar affiche les échanges déjà enregistrés', async contexte => {
-  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, rapportRadar, fin]), [`/suite?id=${id}`]: [echangeRadar] }, id);
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, rapportRadar, fin]), [`/suite?id=${id}`]: { modele: 'opus', echanges: [echangeRadar] } }, id);
   assert.equal(ids['radar-suite'].hidden, false);
   const [echange] = ids['radar-echanges'].children;
   assert.equal(echange.children[0].textContent, echangeRadar.question);
   assert.equal(echange.children[1].textContent, echangeRadar.texte);
-  assert.equal(echange.children[2].children[1].children[0].textContent, 'reuters.com');
+  assert.equal(echange.children[2].textContent, 'Réponse de Claude Sonnet');
+  assert.equal(echange.children[3].children[1].children[0].textContent, 'reuters.com');
+  assert.equal(ids['radar-modele'].textContent, 'Recherche faite par Claude Opus.');
+});
+
+test('une ancienne discussion s\'ouvre depuis l\'accueil, avec son modèle', async contexte => {
+  const { ids } = await ouvrir(contexte, {
+    '/discussions': [{ id, question: "J'investis dans quoi ?", modele: 'opus', echanges: 2 }],
+    [`/etat?id=${id}&depuis=0`]: lot([debut, rapportRadar, fin]), [`/suite?id=${id}`]: { modele: 'opus', echanges: [echangeRadar] }
+  });
+  assert.equal(ids.discussions.hidden, false);
+  const [bouton, infos] = ids['liste-discussions'].children[0].children;
+  assert.equal(bouton.textContent, "J'investis dans quoi ?");
+  assert.match(infos.textContent, /Claude Opus, questions de suite : 2$/);
+  await bouton.cliquer();
+  await new Promise(setImmediate); // les échanges se chargent après le rapport
+  assert.equal(ids.radar.hidden, false);
+  assert.equal(ids['radar-echanges'].children.length, 1);
 });
 
 test('Radar ajoute sa réponse et vide la question après envoi', async contexte => {
   const reponse = Promise.withResolvers();
-  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, rapportRadar, fin]), [`/suite?id=${id}`]: [], 'POST /suite': reponse.promise }, id);
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, rapportRadar, fin]), [`/suite?id=${id}`]: { modele: 'opus', echanges: [] }, 'POST /suite': reponse.promise }, id);
   ids['radar-question'].value = echangeRadar.question;
   const attente = ids['radar-formulaire'].cliquer('submit');
   assert.equal(ids['radar-demander'].disabled, true);
@@ -356,7 +373,7 @@ test('Radar ajoute sa réponse et vide la question après envoi', async contexte
 });
 
 test('une erreur de Radar conserve la question', async contexte => {
-  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, rapportRadar, fin]), [`/suite?id=${id}`]: [], 'POST /suite': Response.json({ erreur: 'Erreur test' }, { status: 400 }) }, id);
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, rapportRadar, fin]), [`/suite?id=${id}`]: { modele: 'opus', echanges: [] }, 'POST /suite': Response.json({ erreur: 'Erreur test' }, { status: 400 }) }, id);
   ids['radar-question'].value = echangeRadar.question;
   await ids['radar-formulaire'].cliquer('submit');
   assert.equal(ids['radar-question'].value, echangeRadar.question);
@@ -387,7 +404,7 @@ test('une autre lecture vide le bloc Radar', async contexte => {
   const reponse = Promise.withResolvers();
   const { ids } = await ouvrir(contexte, {
     '/passees': [{ id: passe, nom: 'Ancienne' }], [etat()]: lot([debut, rapportRadar, fin]), [`/etat?id=${passe}&depuis=0`]: lot([fin]),
-    [`/suite?id=${id}`]: [echangeRadar], 'POST /suite': reponse.promise
+    [`/suite?id=${id}`]: { modele: 'opus', echanges: [echangeRadar] }, 'POST /suite': reponse.promise
   }, id);
   assert.equal(ids.radar.hidden, false);
   ids['radar-question'].value = 'Autre question';

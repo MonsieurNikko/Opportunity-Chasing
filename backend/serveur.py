@@ -158,7 +158,9 @@ class Page(BaseHTTPRequestHandler):
             return self.repondre(200, {"en_cours": en_cours, "evenements": evenements(id_, int(depuis)) if id_ else []})
         if url.path == "/suite":
             id_ = parse_qs(url.query).get("id", [""])[0]
-            return self.repondre(200, suite.lire(REUNIONS / id_)["echanges"]) if ID.fullmatch(id_) else self.repondre(400, {"erreur": "demande invalide"})
+            return self.repondre(200, suite.ouvrir(REUNIONS / id_)) if ID.fullmatch(id_) else self.repondre(400, {"erreur": "demande invalide"})
+        if url.path == "/discussions":
+            return self.repondre(200, suite.discussions(REUNIONS))
         if url.path == "/passees":
             return self.repondre(200, passees())
         if url.path == "/reglages":

@@ -34,6 +34,10 @@
           <button type="button" class="second" id="ouvrir" disabled data-t="ouvrir_replay"></button>
         </div>
       </div>
+      <section id="discussions" aria-labelledby="titre-discussions" hidden>
+        <h3 id="titre-discussions" data-t="discussions"></h3>
+        <ul id="liste-discussions"></ul>
+      </section>
     </form>
 
     <div id="suivi" hidden>
@@ -66,6 +70,7 @@
           <ul id="radar-limites"></ul>
         </details>
         <div id="radar-suite" hidden>
+          <p id="radar-modele"></p>
           <ul id="radar-echanges" aria-live="polite"></ul>
           <form id="radar-formulaire">
             <label for="radar-question" data-t="radar_suite_label"></label>
