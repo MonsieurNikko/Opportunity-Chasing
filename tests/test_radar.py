@@ -644,7 +644,7 @@ def test_controle_retire_fait_cause_relation_et_piste_et_garde_opus_en_dernier(m
         if options["outils"]:
             assert "Fait douteux" in prompt and "Passé 1" in prompt and "Futur 1" in prompt
             assert "Piste B" in prompt and "B.PA" in prompt and "Pourquoi B" in prompt
-            assert "Réponse principale" not in prompt
+            assert "Réponse principale" in prompt
             options["sources"].update({"https://src.test/dementi", "https://src.test/ok"})
             return json.dumps({"controles": [
                 {"id": 1, "verdict": "contredit", "raison": "Démenti par la société.", "url": "https://src.test/dementi"},
@@ -753,21 +753,121 @@ def test_controle_ignore_url_non_trouvee_et_id_booleen():
 
 def test_controle_ne_retire_jamais_le_premier_fait():
     large = [signal("S1", "https://a.test/1")]
-    appels_web = []
 
     def modele(prompt, **options):
         if "questions : exactement quatre" in prompt:
             return json.dumps({"choix": [], "questions": []})
         if options["outils"]:
-            appels_web.append(prompt)
-            return json.dumps({"controles": []})
+            options["sources"].add("https://src.test/dementi")
+            return json.dumps({"controles": [
+                {"id": 1, "verdict": "contredit", "raison": "Version dépassée.", "url": "https://src.test/dementi"},
+            ]})
         return json.dumps({
             "manque": "", "limites": [],
             "faits": [{"texte": "Premier fait", "preuve": "non_confirme", "sources": [1]}],
         })
 
     r = radar.rechercher("j'investis dans quoi ?", {}, repondre=modele, complements=0, large=large)
-    assert [f["texte"] for f in r["faits"]] == ["Premier fait"] and not appels_web
+    assert [f["texte"] for f in r["faits"]] == ["Premier fait"]
+    assert r["faits"][0]["correction"] == "Version dépassée."
+    assert r["corrections"] == [{"sujet": "Premier fait", "texte": "Version dépassée.", "sources": ["https://src.test/dementi"]}]
+
+
+def test_controle_remplacements_et_refus():
+    large = [signal("S1", "https://a.test/1"), signal("S2", "https://b.test/2")]
+
+    def modele(prompt, **options):
+        if "questions : exactement quatre" in prompt:
+            return json.dumps({"choix": [], "questions": []})
+        if options["outils"]:
+            assert "textes" in prompt
+            options["sources"].add("https://src.test/fix")
+            return json.dumps({"controles": [
+                {
+                    "id": 1, "verdict": "a_corriger", "raison": "Date déplacée en mars.",
+                    "url": "https://src.test/fix",
+                    "remplacements": [
+                        {"ancien": "prévu le 10 janvier", "nouveau": "prévu le 15 mars"},
+                        {"ancien": "trop court", "nouveau": "ignoré"},
+                    ],
+                },
+                {
+                    "id": 2, "verdict": "a_corriger", "raison": "Url inconnue.",
+                    "url": "https://invente.test/x",
+                    "remplacements": [{"ancien": "Hausse de 10 % en cours", "nouveau": "Hausse de 2 % en cours"}],
+                },
+            ]})
+        return json.dumps({
+            "manque": "", "limites": [],
+            "avis": "Le contrat prévu le 10 janvier reste à suivre, trop court.",
+            "faits": [
+                {"texte": "Le lancement prévu le 10 janvier approche.", "preuve": "officiel", "sources": [1]},
+                {"titre": "Cuivre", "texte": "Hausse de 10 % en cours.", "preuve": "non_confirme", "sources": [2]},
+            ],
+            "pistes": [
+                piste(entreprise="Alpha Bio", ticker="ALPH", pourquoi="Essai prévu le 10 janvier.", sources=[1]),
+            ],
+        })
+
+    r = radar.rechercher("j'investis dans quoi ?", {}, repondre=modele, complements=0, large=large)
+    assert r["faits"][0]["texte"] == "Le lancement prévu le 15 mars approche."
+    assert r["avis"] == "Le contrat prévu le 15 mars reste à suivre, trop court."
+    assert r["pistes"][0]["pourquoi"] == "Essai prévu le 15 mars."
+    assert r["faits"][1]["texte"] == "Hausse de 10 % en cours."
+
+
+def test_controle_preuve_deux_sites_ou_meme_site():
+    large = [signal("S1", "https://a.test/1"), signal("S2", "https://b.test/2")]
+
+    def lancer(urls_retour):
+        def modele(prompt, **options):
+            if "questions : exactement quatre" in prompt:
+                return json.dumps({"choix": [], "questions": []})
+            if options["outils"]:
+                options["sources"].update(urls_retour)
+                return json.dumps({"controles": [
+                    {"id": 1, "verdict": "confirme", "raison": "Confirmé.", "url": urls_retour[0], "urls": urls_retour[1:], "preuve": "deux_sources"},
+                ]})
+            return json.dumps({
+                "manque": "", "limites": [],
+                "faits": [
+                    {"texte": "Réponse", "preuve": "officiel", "sources": [1]},
+                    {"titre": "Fait 2", "texte": "Texte 2", "preuve": "non_confirme", "sources": [2]},
+                ],
+            })
+        return radar.rechercher("j'investis dans quoi ?", {}, repondre=modele, complements=0, large=large)["faits"][1]["preuve"]
+
+    assert lancer(["https://site1.test/a", "https://www.site2.test/b"]) == "deux_sources"
+    assert lancer(["https://site1.test/a", "https://www.site1.test/b"]) == "non_confirme"
+    assert lancer(["https://site1.test/a", "https://en.site1.test/b"]) == "non_confirme"
+
+
+def test_controle_preuve_reste_basse_si_la_phrase_fausse_reste():
+    large = [signal("S1", "https://a.test/1"), signal("S2", "https://b.test/2")]
+    faux = "Hausse de 10 % en cours."
+
+    def lancer(controles):
+        def modele(prompt, **options):
+            if "questions : exactement quatre" in prompt:
+                return json.dumps({"choix": [], "questions": []})
+            if options["outils"]:
+                options["sources"].add("https://src.test/fix")
+                return json.dumps({"controles": [dict(c, raison="Faux chiffre.", url="https://src.test/fix", preuve="officiel") for c in controles]})
+            return json.dumps({"manque": "", "limites": ["Le chantier du cuivre fini en mars dépend du prix."],
+                               "avis": "Le cuivre monte vite cette année.", "faits": [
+                {"texte": "La réponse courte.", "preuve": "non_confirme", "sources": [1]},
+                {"titre": "Cuivre", "texte": faux, "preuve": "non_confirme", "sources": [2]}]})
+        return radar.rechercher("j'investis dans quoi ?", {}, repondre=modele, complements=0, large=large)
+
+    for ancien, nouveau in ((faux, faux), ("monte vite cette année", "monte peu cette année")):
+        r = lancer([{"id": 1, "verdict": "a_corriger", "remplacements": [{"ancien": ancien, "nouveau": nouveau}]}])
+        assert r["faits"][1]["preuve"] == "non_confirme"
+    r = lancer([{"id": 1, "verdict": "a_corriger", "remplacements": [
+        {"ancien": faux, "nouveau": "Hausse de 2 % en cours."}, {"ancien": "chantier du cuivre fini en mars", "nouveau": "chantier fini en mai"}]}])
+    assert r["faits"][1]["preuve"] == "officiel" and r["faits"][1]["texte"] == "Hausse de 2 % en cours."
+    assert "Le chantier fini en mai dépend du prix." in r["limites"]
+    r = lancer([{"id": 2, "verdict": "contredit"}, {"id": 2, "verdict": "confirme"}])
+    assert r["faits"][0]["texte"] == "La réponse courte." and r["faits"][0]["preuve"] == "non_confirme"
 
 
 def test_controle_en_panne_garde_rapport_et_opus_en_dernier():
@@ -853,7 +953,9 @@ def test_achats_dans_prompt_stratege_pas_dans_tri_et_relation_hypothese():
         if "questions : exactement quatre" in prompt:
             assert "Jane Doe" not in prompt and "achat de dirigeants" not in prompt
             return json.dumps({"choix": [], "questions": []})
-        assert "1 personnes de Acme Corp (ACME) ont acheté des actions pour 500000 dollars au total sur 45 jours, à des dates différentes." in prompt
+        if options["outils"]:
+            return json.dumps({"controles": []})
+        assert "Au moins 1 personnes de Acme Corp (ACME) ont acheté des actions pour 500000 dollars au total sur 45 jours, à des dates différentes." in prompt
         assert "Dernier achat : 2026-12-20. Rendu public : 2026-12-22. Plus gros acheteurs : Jane Doe (CEO) : 500000 dollars, le 2026-12-20." in prompt
         assert "achat de dirigeants" in prompt
         return json.dumps({
@@ -865,7 +967,7 @@ def test_achats_dans_prompt_stratege_pas_dans_tri_et_relation_hypothese():
         })
 
     r = radar.rechercher("j'investis dans quoi ?", {}, repondre=modele, complements=0, large=large, investisseurs=investisseurs)
-    assert len(prompts) == 2
+    assert len(prompts) == 3
     assert r["investisseurs"] == investisseurs
     assert [rel["statut"] for rel in r["relations"]] == ["hypothese", "prouve"]
 

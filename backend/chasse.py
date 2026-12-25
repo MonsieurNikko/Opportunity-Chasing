@@ -6,6 +6,7 @@ Le choix est fait une fois : un « non » des équipes ne fait jamais essayer l'
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 import re
 import sys
 import time
@@ -53,7 +54,13 @@ def radar_reel(question: str, cherche) -> dict:
             print(f"archive : {e}", file=sys.stderr)
         if signaux := large.choisir(lue["elements"]):
             cherche()
-            return radar.rechercher(question, radar.reperes_seuls(lue), complements=0, large=signaux, investisseurs=inv["lignes"])
+            note = ""
+            if inv["lignes"] and inv.get("date_liste") and inv["date_liste"] != date.today().isoformat():
+                note = f"La source des achats de dirigeants est en panne : liste du {inv['date_liste']}."
+            elif not inv["lignes"] and inv.get("sources_en_erreur"):
+                note = "La source des achats de dirigeants est en panne : on ne sait pas s'il y en a eu."
+            return radar.rechercher(question, radar.reperes_seuls(lue), complements=0, large=signaux,
+                                    investisseurs=inv["lignes"], investisseurs_note=note)
     collecte = radar.preparer(question, radar.collecter())
     cherche()
     return radar.rechercher(question, collecte, synthese_web=True)

@@ -212,6 +212,8 @@ function montrerRadar(l, ev, reponse) {
       Number.isFinite(c.variation_1an_pct) && t('radar_variation', { n: pourcent(c.variation_1an_pct) })
     ].filter(Boolean);
     if (chiffres.length) element('p', chiffres.join(' · '), li);
+    if (Number.isFinite(c.objectif_analystes) && Number.isInteger(c.nb_analystes) && c.nb_analystes >= 3 && Number.isFinite(c.ecart_objectif_pct))
+      element('p', t('radar_objectif_analystes', { objectif: prixLocal(c.objectif_analystes, c.devise), ecart: new Intl.NumberFormat(langue, { style: 'percent', signDisplay: 'always', minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(c.ecart_objectif_pct / 100), avis: c.nb_analystes.toLocaleString(langue) }), li);
     if (typeof p.pourquoi === 'string' && p.pourquoi) element('p', p.pourquoi, li);
     if (typeof p.risque === 'string' && p.risque) element('p', t('radar_risque', { risque: p.risque }), li);
     if (typeof p.correction === 'string' && p.correction) element('p', t('radar_correction', { texte: p.correction }), li);

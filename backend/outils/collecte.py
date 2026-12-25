@@ -38,7 +38,24 @@ FLUX_LARGES = [
     ("entreprises", "PR Newswire", "https://www.prnewswire.com/rss/news-releases-list.rss"),
     ("entreprises", "Google News contrats", google("company signs contract OR acquisition OR recall")),
     ("monde", "Google News pénuries", google("pénurie OR grève OR sécheresse", jours=7, langue="fr")),
+    # Presse de métier et sources officielles : ce que lisent les gens du secteur, avant les grands journaux.
+    ("terrain_energie", "Utility Dive", "https://www.utilitydive.com/feeds/news/"),
+    ("terrain_energie", "World Nuclear News", "https://www.world-nuclear-news.org/rss"),
+    ("terrain_transport", "gCaptain", "https://gcaptain.com/feed/"),
+    ("terrain_transport", "Hellenic Shipping News", "https://www.hellenicshippingnews.com/feed/"),
+    ("terrain_transport", "Supply Chain Dive", "https://www.supplychaindive.com/feeds/news/"),
+    ("terrain_sante", "BioPharma Dive", "https://www.biopharmadive.com/feeds/news/"),
+    ("terrain_sante", "Agence européenne des médicaments", "https://www.ema.europa.eu/en/news.xml"),
+    ("terrain_puces", "Semiconductor Engineering", "https://semiengineering.com/feed/"),
+    ("terrain_puces", "DatacenterDynamics", "https://www.datacenterdynamics.com/en/rss/"),
+    ("regles", "Commission européenne", "https://ec.europa.eu/commission/presscorner/api/rss?language=en"),
+    ("regles", "OMC", "https://www.wto.org/library/rss/latest_news_e.xml"),
 ]
+TERRAIN = {"terrain_energie", "terrain_transport", "terrain_sante", "terrain_puces", "regles"}
+PLACES_TERRAIN = 60  # sur 250 : sans places gardées, les grands journaux prennent tout
+REGLES = ("https://www.federalregister.gov/api/v1/documents.json?per_page=100&order=newest&conditions[type][]=RULE&conditions[type][]=PRORULE"
+          "&fields[]=title&fields[]=publication_date&fields[]=html_url")
+REGLES_LOCALES = re.compile(r"(?i)airworthiness|airspace|safety zone|drawbridge|regatta|hearing|correction|fisher|air (?:quality|plan)|nondiscrimination|tribal")
 OMS = "https://www.who.int/api/news/diseaseoutbreaknews?$top=20&$orderby=PublicationDateAndTime%20desc"
 LANCEMENTS = "https://ll.thespacedevs.com/2.2.0/launch/upcoming/?limit=20&mode=list"
 KALSHI = "https://api.elections.kalshi.com/trade-api/v2/events?limit=200&status=open&with_nested_markets=true"
@@ -51,7 +68,7 @@ EFFET = re.compile(r"(?i)\b(ban(?:s|ned)?|tariffs?|sanctions?|shortages?|surplus
                    r"pric(?:es?|ing)|inflation|rates?|demand|supply|exports?|imports?|production|output|capacity|invest\w*|acqui\w+|merger|ipo|bankrupt\w*|layoffs?|sales|revenue|forecasts?|"
                    r"outlook|deal|contract|patent|breakthrough|launch\w*|study|trend|decline|surge\w*|drought|flood\w*|outbreak|by 20[2-5]\d|20(?:2[7-9]|[345]\d)|billion|trillion|bn|"
                    r"pénurie|interdi\w+|loi|hausse|baisse|milliards?|sécheresse|prix)\b")
-SANS_EFFET = re.compile(r"(?i)\b(first look|trailer|season \d|premiere|where to watch|how to|what is|explained|meaning|interview|horoscope|recap|gift|obituary|shares? (?:may|look)|"
+SANS_EFFET = re.compile(r"(?i)\b(sponsored|expressions? of interest|end-of-year|first look|trailer|season \d|premiere|where to watch|how to|what is|explained|meaning|interview|horoscope|recap|gift|obituary|shares? (?:may|look)|"
                         r"bargain|should you|buy now|top \d+ stocks?|better buy|price target|communes?|métro|tcl|lignes? [a-z]\b|netflow|minutes of the meeting|reference rates?)\b")
 
 
@@ -123,6 +140,12 @@ def lire_calendriers(_, __):
     return r
 
 
+def lire_regles(texte):
+    """Règles publiées ou proposées par l'État américain, sans les avis purement locaux."""
+    return [dict(theme="regles", source="Federal Register", nature="nouvelle", titre=x["title"], date=x["publication_date"], url=x["html_url"])
+            for x in json.loads(texte)["results"] if not REGLES_LOCALES.search(x["title"])]
+
+
 def telecharge(lecteur):
     return lambda url, timeout: lecteur(lire(url, timeout=timeout, maxi=5_000_000))
 
@@ -130,6 +153,7 @@ def telecharge(lecteur):
 # (thème, nom, adresse) -> lecteur(adresse, délai) ; le nom choisit le lecteur
 DATEES = {
     "OMS": (OMS, telecharge(lire_oms)), "Lancements": (LANCEMENTS, telecharge(lire_lancements)), "Kalshi": (KALSHI, telecharge(lire_kalshi)),
+    "Règles américaines": (REGLES, telecharge(lire_regles)),
     "Fed, réunions": (signaux.FOMC, lire_agenda(signaux.agenda_fomc)), "BEA": (signaux.BEA + "full", lire_agenda(signaux.agenda_bea)),
     "BEA, année suivante": (signaux.BEA + "next-year", lire_agenda(signaux.agenda_bea)),
     "Contrats publics": ("https://api.usaspending.gov/", lire_contrats), "Hacker News": ("https://hn.algolia.com/", lire_hn),
@@ -263,7 +287,9 @@ def choisir(elements, maximum=250):
         xs.sort(key=lambda x: -x.pop("interet"))
         connus, rares = [x for x in xs if x["nombre_de_sources"] > 1], [x for x in xs if x["nombre_de_sources"] == 1]
         par_theme[theme] = [x for i in range(len(xs)) for x in (*connus[2 * i:2 * i + 2], *rares[i:i + 1])]
-    return retenus + a_tour_de_role(par_theme, maximum - len(retenus))
+    places = maximum - len(retenus)
+    retenus += a_tour_de_role({t: xs for t, xs in par_theme.items() if t in TERRAIN}, min(PLACES_TERRAIN, places // 2))
+    return retenus + a_tour_de_role({t: xs for t, xs in par_theme.items() if t not in TERRAIN}, maximum - len(retenus))
 
 
 def a_tour_de_role(par_theme, places):

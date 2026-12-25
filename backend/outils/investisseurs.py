@@ -1,11 +1,16 @@
 """Achats récents d'actions par les dirigeants de leur entreprise."""
+import json
+import os
 import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, timedelta
 from html.parser import HTMLParser
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 
+from backend.chemins import CACHE
 from backend.outils.veille import borner_texte, classer, lire, transactions
 
 URL_GROUPES = "http://openinsider.com/latest-cluster-buys"
@@ -118,14 +123,45 @@ def confirmer(ligne):
     }
 
 
-def collecter(maximum=15, duree=30):
+def _lire_cache(fichier, aujourd_hui):
+    try:
+        cache = json.loads(Path(fichier).read_text(encoding="utf-8"))
+        jour = date.fromisoformat(cache["date"])
+        lignes = cache["lignes"]
+        if isinstance(lignes, list) and lignes and 0 <= (aujourd_hui - jour).days <= 7:
+            return lignes, jour.isoformat()
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return [], ""
+
+
+def _ecrire_cache(fichier, aujourd_hui, lignes):
+    chemin = Path(fichier)
+    tmp_nom = None
+    try:
+        chemin.parent.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile("w", dir=chemin.parent, encoding="utf-8", delete=False) as tmp:
+            tmp_nom = tmp.name
+            json.dump({"date": aujourd_hui.isoformat(), "lignes": lignes}, tmp, ensure_ascii=False)
+        os.replace(tmp_nom, chemin)
+    except OSError:
+        if tmp_nom:
+            try:
+                os.unlink(tmp_nom)
+            except OSError:
+                pass
+
+
+def collecter(maximum=15, duree=30, fichier=CACHE / "investisseurs.json"):
     fin = time.monotonic() + duree
+    aujourd_hui = date.today()
     erreurs, pistes = [], []
     try:
         pistes = lire_groupes(lire(URL_GROUPES, timeout=min(20, duree)).decode("utf-8", errors="replace"))
     except Exception as e:
-        return {"lignes": [], "sources_en_erreur": [f"OpenInsider : {e}"]}
-    limite = date.today() - timedelta(days=21)
+        lignes, date_liste = _lire_cache(fichier, aujourd_hui) if fichier else ([], "")
+        return {"lignes": lignes[:maximum], "sources_en_erreur": [f"OpenInsider : {e}"], "date_liste": date_liste}
+    limite = aujourd_hui - timedelta(days=21)
     pistes = [x for x in pistes if date.fromisoformat(x["date_publique"]) >= limite]
     pistes.sort(key=lambda x: (-x["personnes"], -x["montant_usd"], x["ticker"]))
     resultats = []
@@ -148,7 +184,15 @@ def collecter(maximum=15, duree=30):
         finally:
             pool.shutdown(wait=False, cancel_futures=True)
     resultats.sort(key=lambda x: (-x["personnes"], -x["montant_usd"], x["ticker"]))
-    return {"lignes": resultats[:maximum], "sources_en_erreur": erreurs}
+    lignes = resultats[:maximum]
+    if lignes:
+        if fichier:
+            _ecrire_cache(fichier, aujourd_hui, lignes)
+        return {"lignes": lignes, "sources_en_erreur": erreurs, "date_liste": aujourd_hui.isoformat()}
+    if erreurs and fichier:
+        lignes, date_liste = _lire_cache(fichier, aujourd_hui)
+        return {"lignes": lignes[:maximum], "sources_en_erreur": erreurs, "date_liste": date_liste}
+    return {"lignes": [], "sources_en_erreur": erreurs, "date_liste": ""}
 
 
 def main():

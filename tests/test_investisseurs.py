@@ -1,3 +1,4 @@
+import json
 import time
 from datetime import date, timedelta
 from types import SimpleNamespace
@@ -83,7 +84,7 @@ def test_confirmer_moins_de_deux_personnes_rend_none(monkeypatch):
     assert investisseurs.confirmer({"ticker": "XYZ"}) is None
 
 
-def test_collecter_ordre_stable_erreur_et_delai(monkeypatch):
+def test_collecter_ordre_stable_erreur_et_delai(monkeypatch, tmp_path):
     auj = date.today().isoformat()
     pistes = [
         {"ticker": "A", "entreprise": "A", "industrie": "Tech", "personnes": 2, "montant_usd": 100,
@@ -105,12 +106,15 @@ def test_collecter_ordre_stable_erreur_et_delai(monkeypatch):
         return {**ligne, "personnes": 2, "montant_usd": 100, "noms": [], "url": "https://example.test"}
 
     monkeypatch.setattr(investisseurs, "confirmer", confirmer)
-    resultat = investisseurs.collecter(maximum=1, duree=2)
+    cache = tmp_path / "inv.json"
+    resultat = investisseurs.collecter(maximum=1, duree=2, fichier=cache)
     assert [x["ticker"] for x in resultat["lignes"]] == ["C"]
+    assert resultat["date_liste"] == auj
     assert "Yahoo B" in resultat["sources_en_erreur"][0]
+    assert json.loads(cache.read_text(encoding="utf-8"))["date"] == auj
 
 
-def test_collecter_rend_la_main_apres_duree(monkeypatch):
+def test_collecter_rend_la_main_apres_duree(monkeypatch, tmp_path):
     auj = date.today().isoformat()
     pistes = [{"ticker": "LENT", "entreprise": "L", "industrie": "Tech", "personnes": 3,
                "montant_usd": 100, "date_operation": auj, "date_publique": auj}]
@@ -118,8 +122,34 @@ def test_collecter_rend_la_main_apres_duree(monkeypatch):
     monkeypatch.setattr(investisseurs, "lire_groupes", lambda x: pistes)
     monkeypatch.setattr(investisseurs, "confirmer", lambda ligne: time.sleep(2))
     debut = time.monotonic()
-    resultat = investisseurs.collecter(maximum=5, duree=0.2)
+    resultat = investisseurs.collecter(maximum=5, duree=0.2, fichier=tmp_path / "inv.json")
     ecoule = time.monotonic() - debut
     assert ecoule < 1.0
     assert resultat["lignes"] == []
+    assert resultat["date_liste"] == ""
     assert any("durée" in e for e in resultat["sources_en_erreur"])
+
+
+def test_collecter_repli_sur_cache_recent(monkeypatch, tmp_path):
+    hier = (date.today() - timedelta(days=1)).isoformat()
+    cache = tmp_path / "inv.json"
+    cache.write_text(json.dumps({"date": hier, "lignes": [{"ticker": "OLD", "personnes": 3}]}), encoding="utf-8")
+    monkeypatch.setattr(investisseurs, "lire", lambda *a, **k: (_ for _ in ()).throw(TimeoutError("lent")))
+    resultat = investisseurs.collecter(fichier=cache)
+    assert [x["ticker"] for x in resultat["lignes"]] == ["OLD"]
+    assert resultat["date_liste"] == hier
+    assert any("OpenInsider" in e for e in resultat["sources_en_erreur"])
+
+
+def test_collecter_ignore_cache_trop_vieux_et_abime(monkeypatch, tmp_path):
+    vieux = (date.today() - timedelta(days=8)).isoformat()
+    monkeypatch.setattr(investisseurs, "lire", lambda *a, **k: (_ for _ in ()).throw(TimeoutError("lent")))
+    cache_vieux = tmp_path / "vieux.json"
+    cache_vieux.write_text(json.dumps({"date": vieux, "lignes": [{"ticker": "OLD"}]}), encoding="utf-8")
+    assert investisseurs.collecter(fichier=cache_vieux)["lignes"] == []
+    assert investisseurs.collecter(fichier=cache_vieux)["date_liste"] == ""
+
+    cache_abime = tmp_path / "abime.json"
+    cache_abime.write_text("{pas du json", encoding="utf-8")
+    resultat = investisseurs.collecter(fichier=cache_abime)
+    assert resultat["lignes"] == [] and resultat["date_liste"] == ""

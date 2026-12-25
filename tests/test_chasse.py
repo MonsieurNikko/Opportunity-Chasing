@@ -247,3 +247,29 @@ def test_avis_radar_long_en_plusieurs_phrases_arrive_entier(tmp_path):
     reunion.Reunion(tmp_path, **f).tenir("des opportunités ?", None)
     finale = next(p for _, p in prompts if "Finalistes" in p)
     assert all(p in finale for p in phrases)
+
+
+@pytest.mark.parametrize("inv, attendu", [
+    ({"lignes": [{"ticker": "AAA"}], "sources_en_erreur": [], "date_liste": "AUJ"}, ""),
+    ({"lignes": [{"ticker": "AAA"}], "sources_en_erreur": ["OpenInsider : lent"], "date_liste": "2026-12-20"},
+     "La source des achats de dirigeants est en panne : liste du 2026-12-20."),
+    ({"lignes": [], "sources_en_erreur": ["OpenInsider : lent"], "date_liste": ""},
+     "La source des achats de dirigeants est en panne : on ne sait pas s'il y en a eu."),
+    ({"lignes": [], "sources_en_erreur": [], "date_liste": ""}, ""),
+])
+def test_radar_reel_passe_la_note_investisseurs(monkeypatch, inv, attendu):
+    from datetime import date
+    from backend import radar
+    from backend.outils import collecte as large, investisseurs
+
+    inv = {**inv, "date_liste": date.today().isoformat() if inv["date_liste"] == "AUJ" else inv["date_liste"]}
+    vu = {}
+    monkeypatch.setattr(radar, "termes_question", lambda q: [])
+    monkeypatch.setattr(investisseurs, "collecter", lambda: inv)
+    monkeypatch.setattr(large, "collecter_large", lambda: {"elements": [{"titre": "S"}]})
+    monkeypatch.setattr(large, "archiver", lambda el: None)
+    monkeypatch.setattr(large, "choisir", lambda el: el)
+    monkeypatch.setattr(radar, "reperes_seuls", lambda lue: {})
+    monkeypatch.setattr(radar, "rechercher", lambda *a, **k: vu.update(k) or {"ok": True})
+    chasse.radar_reel("des opportunités ?", lambda: None)
+    assert vu["investisseurs_note"] == attendu

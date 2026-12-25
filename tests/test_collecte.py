@@ -89,3 +89,17 @@ def test_lire_contrats_desactive_tickers(monkeypatch):
     monkeypatch.setattr(collecte, "contrats", faux_contrats)
     assert collecte.lire_contrats(None, None) == []
     assert appels == [{"avec_tickers": False}]
+
+
+def test_places_gardees_pour_les_sources_de_terrain():
+    jour = datetime.now(timezone.utc).isoformat()
+    element = lambda theme, i: dict(titre=f"{theme} sujet{i} unique{i}{theme}", theme=theme, source=f"s{theme}", url=f"https://{theme}.test/{i}", date=jour, nature="nouvelle")
+    tout = [element(t.replace("_", "x") if t == "monde" else t, i) for t in ("monde", "ia_tech", "regles", "terrain_sante") for i in range(150)]
+    themes = [x["theme"] for x in collecte.choisir(tout)]
+    assert len(themes) == 250 and sum(t in collecte.TERRAIN for t in themes) == collecte.PLACES_TERRAIN
+
+
+def test_regles_americaines_sans_avis_locaux():
+    regle = lambda t: {"title": t, "publication_date": "2026-12-23", "html_url": "https://www.federalregister.gov/d/1"}
+    lues = collecte.lire_regles(json.dumps({"results": [regle("Airworthiness Directives; Boeing"), regle("Critical Minerals Export Rule")]}))
+    assert [x["titre"] for x in lues] == ["Critical Minerals Export Rule"]
