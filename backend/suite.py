@@ -54,7 +54,7 @@ def ouvrir(dossier: Path) -> dict:
 def discussions(reunions: Path) -> list[dict]:
     """Les 30 dernières réunions où Radar a rendu un rapport, la plus récente d'abord."""
     r = []
-    for f in sorted(reunions.glob("*/radar.json"), reverse=True)[:30]:
+    for f in sorted((p for p in reunions.glob("*/radar.json") if not p.parent.name.startswith(".")), reverse=True)[:30]:
         try:
             question = json.loads((f.parent / "question.json").read_text(encoding="utf-8"))["question"]
         except (OSError, ValueError, KeyError, TypeError):
@@ -70,7 +70,8 @@ def baliser(nom: str, donnees) -> str:
 
 
 def adresses(rapport: dict, echanges: list) -> set[str]:
-    return {u for x in [*rapport["faits"], *rapport["pistes"], *echanges] for u in x.get("sources", [])}
+    return ({u for x in [*rapport["faits"], *rapport["pistes"], *rapport.get("relations", []), *rapport.get("monde", []), *rapport.get("corrections", []), *echanges] for u in x.get("sources", [])}
+            | {x["url"] for x in rapport.get("investisseurs", []) if isinstance(x.get("url"), str)})
 
 
 def demander(dossier: Path, question: str, repondre=claude.repondre) -> dict:
@@ -92,7 +93,7 @@ def demander(dossier: Path, question: str, repondre=claude.repondre) -> dict:
         def envoyer(session: str, reprendre: bool) -> dict:
             debut = "" if reprendre else "\n".join([
                 CONSIGNE.format(langue=textes.langue(textes.langue_choisie())["nom"].lower(), courtier=f"Son courtier est {reglages.actuels().courtier}." if reglages.actuels().courtier else ""),
-                baliser("rapport", {k: rapport[k] for k in ("date", "faits", "pistes", "limites")}),
+                baliser("rapport", {**{k: rapport[k] for k in ("date", "faits", "pistes", "limites")}, "avis": rapport.get("avis", ""), "relations": rapport.get("relations", []), "monde": rapport.get("monde", []), "investisseurs": rapport.get("investisseurs", []), "corrections": rapport.get("corrections", [])}),
                 *([baliser("discussion", [{k: e[k] for k in ("question", "texte", "date")} for e in echanges])] if echanges else [])]) + "\n"
             trouvees: set[str] = set()
             r = extraire_json(repondre(debut + demande, modele=modele, delai=150, outils="WebSearch,WebFetch", usage=usage,

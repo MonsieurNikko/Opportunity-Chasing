@@ -150,6 +150,8 @@ async function parler(l, acteur, texte, instantane, cible) {
 let pisteParTicker = new Map();
 const site = url => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
 const pourcent = v => new Intl.NumberFormat(langue, { style: 'percent', signDisplay: 'always', maximumFractionDigits: 0 }).format(v / 100);
+const dateCourte = d => /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d))
+  ? new Date(d).toLocaleDateString(langue, { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }) : '';
 // Une source par site. Les chiffres viennent de Yahoo, ajouté en dernier.
 function sourcesRadar(urls, yahoo) {
   const candidates = (Array.isArray(urls) ? urls : []).map(url => ({ url, titre: site(url) }));
@@ -163,12 +165,46 @@ function sourcesRadar(urls, yahoo) {
 }
 function montrerRadar(l, ev, reponse) {
   $('radar-reponse').textContent = reponse;
+  const preuve = ['officiel', 'deux_sources', 'non_confirme'].includes(ev.preuve) ? t(`radar_preuve_${ev.preuve}`) : '';
+  $('radar-preuve').textContent = preuve; $('radar-preuve').hidden = !preuve;
   ecrireSources(sourcesRadar(ev.sources), $('radar-sources'));
-  $('radar-pistes').replaceChildren(); $('radar-faits').replaceChildren(); $('radar-limites').replaceChildren();
+  for (const id of ['radar-pistes', 'radar-corrections', 'radar-monde', 'radar-evenements', 'radar-relations', 'radar-investisseurs', 'radar-investisseurs-autres', 'radar-signaux', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
+  const avis = $('radar-avis'); $('radar-avis-texte').textContent = typeof ev.avis === 'string' ? ev.avis : ''; avis.hidden = !$('radar-avis-texte').textContent;
+  for (const c of ev.corrections ?? []) {
+    const li = element('li', '', $('radar-corrections'));
+    element('b', c.sujet, li);
+    element('p', c.texte, li);
+    const sources = element('div', '', li); sources.className = 'sources';
+    ecrireSources(sourcesRadar(c.sources), sources);
+  }
+  $('radar-titre-corrections').hidden = !ev.corrections?.length;
+  for (const m of ev.monde ?? []) {
+    const li = element('li', '', $('radar-monde'));
+    element('b', m.domaine ? m.domaine[0].toUpperCase() + m.domaine.slice(1) : '', li);
+    element('p', m.texte, li);
+    const sources = element('div', '', li); sources.className = 'sources';
+    ecrireSources(sourcesRadar(m.sources), sources);
+  }
+  $('radar-titre-monde').hidden = !ev.monde?.length;
+  const achats = ev.investisseurs ?? [];
+  for (const [i, a] of achats.entries()) {
+    const li = element('li', '', $(i < 5 ? 'radar-investisseurs' : 'radar-investisseurs-autres'));
+    element('b', `${a.entreprise} (${a.ticker})`, li);
+    const montant = Number.isFinite(a.montant_usd) ? new Intl.NumberFormat(langue, { maximumFractionDigits: 0 }).format(a.montant_usd) : '';
+    element('p', t('radar_achat_phrase', { personnes: a.personnes ?? '', montant, date: dateCourte(a.date_operation), publique: dateCourte(a.date_publique) }), li);
+    const noms = Array.isArray(a.noms) ? a.noms.map(n => n?.poste ? `${n.nom} (${n.poste})` : n?.nom).filter(Boolean).join(', ') : '';
+    if (noms) element('p', noms, li);
+    const sources = element('div', '', li); sources.className = 'sources';
+    ecrireSources(sourcesRadar(a.url ? [a.url] : []), sources);
+  }
+  $('radar-titre-investisseurs').hidden = $('radar-investisseurs-note').hidden = !achats.length;
+  $('radar-investisseurs-suite').hidden = achats.length <= 5;
+  if (achats.length > 5) $('radar-investisseurs-plus').textContent = t('radar_investisseurs_plus', { n: achats.length - 5 });
   pisteParTicker = new Map();
   for (const p of ev.pistes) {
     const li = element('li', '', $('radar-pistes')), c = p.chiffres && typeof p.chiffres === 'object' ? p.chiffres : {};
     element('b', p.entreprise, li);
+    if (typeof p.cause === 'string' && p.cause) element('p', t('radar_cause', { cause: p.cause }), li);
     const raison = element('p', '', li); raison.className = 'raison';  // vide jusqu'au choix des équipes
     const chiffres = [
       Number.isFinite(c.prix) && prixLocal(c.prix, c.devise),
@@ -176,23 +212,54 @@ function montrerRadar(l, ev, reponse) {
       Number.isFinite(c.variation_1an_pct) && t('radar_variation', { n: pourcent(c.variation_1an_pct) })
     ].filter(Boolean);
     if (chiffres.length) element('p', chiffres.join(' · '), li);
+    if (Number.isFinite(c.objectif_analystes) && Number.isInteger(c.nb_analystes) && c.nb_analystes >= 3 && Number.isFinite(c.ecart_objectif_pct))
+      element('p', t('radar_objectif_analystes', { objectif: prixLocal(c.objectif_analystes, c.devise), ecart: new Intl.NumberFormat(langue, { style: 'percent', signDisplay: 'always', minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(c.ecart_objectif_pct / 100), avis: c.nb_analystes.toLocaleString(langue) }), li);
     if (typeof p.pourquoi === 'string' && p.pourquoi) element('p', p.pourquoi, li);
     if (typeof p.risque === 'string' && p.risque) element('p', t('radar_risque', { risque: p.risque }), li);
-    const jour = /^\d{4}-\d\d-\d\d$/.test(p.date) && !Number.isNaN(Date.parse(p.date)) ? new Date(p.date).toLocaleDateString(langue, { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    if (typeof p.correction === 'string' && p.correction) element('p', t('radar_correction', { texte: p.correction }), li);
+    const jour = dateCourte(p.date);
     element('p', jour ? [t('radar_date', { date: jour }), typeof p.evenement === 'string' ? p.evenement : ''].filter(Boolean).join('. ') : t('radar_date_inconnue'), li);
     const sources = element('div', '', li); sources.className = 'sources';
     ecrireSources(sourcesRadar(p.sources, c.source), sources);
     pisteParTicker.set(p.ticker, raison);
   }
+  const titres = ev.faits.some(f => typeof f.titre === 'string' && f.titre);
+  $('radar-titre-evenements').hidden = !titres; $('radar-titre-pistes').hidden = !titres;
   for (const f of ev.faits) {
-    const li = element('li', '', $('radar-faits'));
-    element('p', f.texte, li);
+    const titre = typeof f.titre === 'string' && f.titre;
+    const li = element('li', '', titre ? $('radar-evenements') : $('radar-faits'));
+    if (titre) element('b', f.titre, li);
+    for (const [cle, champ] of [['passe', 'avant'], ...(titre ? [['texte', 'maintenant']] : []), ['futur', 'futur'], ['effets', 'effets']]) {
+      if (typeof f[cle] === 'string' && f[cle]) element('p', t(`radar_${champ}`, { texte: f[cle] }), li);
+    }
+    if (!titre) element('p', f.texte, li);
+    if (titre && ['officiel', 'deux_sources', 'non_confirme'].includes(f.preuve)) element('p', t(`radar_preuve_${f.preuve}`), li);
+    if (typeof f.correction === 'string' && f.correction) element('p', t('radar_correction', { texte: f.correction }), li);
     const sources = element('div', '', li); sources.className = 'sources';
     ecrireSources(sourcesRadar(f.sources), sources);
   }
+  for (const r of ev.relations ?? []) {
+    const li = element('li', '', $('radar-relations'));
+    element('b', r.titre, li);
+    for (const [cle, champ] of [['mecanisme', 'mecanisme'], ['prevision', 'futur'], ['touches', 'touches']]) {
+      if (typeof r[cle] === 'string' && r[cle]) element('p', t(`radar_${champ}`, { texte: r[cle] }), li);
+    }
+    element('p', t(r.statut === 'prouve' ? 'radar_lien_prouve' : 'radar_lien_hypothese'), li);
+    const sources = element('div', '', li); sources.className = 'sources';
+    ecrireSources(sourcesRadar(r.sources), sources);
+  }
+  $('radar-titre-relations').hidden = !ev.relations?.length;
+  for (const s of ev.signaux ?? []) {
+    const li = element('li', '', $('radar-signaux'));
+    element('p', s.titre, li);
+    const sources = element('div', '', li); sources.className = 'sources';
+    ecrireSources(sourcesRadar(s.sources), sources);
+  }
+  $('radar-lus').hidden = !ev.signaux?.length;
+  $('radar-lus-titre').textContent = t('radar_lus', { n: ev.signaux?.length ?? 0 });
   for (const limite of ev.limites) element('li', limite, $('radar-limites'));
   $('radar-titre-limites').hidden = !ev.limites.length;
-  $('radar-tout').hidden = !(ev.faits.length || ev.limites.length);
+  $('radar-tout').hidden = !(ev.faits.length || ev.limites.length || ev.signaux?.length);
   $('radar').hidden = false;
   chargerSuiteRadar(l);
 }
@@ -234,8 +301,9 @@ let questionRadar = null;   // la question en attente ; « Arrêter » coupe la 
 function viderRadar() {
   questionRadar = null;
   $('radar').hidden = true; $('radar-portee').textContent = ''; $('radar-reponse').textContent = '';
-  $('radar-reponse').hidden = false;
-  for (const id of ['radar-sources', 'radar-pistes', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
+  $('radar-reponse').hidden = false; $('radar-preuve').textContent = ''; $('radar-preuve').hidden = true;
+  for (const id of ['radar-sources', 'radar-pistes', 'radar-corrections', 'radar-monde', 'radar-evenements', 'radar-relations', 'radar-investisseurs', 'radar-investisseurs-autres', 'radar-signaux', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
+  $('radar-avis').hidden = $('radar-titre-corrections').hidden = $('radar-lus').hidden = $('radar-titre-monde').hidden = $('radar-titre-relations').hidden = $('radar-titre-evenements').hidden = $('radar-titre-investisseurs').hidden = $('radar-investisseurs-note').hidden = $('radar-investisseurs-suite').hidden = $('radar-titre-pistes').hidden = true; $('radar-avis-texte').textContent = ''; $('radar-titre-limites').hidden = true; $('radar-tout').hidden = true;
   $('radar-suite').hidden = true; $('radar-modele').textContent = '';
   $('radar-echanges').replaceChildren(); $('radar-question').value = ''; $('radar-statut').textContent = '';
   $('radar-demander').disabled = $('radar-question').readOnly = false;
@@ -597,12 +665,12 @@ async function chargerPassees(l) {
     $('bloc-passees').hidden = !passees.length;
   } catch { /* la liste est un plus : la page marche sans elle */ }
 }
-async function chargerDiscussions(l) {
+async function chargerDiscussions(l, focusIndex = null) {
   try {
     const liste = await demander(l, '/discussions');
     if (!active(l)) return;
     $('liste-discussions').replaceChildren();
-    const ul = $('liste-discussions'), boutonAutres = $('autres-discussions');
+    const ul = $('liste-discussions'), boutonAutres = $('autres-discussions'), cibles = [];
     boutonAutres.hidden = liste.length <= 5;
     boutonAutres.textContent = t('voir_autres');
     for (const [index, d] of liste.entries()) {
@@ -612,8 +680,40 @@ async function chargerDiscussions(l) {
       const jour = new Date(d.id.slice(0, 8).replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3')).toLocaleDateString(langue, { timeZone: 'UTC', day: 'numeric', month: 'long' });
       element('span', [jour, d.modele && nomModele(d.modele), d.echanges > 0 && t(d.echanges === 1 ? 'nb_question' : 'nb_questions', { n: d.echanges })].filter(Boolean).join(', '), li);
       b.addEventListener('click', () => rejouer(d.id, true, true));
+      const actions = element('div', '', li); actions.className = 'discussion-actions';
+      const err = element('p', '', li); err.className = 'erreur'; err.setAttribute('role', 'alert'); err.hidden = true;
+      const sup = element('button', t('supprimer'), actions);
+      sup.type = 'button'; sup.className = 'lien';
+      sup.setAttribute('aria-label', t('supprimer_discussion', { question: d.question }));
+      cibles.push(sup);
+      sup.addEventListener('click', () => {
+        err.hidden = true; err.textContent = '';
+        const texte = element('span', t('supprimer_confirmer'));
+        const oui = element('button', t('supprimer_oui')); oui.type = 'button'; oui.className = 'lien';
+        const annuler = element('button', t('annuler')); annuler.type = 'button'; annuler.className = 'lien';
+        annuler.addEventListener('click', () => { err.hidden = true; err.textContent = ''; actions.replaceChildren(sup); sup.focus(); });
+        oui.addEventListener('click', async () => {
+          oui.disabled = annuler.disabled = true; err.hidden = true; err.textContent = '';
+          try {
+            await demander(l, '/supprimer', { corps: { id: d.id } });
+            if (!active(l)) return;
+            await chargerDiscussions(l, index); chargerPassees(l);
+          } catch (x) {
+            if (!active(l)) return;
+            err.textContent = x instanceof TypeError ? t('programme_ferme') : x.message;
+            err.hidden = false;
+            oui.disabled = annuler.disabled = false;
+          }
+        });
+        actions.replaceChildren(texte, oui, annuler);
+        annuler.focus();
+      });
     }
     $('discussions').hidden = !liste.length;
+    if (focusIndex !== null && active(l)) {
+      if (cibles.length) cibles[Math.min(focusIndex, cibles.length - 1)].focus();
+      else $('titre-discussions').focus();
+    }
   } catch { /* la liste est un plus : la page marche sans elle */ }
 }
 $('demande').addEventListener('submit', async e => {

@@ -28,8 +28,13 @@ function complet(ev, acteurs) {
     case 'vote':
       return VOTES.includes(ev.vote);
     case 'radar':
-      return Array.isArray(ev.faits) && ev.faits.every(f => objet(f) && texte(f.texte))
-        && Array.isArray(ev.pistes) && ev.pistes.every(p => objet(p) && texte(p.entreprise) && Boolean(p.entreprise) && texte(p.ticker) && Boolean(p.ticker))
+      return ['avis', 'preuve'].every(k => ev[k] == null || texte(ev[k]))
+        && ['relations', 'signaux'].every(k => ev[k] == null || (Array.isArray(ev[k]) && ev[k].every(x => objet(x) && texte(x.titre))))
+        && (ev.monde == null || (Array.isArray(ev.monde) && ev.monde.every(x => objet(x) && texte(x.domaine) && texte(x.texte))))
+        && (ev.investisseurs == null || (Array.isArray(ev.investisseurs) && ev.investisseurs.every(x => objet(x) && texte(x.entreprise) && texte(x.ticker))))
+        && (ev.corrections == null || (Array.isArray(ev.corrections) && ev.corrections.every(x => objet(x) && texte(x.sujet) && texte(x.texte))))
+        && Array.isArray(ev.faits) && ev.faits.every(f => objet(f) && texte(f.texte) && ['titre', 'passe', 'futur', 'effets', 'preuve', 'correction'].every(k => f[k] == null || texte(f[k])))
+        && Array.isArray(ev.pistes) && ev.pistes.every(p => objet(p) && texte(p.entreprise) && Boolean(p.entreprise) && texte(p.ticker) && Boolean(p.ticker) && (p.cause == null || texte(p.cause)) && (p.correction == null || texte(p.correction)))
         && Array.isArray(ev.limites) && ev.limites.every(texte);
     case 'reponse':
       return GENRES.includes(ev.genre) && Array.isArray(ev.explication);

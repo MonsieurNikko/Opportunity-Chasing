@@ -206,3 +206,16 @@ def test_prix_de_londres_en_livres():
     from backend.outils.reperes import _chiffres
     c = _chiffres("BA.L", {"currentPrice": 2163.0, "currency": "GBp"}, date(2026, 12, 24))
     assert (c["prix"], c["devise"]) == (21.63, "GBP")
+
+
+def test_objectif_analystes_et_nombre_minimum_davis():
+    from datetime import date
+    from backend.outils.reperes import _chiffres
+    info = {"currentPrice": 100, "targetMedianPrice": 155.73, "numberOfAnalystOpinions": 19, "currency": "USD"}
+    c = _chiffres("EXM", info, date(2026, 12, 24))
+    assert (c["objectif_analystes"], c["nb_analystes"], c["ecart_objectif_pct"]) == (155.73, 19, 55.7)
+    for avis in (2, 2.5):
+        c = _chiffres("EXM", {**info, "numberOfAnalystOpinions": avis}, date(2026, 12, 24))
+        assert not {"objectif_analystes", "nb_analystes", "ecart_objectif_pct"} & c.keys()
+    c = _chiffres("BA.L", {"currentPrice": 2000, "targetMedianPrice": 2500, "numberOfAnalystOpinions": 3, "currency": "GBp"}, date(2026, 12, 24))
+    assert (c["objectif_analystes"], c["ecart_objectif_pct"]) == (25.0, 25.0)

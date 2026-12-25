@@ -6,6 +6,8 @@ Le choix est fait une fois : un « non » des équipes ne fait jamais essayer l'
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
+import re
 import sys
 import time
 from urllib.parse import urlsplit
@@ -40,6 +42,25 @@ def lire_pistes(d: dict, *cles: str) -> dict[str, str]:
 def radar_reel(question: str, cherche) -> dict:
     """Import ici : seules les questions sans entreprise nommée paient le chargement de Radar."""
     from backend import radar
+    if not radar.termes_question(question):  # question large : tout le monde, puis les liens entre domaines
+        from backend.outils import collecte as large, investisseurs
+        with ThreadPoolExecutor(2) as ex:
+            t_inv = ex.submit(investisseurs.collecter)
+            lue = large.collecter_large()
+            inv = t_inv.result()
+        try:
+            large.archiver(lue["elements"])
+        except OSError as e:  # l'archive sert plus tard : disque plein ou fichier ouvert n'arrête pas la recherche
+            print(f"archive : {e}", file=sys.stderr)
+        if signaux := large.choisir(lue["elements"]):
+            cherche()
+            note = ""
+            if inv["lignes"] and inv.get("date_liste") and inv["date_liste"] != date.today().isoformat():
+                note = f"La source des achats de dirigeants est en panne : liste du {inv['date_liste']}."
+            elif not inv["lignes"] and inv.get("sources_en_erreur"):
+                note = "La source des achats de dirigeants est en panne : on ne sait pas s'il y en a eu."
+            return radar.rechercher(question, radar.reperes_seuls(lue), complements=0, large=signaux,
+                                    investisseurs=inv["lignes"], investisseurs_note=note)
     collecte = radar.preparer(question, radar.collecter())
     cherche()
     return radar.rechercher(question, collecte, synthese_web=True)
@@ -66,8 +87,9 @@ def enqueter(r, question: str) -> dict | None:
         rapport = None
         print(f"radar : {e}", file=sys.stderr)
         r.j.dire("panne", "veille", "radar_panne")
-    usage = ((rapport or {}).get("appels") or [{}])[-1]
-    jetons = {k: n if type(n := usage.get(cle)) is int and n > 0 else None for k, cle in (("entree", "input_tokens"), ("sortie", "output_tokens"))}
+    appels = (rapport or {}).get("appels") or [{}]
+    usage = appels[-1]  # la synthèse ; les tokens comptent tous les appels
+    jetons = {k: sum(n for a in appels if type(n := a.get(cle)) is int and n > 0) or None for k, cle in (("entree", "input_tokens"), ("sortie", "output_tokens"))}
     r.j("appel", "veille", etape="recherche", ia=f"claude/{usage['modele']}" if usage.get("modele") else "claude",
         ok=rapport is not None, duree=round(time.monotonic() - debut, 3), **jetons)
     if rapport is None:
@@ -75,7 +97,9 @@ def enqueter(r, question: str) -> dict | None:
     r.j("repos", "veille")
     r.ranger("radar", rapport)
     reponse, *faits = rapport["faits"]
-    r.j("radar", "veille", reponse["texte"], sources=reponse["sources"], faits=faits, pistes=rapport["pistes"], limites=rapport["limites"])
+    r.j("radar", "veille", reponse["texte"], sources=reponse["sources"], preuve=reponse.get("preuve", ""), faits=faits, pistes=rapport["pistes"], limites=rapport["limites"], avis=rapport.get("avis", ""),
+        relations=rapport.get("relations", []), signaux=[{"titre": s["titre"], "sources": s["urls"][:1]} for s in rapport.get("signaux", [])],
+        monde=rapport.get("monde", []), investisseurs=rapport.get("investisseurs", []), corrections=rapport.get("corrections", []))
     return rapport
 
 
@@ -216,13 +240,18 @@ def chasser(r, question: str, montant: float | None, consignes: str, encoder, re
     connus = explication.nombres_connus([{"prix": x["prix"], "sante": x["sante"]} for x in tableau.values()])
     sure = lambda phrase: bool(phrase) and explication.chiffres_prouves(phrase, connus)
     raisons, retenu, finalistes, phrase, elu = {}, None, restantes, "", None
-    recherches = {t: {**{k: trouvees[t][k] for k in ("pourquoi", "risque", "date", "evenement")}, "liens": liens(trouvees[t]["sources"])} for t in restantes}
+    recherches = {t: {**{k: trouvees[t].get(k, "") for k in ("pourquoi", "risque", "date", "evenement", "cause")}, "liens": liens(trouvees[t]["sources"])} for t in restantes}
     raison_choix = textes.dire("ec_retenue")  # une seule en lice : rien à débattre
 
     if restantes:
         retenu, phrase = finalistes[0], pistes[finalistes[0]]
         if len(finalistes) > 1:
-            donnees = {"contexte": [f["texte"] for f in rapport["faits"]],
+            donnees = {"contexte": [{k: f[k] for k in ("titre", "passe", "texte", "futur", "effets", "preuve") if f.get(k)} for f in rapport["faits"]],
+                       "avis_radar": re.split(r"(?<=[.!?])\s+", avis) if (avis := rapport.get("avis", "").strip()) else [],
+                       "relations": [{k: v for k, v in x.items() if k != "sources"} for x in rapport.get("relations", [])],
+                       "monde": [{k: x[k] for k in ("domaine", "texte") if x.get(k)} for x in rapport.get("monde", [])],
+                       "corrections": [{k: x[k] for k in ("sujet", "texte") if x.get(k)} for x in rapport.get("corrections", [])],
+                       "achats_dirigeants": [{k: x[k] for k in ("entreprise", "ticker", "personnes", "montant_usd", "date_publique") if k in x} for x in rapport.get("investisseurs", [])],
                        "entreprises": {t: {**tableau[t], "recherche": recherches[t]} for t in finalistes}}
             donnees = encoder(reduire(donnees))
             choix, echanges = debattre(r, consignes, q, donnees, finalistes, noms, sure) if r.debattre else ({}, "{}")

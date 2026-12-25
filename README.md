@@ -34,7 +34,8 @@ Le Boss lit la question et n'appelle que les équipes utiles.
 
 | Exemple | Qui travaille | Ce que vous recevez |
 |---|---|---|
-| « J'achète Nvidia ? », « Trouve-moi une opportunité avec 150 € » | Toutes les équipes, avec vote | Une décision, une mise et un prix de sortie |
+| « J'achète Nvidia ? » | Toutes les équipes, avec vote | Une décision, une mise et un prix de sortie |
+| « J'investis dans quoi ? » | Radar d'abord, puis toutes les équipes sur une entreprise | Un compte rendu du monde et des achats de dirigeants, puis une décision |
 | « C'est quoi un stop ? » | Le Boss seul | Une définition courte |
 | « Pourquoi Bitcoin baisse ? » | Radar et Alpha | Une explication avec ses sources |
 | « Combien je mets sur Nvidia avec 150 € ? » | Vault et Veto | Un calcul, sans conseil d'achat |
@@ -68,13 +69,26 @@ Une réunion traite un seul titre, avec un seul tour de débat. Alpha et Radar d
 
 Les IA donnent des avis et des votes. La décision, la mise et le prix de sortie sont calculés par des règles Python qu'aucune IA ne peut changer.
 
+### Quand vous ne nommez aucune entreprise
+
+Radar part alors de ce qui se passe dans le monde, et non d'une liste d'entreprises :
+
+1. Des scripts Python lisent environ 210 sources gratuites : grands médias, presse de métier, sources officielles et dates à venir. Ils regardent aussi ce que des dirigeants achètent. Cette partie n'utilise aucune IA.
+2. Une petite IA choisit les pages à ouvrir et les points à vérifier sur le web.
+3. Une grande IA relie les événements entre eux et propose zéro à cinq entreprises touchées.
+4. Un dernier contrôle cherche ce qui contredit le rapport. Les erreurs trouvées sont corrigées et signalées.
+
+Python écarte ensuite les entreprises introuvables chez votre courtier, trop peu échangées ou à court d'argent. S'il en reste plusieurs, les équipes débattent pour en choisir une, puis l'étudient et votent.
+
+La recherche prend environ 4 minutes et lit environ 300 000 tokens. Le détail est dans [le déroulé de Radar](docs/RADAR.md).
+
 ### Qui utilise quel modèle
 
 | Équipe | Son travail | Modèle principal | Remplaçant en cas de panne |
 |---|---|---|---|
 | Boss | Trie la question, choisit une piste, explique la décision | Claude Opus | Claude Sonnet |
 | Alpha | Tendance, volume, risque et frais | GPT-6.3 Astra (élevé) | Gemini 4 Neon (moyen) |
-| Radar | Événements datés, news et risques, avec le web | Claude Opus | Claude Sonnet |
+| Radar | Tour du monde, achats de dirigeants, liens entre événements et risques, avec le web | Claude Opus | Claude Sonnet |
 | Veto | Failles, chiffres sans source, pièges | Gemini 4 Carbon (élevé) | Aucun |
 | Vault | Mise, frais et prix de sortie | Aucune IA : un calcul Python | Sans objet |
 | Oracle | Probabilité de hausse | Chronos 3 Large et Kronos Base, sur votre PC | Aucun, et il ne vote pas pour l'instant |
@@ -148,6 +162,8 @@ Cette règle n'est pas dans les réglages. Elle se trouve dans `backend/regles.p
 | Salle 3D, démo et explication du Boss | Faites |
 | Tri des questions | 53 questions d'essai, 0 erreur avec Claude Opus (24 décembre 2026) comme avec Claude Sonnet |
 | Réunion complète avec vote | Deux réunions réelles terminées les 23 et 24 décembre 2026 avec les trois votes, en 6 min 30 et 7 min 15 ; Veto prend plus de la moitié de ce temps |
+| Recherche large de Radar | Fonctionne ; plusieurs essais complets le 25 décembre 2026. Deux IA ont noté le potentiel des idées du dernier : 6,5 et 5 sur 10 |
+| Achats de dirigeants | Fonctionnent pour les entreprises américaines ; les grands investisseurs et les élus manquent encore |
 | Actions au volume inhabituel, news, essais cliniques, contrats publics | Fonctionnent ; certaines sources refusent parfois de répondre |
 | Événements du monde en direct (conflits, cyber, séismes, catastrophes, ports, navires) | Fonctionnent ; une source en panne ne bloque ni les autres ni la réunion |
 | Présence du titre dans la liste publique de Trade Republic | Reconnaît les 18 titres essayés ; les cryptos n'y figurent pas, et une absence ne prouve pas tout |
@@ -188,6 +204,8 @@ World Monitor fournit la liste des flux de news. Son code n'est ni copié ni ex�
 
 - **Catalogue de flux de news** : World Monitor (liste de flux seulement, aucun code copié ni exécuté).
 - **Événements du monde en direct** (sans clé) : flux RSS publics pour les conflits, The Record et DataBreaches pour la cyber, USGS pour les séismes, GDACS pour les catastrophes, IMF PortWatch pour les ports, et UKMTO pour les incidents maritimes (Crown copyright, Open Government Licence v3.0).
+- **Presse de métier et règles officielles** : énergie, transport maritime, santé, puces, centres de données, journal officiel américain, Commission européenne, OMC.
+- **Achats de dirigeants** : OpenInsider, confirmés par Yahoo Finance.
 - **Marchés et entreprises** : Yahoo Finance, ClinicalTrials.gov, USAspending, arXiv, Hacker News, liste publique de Trade Republic.
 
 ## Qwen 4 local avec Strata (facultatif)
@@ -221,6 +239,8 @@ Ouvrez Claude Code dans ce dossier, puis :
 | `uv run -m backend.outils.marche mise 150 NVDA` | Mise conseillée, frais et perte possible |
 | `uv run -m backend.outils.marche backtest` | Test sur le passé |
 | `uv run -m backend.outils.veille news NVDA` | News d'une entreprise et événements du monde en direct |
+| `uv run -m backend.outils.collecte --lignes --sans-archive` | Les 250 informations que Radar lirait maintenant |
+| `uv run -m backend.outils.investisseurs` | Achats récents de dirigeants |
 | `uv run -m backend.outils.veille essais` | Essais cliniques à venir |
 | `uv run -m backend.outils.veille contrats` | Contrats publics récents |
 | `uv run -m backend.outils.veille recherche` | Publications scientifiques |
@@ -236,6 +256,7 @@ Le moniteur écrit sa page dans `data/moniteur.html`.
 
 ## Fichiers à lire ensuite
 
+- [docs/RADAR.md](docs/RADAR.md) : la recherche de Radar, étape par étape
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) : organisation des dossiers, contrat du journal et points d'extension
 - [SPEC.md](SPEC.md) : le rôle précis de chaque module
 - [Le déroulé de la réunion](.claude/skills/conseil/SKILL.md) : les consignes données aux IA

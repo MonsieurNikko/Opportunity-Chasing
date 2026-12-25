@@ -201,3 +201,75 @@ def test_entreprise_nommee_sans_comparaison(tmp_path):
 ])
 def test_motif_de_rejet(statut, prix, sante, attendu):
     assert regles.motif_rejet(statut, prix, sante) == attendu
+
+
+def test_les_equipes_recoivent_avis_preuves_et_relations(tmp_path):
+    f, _, prompts = monde(["BBB", "CCC"], choix="CCC", vote=NON)
+    base = f["radar"]
+
+    def radar(*a):
+        r = base(*a)
+        r["faits"][1] |= {"titre": "Port", "preuve": "non_confirme"}
+        r["appels"].insert(0, {"modele": "sonnet", "input_tokens": 100, "output_tokens": 10})
+        return r | {"avis": "Fret porteur.", "relations": [{"titre": "Eau et fret", "statut": "hypothese", "sources": ["https://x.test/r"]}],
+                    "signaux": [{"titre": "S", "urls": ["https://x.test/1", "https://x.test/2"]}],
+                    "monde": [{"domaine": "energie", "texte": "Le petrole monte.", "sources": ["https://x.test/m"]}],
+                    "corrections": [{"sujet": "BBB", "texte": "Date ajustée.", "sources": ["https://x.test/corr"]}],
+                    "investisseurs": [{"ticker": "BBB", "entreprise": "Societe BBB", "industrie": "Tech", "personnes": 3, "montant_usd": 500000,
+                                       "date_operation": "2026-12-20", "date_publique": "2026-12-22", "noms": [{"nom": "Alice", "poste": "CEO", "montant_usd": 500000, "date": "2026-12-20"}],
+                                       "url": "https://sec.gov/bbb"}]}
+    reunion.Reunion(tmp_path, **{**f, "radar": radar}).tenir("des opportunités ?", None)
+    evs = evenements(tmp_path)
+    vu = next(e for e in evs if e["type"] == "radar")
+    assert vu["avis"] == "Fret porteur." and vu["relations"][0]["statut"] == "hypothese" and vu["signaux"] == [{"titre": "S", "sources": ["https://x.test/1"]}]
+    assert vu["monde"][0]["domaine"] == "energie" and vu["investisseurs"][0]["ticker"] == "BBB"
+    assert vu["corrections"] == [{"sujet": "BBB", "texte": "Date ajustée.", "sources": ["https://x.test/corr"]}]
+    appel = next(e for e in evs if e["type"] == "appel")
+    assert (appel["ia"], appel["entree"], appel["sortie"]) == ("claude/opus", 109, 13)
+    finale = next(p for _, p in prompts if "Finalistes" in p)
+    assert all(x in finale for x in ("Fret porteur.", "Eau et fret", "non_confirme", "Le petrole monte.", "Date ajustée.", "achats_dirigeants", "500000"))
+    assert "https://x.test/m" not in finale and "https://sec.gov/bbb" not in finale and "https://x.test/corr" not in finale
+
+
+def test_avis_radar_long_en_plusieurs_phrases_arrive_entier(tmp_path):
+    phrases = [
+        "La demande en énergie électrique accélère fortement dans tous les centres de données.",
+        "Les réseaux de transport haute tension manquent déjà de transformateurs pour suivre.",
+        "Les carnets de commandes des fabricants européens couvrent plus de trois années entières.",
+        "Les marges restent protégées tant que les délais de livraison demeurent aussi tendus.",
+        "Le risque principal reste un report des projets."
+    ]
+    avis = " ".join(phrases)
+    assert len(avis) == 395
+    f, _, prompts = monde(["BBB", "CCC"], choix="CCC", vote=NON)
+    base = f["radar"]
+    f["radar"] = lambda *a: base(*a) | {"avis": avis}
+    reunion.Reunion(tmp_path, **f).tenir("des opportunités ?", None)
+    finale = next(p for _, p in prompts if "Finalistes" in p)
+    assert all(p in finale for p in phrases)
+
+
+@pytest.mark.parametrize("inv, attendu", [
+    ({"lignes": [{"ticker": "AAA"}], "sources_en_erreur": [], "date_liste": "AUJ"}, ""),
+    ({"lignes": [{"ticker": "AAA"}], "sources_en_erreur": ["OpenInsider : lent"], "date_liste": "2026-12-20"},
+     "La source des achats de dirigeants est en panne : liste du 2026-12-20."),
+    ({"lignes": [], "sources_en_erreur": ["OpenInsider : lent"], "date_liste": ""},
+     "La source des achats de dirigeants est en panne : on ne sait pas s'il y en a eu."),
+    ({"lignes": [], "sources_en_erreur": [], "date_liste": ""}, ""),
+])
+def test_radar_reel_passe_la_note_investisseurs(monkeypatch, inv, attendu):
+    from datetime import date
+    from backend import radar
+    from backend.outils import collecte as large, investisseurs
+
+    inv = {**inv, "date_liste": date.today().isoformat() if inv["date_liste"] == "AUJ" else inv["date_liste"]}
+    vu = {}
+    monkeypatch.setattr(radar, "termes_question", lambda q: [])
+    monkeypatch.setattr(investisseurs, "collecter", lambda: inv)
+    monkeypatch.setattr(large, "collecter_large", lambda: {"elements": [{"titre": "S"}]})
+    monkeypatch.setattr(large, "archiver", lambda el: None)
+    monkeypatch.setattr(large, "choisir", lambda el: el)
+    monkeypatch.setattr(radar, "reperes_seuls", lambda lue: {})
+    monkeypatch.setattr(radar, "rechercher", lambda *a, **k: vu.update(k) or {"ok": True})
+    chasse.radar_reel("des opportunités ?", lambda: None)
+    assert vu["investisseurs_note"] == attendu

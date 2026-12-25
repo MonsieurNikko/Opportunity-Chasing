@@ -178,6 +178,13 @@ def _chiffres(symbole, info, aujourdhui):
             chiffres["devise"] = "GBP"
             if "prix" in chiffres:
                 chiffres["prix"] = round(prix / 100, 2)
+    objectif = valeur("targetMedianPrice")
+    avis = valeur("numberOfAnalystOpinions")
+    if objectif is not None and objectif > 0 and avis is not None and avis >= 3 and avis.is_integer() and "prix" in chiffres:
+        if info.get("currency") == "GBp":
+            objectif /= 100
+        chiffres.update(objectif_analystes=round(objectif, 2), nb_analystes=int(avis),
+                        ecart_objectif_pct=round((objectif / chiffres["prix"] - 1) * 100, 1))
     pe = valeur("forwardPE")
     if pe is not None and pe > 0:
         chiffres["multiple_benefices"] = round(pe, 2)

@@ -36,7 +36,8 @@ The Boss reads the question and only calls the teams that are useful.
 
 | Example | Who works | What you get |
 |---|---|---|
-| "Should I buy Nvidia?", "Find me an opportunity with €150" | All teams, with a vote | A decision, a stake and an exit price |
+| "Should I buy Nvidia?" | All teams, with a vote | A decision, a stake and an exit price |
+| "What should I invest in?" | Radar first, then all teams on one company | A report on the world and on insider purchases, then a decision |
 | "What is a stop?" | The Boss alone | A short definition |
 | "Why is Bitcoin falling?" | Radar and Alpha | An explanation with its sources |
 | "How much should I put into Nvidia with €150?" | Vault and Veto | A calculation, with no advice to buy |
@@ -70,13 +71,26 @@ A meeting covers one company, with a single round of debate. Alpha and Radar giv
 
 The AIs give opinions and votes. The decision, the stake and the exit price are computed by Python rules that no AI can change.
 
+### When you do not name a company
+
+Radar then starts from what is happening in the world, not from a list of companies:
+
+1. Python scripts read about 210 free sources: major media, trade press, official sources and upcoming dates. They also look at what company insiders are buying. This part uses no AI.
+2. A small AI picks the pages to open and the points to check on the web.
+3. A large AI connects the events and suggests zero to five affected companies.
+4. A final check looks for anything that contradicts the report. Errors it finds are corrected and shown.
+
+Python then removes companies that your broker does not list, that trade too little or that are short of cash. If several remain, the teams debate to pick one, then study it and vote.
+
+The research takes about 4 minutes and reads about 300,000 tokens. The details are in [Radar's workflow](docs/RADAR.md) (in French).
+
 ### Which team uses which model
 
 | Team | Its job | Main model | Backup if it fails |
 |---|---|---|---|
 | Boss | Sorts the question, picks a lead, explains the decision | Claude Opus | Claude Sonnet |
 | Alpha | Trend, volume, risk and fees | GPT-6.3 Astra (high) | Gemini 4 Neon (medium) |
-| Radar | Dated events, news and risks, with the web | Claude Opus | Claude Sonnet |
+| Radar | World overview, insider purchases, links between events and risks, with the web | Claude Opus | Claude Sonnet |
 | Veto | Flaws, unsourced figures, traps | Gemini 4 Carbon (high) | None |
 | Vault | Stake, fees and exit price | No AI: a Python calculation | Not applicable |
 | Oracle | Chance of a rise | Chronos 3 Large and Kronos Base, on your PC | None, and it does not vote for now |
@@ -152,6 +166,8 @@ This rule is not in the settings. It lives in `backend/regles.py`.
 | 3D room, demo and the Boss's explanation | Done |
 | Sorting questions | 53 test questions (in French), 0 errors with Claude Opus (24 December 2026) and with Claude Sonnet |
 | Full meeting with a vote | Two real meetings completed on 23 and 24 December 2026 with all three votes, in 6 min 30 and 7 min 15; Veto takes more than half of that time |
+| Radar's broad research | Working; several full runs on 25 December 2026. Two AIs rated the potential of the last run's ideas: 6.5 and 5 out of 10 |
+| Insider purchases | Working for American companies; large investors and elected officials are still missing |
 | Stocks with unusual volume, news, clinical trials, public contracts | Working; some sources sometimes refuse to answer |
 | Live world events (conflicts, cyber, earthquakes, disasters, ports, ships) | Working; a failing source blocks neither the others nor the meeting |
 | Presence of the company in Trade Republic's public list | Recognises the 18 companies tried; cryptos are not in it, and an absence does not prove everything |
@@ -192,6 +208,8 @@ World Monitor provides the list of news feeds. Its code is neither copied nor ru
 
 - **News feed catalogue**: World Monitor (list of feeds only, no code copied or run).
 - **Live world events** (no key): public RSS feeds for conflicts, The Record and DataBreaches for cyber, USGS for earthquakes, GDACS for disasters, IMF PortWatch for ports, and UKMTO for maritime incidents (Crown copyright, Open Government Licence v3.0).
+- **Trade press and official rules**: energy, shipping, health, chips, data centres, US Federal Register, European Commission, WTO.
+- **Insider purchases**: OpenInsider, confirmed by Yahoo Finance.
 - **Markets and companies**: Yahoo Finance, ClinicalTrials.gov, USAspending, arXiv, Hacker News, Trade Republic's public list.
 
 ## Local Qwen 4 with Strata (optional)
@@ -225,6 +243,8 @@ Open Claude Code in this folder, then:
 | `uv run -m backend.outils.marche mise 150 NVDA` | Suggested stake, fees and possible loss |
 | `uv run -m backend.outils.marche backtest` | Test on the past |
 | `uv run -m backend.outils.veille news NVDA` | Company news and live world events |
+| `uv run -m backend.outils.collecte --lignes --sans-archive` | The 250 items Radar would read right now |
+| `uv run -m backend.outils.investisseurs` | Recent insider purchases |
 | `uv run -m backend.outils.veille essais` | Upcoming clinical trials |
 | `uv run -m backend.outils.veille contrats` | Recent public contracts |
 | `uv run -m backend.outils.veille recherche` | Scientific publications |
@@ -242,6 +262,7 @@ The monitor writes its page to `data/moniteur.html` (in French).
 
 These files are in French.
 
+- [docs/RADAR.md](docs/RADAR.md): Radar's research, step by step (in French)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): folder layout, log contract and extension points
 - [SPEC.md](SPEC.md): the exact role of each module
 - [The meeting script](.claude/skills/conseil/SKILL.md): the instructions given to the AIs

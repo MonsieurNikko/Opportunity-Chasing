@@ -690,3 +690,54 @@ def test_adresse_publique_jamais_ecoutee(monkeypatch):
     monkeypatch.setattr(serveur.socket, "socket", Prise)
     for ip, attendu in (("192.168.1.20", "192.168.1.20"), ("8.8.8.8", None), ("127.0.0.1", None), ("0.0.0.0", None)):
         assert serveur.adresse_reseau() == attendu
+
+
+def test_supprimer_discussion_securite_et_nettoyage(salle_reseau, monkeypatch, tmp_path):
+    demander, acces, _, _ = salle_reseau
+    statut, _, entetes = demander("/code", f"code={acces.code}".encode())
+    assert statut == 303
+    bon = {"Cookie": entetes["Set-Cookie"].split(";")[0], "X-Jeton": serveur.Page.jeton}
+    reunions = tmp_path / "reunions"
+    reunions.mkdir()
+    monkeypatch.setattr(serveur, "REUNIONS", reunions)
+    monkeypatch.setattr(journal, "REUNIONS", reunions)
+    carnet = tmp_path / "carnet.jsonl"
+    carnet.write_text('{"ok": true}\n', encoding="utf-8")
+    cible, autre = reunions / "20260101-000001", reunions / "20260102-000002"
+    for d in (cible, autre):
+        d.mkdir()
+        (d / "question.json").write_text('{"question":"Q"}', encoding="utf-8")
+        (d / "radar.json").write_text('{"appels":[]}', encoding="utf-8")
+        (d / "verdict.json").write_text('{"nom":"Test","verdict":"acheter"}', encoding="utf-8")
+    # Mauvais jeton refusé
+    assert demander("/supprimer", b'{"id":"20260101-000001"}', **{**bon, "X-Jeton": "faux"})[0] == 403
+    # IDs piégés refusés
+    for mauvais in ("..", "../x", "", 20260101):
+        assert demander("/supprimer", json.dumps({"id": mauvais}).encode(), **bon)[0] == 400
+    # Réunion en cours refusée
+    monkeypatch.setattr(serveur.Page.salle, "en_cours", lambda: "20260101-000001")
+    assert demander("/supprimer", b'{"id":"20260101-000001"}', **bon)[0] == 400
+    assert cible.exists()
+    monkeypatch.setattr(serveur.Page.salle, "en_cours", lambda: None)
+    # Question Radar en cours refusée
+    assert serveur.suite.VERROU.acquire(blocking=False)
+    try:
+        assert demander("/supprimer", b'{"id":"20260101-000001"}', **bon)[0] == 400
+        assert cible.exists()
+    finally:
+        serveur.suite.VERROU.release()
+    # Suppression réussie, autre réunion et carnet intacts
+    assert demander("/supprimer", b'{"id":"20260101-000001"}', **bon)[0] == 200
+    assert not cible.exists() and autre.exists() and carnet.read_text(encoding="utf-8") == '{"ok": true}\n'
+    # Dossier absent
+    assert demander("/supprimer", b'{"id":"20260101-000001"}', **bon)[0] == 400
+    # Reste .efface- invisible dans les listes et nettoyé au démarrage
+    reste = reunions / ".efface-20260103-000003"
+    reste.mkdir()
+    (reste / "question.json").write_text('{"question":"Reste"}', encoding="utf-8")
+    (reste / "radar.json").write_text('{"appels":[]}', encoding="utf-8")
+    (reste / "verdict.json").write_text('{"nom":"Reste","verdict":"acheter"}', encoding="utf-8")
+    assert [r["id"] for r in journal.passees()] == ["20260102-000002"]
+    assert [r["id"] for r in serveur.suite.discussions(reunions)] == ["20260102-000002"]
+    serveur.nettoyer_effaces()
+    assert not reste.exists() and autre.exists()

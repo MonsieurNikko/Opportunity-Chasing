@@ -35,7 +35,7 @@
         </div>
       </div>
       <section id="discussions" aria-labelledby="titre-discussions" hidden>
-        <h3 id="titre-discussions" data-t="discussions"></h3>
+        <h3 id="titre-discussions" tabindex="-1" data-t="discussions"></h3>
         <ul id="liste-discussions"></ul>
         <button id="autres-discussions" class="lien" type="button" hidden data-t="voir_autres"></button>
       </section>
@@ -63,12 +63,28 @@
         <h3 data-t="radar_titre"></h3>
         <p id="radar-portee"></p>
         <p id="radar-reponse"></p>
+        <p id="radar-preuve" hidden></p>
         <div id="radar-sources" class="sources"></div>
+        <div id="radar-avis" hidden><h4 data-t="radar_avis_titre"></h4><p id="radar-avis-texte"></p></div>
+        <h4 id="radar-titre-corrections" data-t="radar_corrections" hidden></h4>
+        <ul id="radar-corrections"></ul>
+        <h4 id="radar-titre-monde" data-t="radar_monde" hidden></h4>
+        <ul id="radar-monde"></ul>
+        <h4 id="radar-titre-evenements" data-t="radar_evenements" hidden></h4>
+        <ul id="radar-evenements"></ul>
+        <h4 id="radar-titre-relations" data-t="radar_relations" hidden></h4>
+        <ul id="radar-relations"></ul>
+        <h4 id="radar-titre-investisseurs" data-t="radar_investisseurs" hidden></h4>
+        <p id="radar-investisseurs-note" data-t="radar_investisseurs_note" hidden></p>
+        <ul id="radar-investisseurs"></ul>
+        <details id="radar-investisseurs-suite" hidden><summary id="radar-investisseurs-plus"></summary><ul id="radar-investisseurs-autres"></ul></details>
+        <h4 id="radar-titre-pistes" data-t="radar_pistes_titre" hidden></h4>
         <ul id="radar-pistes"></ul>
         <details id="radar-tout"><summary data-t="radar_tout"></summary>
           <ul id="radar-faits"></ul>
           <h4 id="radar-titre-limites" data-t="radar_limites"></h4>
           <ul id="radar-limites"></ul>
+          <details id="radar-lus" hidden><summary id="radar-lus-titre"></summary><ul id="radar-signaux"></ul></details>
         </details>
         <div id="radar-suite" tabindex="-1" hidden>
           <p id="radar-modele"></p>

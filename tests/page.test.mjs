@@ -312,7 +312,7 @@ test('la démo suit la langue, avec repli sur le français', async contexte => {
 
 const rapportRadar = { n: 2, t: 1, type: 'radar', acteur: 'veille', texte: 'Sanofi semble le meilleur choix.', sources: ['https://www.reuters.com/a'], faits: [{ texte: 'Un fait', sources: ['https://www.lemonde.fr/a'] }],
   pistes: [{ entreprise: 'Sanofi', ticker: 'SAN.PA', pourquoi: 'Bonne santé', risque: 'Procès', date: '2027-01-28', evenement: 'Résultats', sources: ['https://www.lemonde.fr/a', 'http://mauvais.fr'],
-    chiffres: { prix: 100.8, devise: 'EUR', multiple_benefices: 10.64, variation_1an_pct: 23.34, source: 'https://finance.yahoo.com/q' } }],
+    chiffres: { prix: 100.8, devise: 'EUR', multiple_benefices: 10.64, variation_1an_pct: 23.34, objectif_analystes: 156.5, nb_analystes: 19, ecart_objectif_pct: 55.7, source: 'https://finance.yahoo.com/q' } }],
   limites: ['Pas de cours du jour'] };
 
 test('le rapport Radar affiche réponse, piste, risque et sources', async contexte => {
@@ -323,10 +323,11 @@ test('le rapport Radar affiche réponse, piste, risque et sources', async contex
   const [piste] = ids['radar-pistes'].children;
   assert.equal(piste.children[0].textContent, 'Sanofi');
   assert.match(piste.children[2].textContent, /^100,80\s€ · 10,6 fois les bénéfices attendus · \+23\s% sur 1 an$/);
-  assert.equal(piste.children[3].textContent, 'Bonne santé');
-  assert.equal(piste.children[4].textContent, 'Risque : Procès');
-  assert.equal(piste.children[5].textContent, 'Prochaine date : 28 janvier 2027. Résultats');
-  assert.deepEqual(piste.children[6].children.slice(1).map(p => p.children[0].textContent), ['lemonde.fr', 'Yahoo']);
+  assert.match(piste.children[3].textContent, /^Ce que les analystes attendent : 156,50\s€.*, soit \+55,7\s%.*19 avis/);
+  assert.equal(piste.children[4].textContent, 'Bonne santé');
+  assert.equal(piste.children[5].textContent, 'Risque : Procès');
+  assert.equal(piste.children[6].textContent, 'Prochaine date : 28 janvier 2027. Résultats');
+  assert.deepEqual(piste.children[7].children.slice(1).map(p => p.children[0].textContent), ['lemonde.fr', 'Yahoo']);
   assert.equal(ids['radar-faits'].children[0].children[0].textContent, 'Un fait');
   assert.equal(ids['radar-limites'].children[0].textContent, 'Pas de cours du jour');
 });
@@ -436,7 +437,7 @@ test('la démo masque la discussion Radar', async contexte => {
 test('un rapport Radar sans limites ni vraie date reste propre', async contexte => {
   const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, { ...rapportRadar, limites: [], pistes: [{ ...rapportRadar.pistes[0], date: '2027-99-99' }] }, fin]) }, id);
   assert.equal(ids['radar-titre-limites'].hidden, true);
-  assert.equal(ids['radar-pistes'].children[0].children[5].textContent, 'Prochaine date : inconnue');
+  assert.equal(ids['radar-pistes'].children[0].children[6].textContent, 'Prochaine date : inconnue');
 });
 
 test('une autre lecture vide le bloc Radar', async contexte => {
@@ -476,4 +477,148 @@ test('un prix en pence (GBp) s’affiche en livres', async contexte => {
   const pence = { n: 2, t: 1, type: 'entreprise', acteur: 'quant', texte: 'Lloyds', ticker: 'LLOY.L', prix: 13916, devise: 'GBp' };
   const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, pence, fin]) }, id);
   assert.ok(ids.journal.children.some(li => /^Lloyds : 139,16\s£$/.test(li.children[1].textContent)));
+});
+
+test('Radar affiche les ' + '\u00e9v\u00e9nements titr\u00e9s, avis, preuves et causes', async contexte => {
+  const evenement = { titre: 'Décision', passe: 'Après le vote.', texte: 'Le port ferme.', futur: 'Il pourrait rouvrir.', effets: 'Le fret ralentit.', preuve: 'officiel', sources: ['https://www.lemonde.fr/a'] };
+  const rapport = { ...rapportRadar, avis: 'Je reste prudente.', faits: [evenement], pistes: [{ ...rapportRadar.pistes[0], cause: 'Décision' }] };
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, rapport, fin]) }, id);
+  assert.equal(ids['radar-avis'].hidden, false);
+  assert.equal(ids['radar-avis-texte'].textContent, 'Je reste prudente.');
+  assert.equal(ids['radar-titre-evenements'].hidden, false);
+  assert.equal(ids['radar-titre-pistes'].hidden, false);
+  assert.equal(ids['radar-evenements'].children[0].children[0].textContent, 'Décision');
+  assert.equal(ids['radar-evenements'].children[0].children[1].textContent, 'Avant : Après le vote.');
+  assert.equal(ids['radar-evenements'].children[0].children[5].textContent, 'Confirm\u00e9 par un document officiel');
+  assert.equal(ids['radar-pistes'].children[0].children[1].textContent, 'Li\u00e9 \u00e0 : Décision');
+});
+
+test('supprimer une discussion demande confirmation, gère annulation, suppression et erreur', async contexte => {
+  const disc = [{ id, question: 'Question à supprimer', modele: 'opus', echanges: 0 }];
+  const { ids, appels } = await ouvrir(contexte, {
+    '/discussions': disc,
+    'POST /supprimer': { ok: true }
+  });
+  const li = ids['liste-discussions'].children[0];
+  const actions = li.children[2];
+  const sup = actions.children[0];
+  assert.equal(sup.textContent, 'Supprimer');
+  // Premier clic : confirmation, focus sur Annuler
+  sup.cliquer();
+  const [texte, oui, annuler] = actions.children;
+  assert.equal(texte.textContent, 'Supprimer définitivement ?');
+  assert.equal(oui.textContent, 'Oui, supprimer');
+  assert.equal(annuler.textContent, 'Annuler');
+  assert.equal(document.activeElement, annuler);
+  // Annulation : retour sur Supprimer et focus
+  annuler.cliquer();
+  assert.equal(actions.children[0], sup);
+  assert.equal(document.activeElement, sup);
+  // Suppression réussie : POST /supprimer puis recharge /discussions et /passees
+  sup.cliquer();
+  const avantD = appels.filter(u => u === '/discussions').length;
+  const avantP = appels.filter(u => u === '/passees').length;
+  await actions.children[1].cliquer();
+  await laisserRepondre();
+  assert.ok(appels.includes('/supprimer'));
+  assert.equal(appels.filter(u => u === '/discussions').length, avantD + 1);
+  assert.equal(appels.filter(u => u === '/passees').length, avantP + 1);
+  // Erreur affichée dans la ligne
+  const cas = await ouvrir(contexte, {
+    '/discussions': disc,
+    'POST /supprimer': Response.json({ erreur: 'Fichier ouvert' }, { status: 400 })
+  });
+  const liErr = cas.ids['liste-discussions'].children[0];
+  liErr.children[2].children[0].cliquer();
+  await liErr.children[2].children[1].cliquer();
+  assert.equal(liErr.children[3].hidden, false);
+  assert.equal(liErr.children[3].textContent, 'Fichier ouvert');
+});
+
+test('un ancien événement radar sans signaux ni relations ne plante pas', async contexte => {
+  const ancien = { ...rapportRadar, faits: [], limites: [] };
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, ancien, fin]) }, id);
+  assert.equal(ids.radar.hidden, false);
+  assert.equal(ids['radar-tout'].hidden, true);
+  assert.equal(ids['radar-preuve'].hidden, true);
+  assert.equal(ids['radar-titre-monde'].hidden, true);
+  assert.equal(ids['radar-titre-corrections'].hidden, true);
+  assert.equal(ids['radar-titre-investisseurs'].hidden, true);
+  assert.equal(ids['radar-investisseurs-note'].hidden, true);
+  assert.equal(ids['radar-investisseurs-suite'].hidden, true);
+});
+
+test('Radar affiche preuve principale, monde et achats de dirigeants (5 visibles puis details)', async contexte => {
+  const achat = i => ({
+    ticker: `T${i}`, entreprise: `Societe ${i}`, industrie: 'Tech', personnes: 2, montant_usd: 1250000,
+    date_operation: '2026-12-20', date_publique: '2026-12-22',
+    noms: [{ nom: `Alice ${i}`, poste: 'CEO', montant_usd: 1250000, date: '2026-12-20' }],
+    url: `https://sec.gov/t${i}`
+  });
+  const rapport = {
+    ...rapportRadar, preuve: 'deux_sources',
+    monde: [{ domaine: 'energie', texte: 'Le petrole monte.', sources: ['https://www.reuters.com/e'] }],
+    investisseurs: Array.from({ length: 6 }, (_, i) => achat(i + 1))
+  };
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, rapport, fin]) }, id);
+  assert.equal(ids['radar-preuve'].hidden, false);
+  assert.equal(ids['radar-preuve'].textContent, 'Confirmé par deux sources');
+  assert.equal(ids['radar-titre-monde'].hidden, false);
+  assert.equal(ids['radar-monde'].children[0].children[0].textContent, 'Energie');
+  assert.equal(ids['radar-monde'].children[0].children[1].textContent, 'Le petrole monte.');
+  assert.equal(ids['radar-titre-investisseurs'].hidden, false);
+  assert.equal(ids['radar-investisseurs-note'].hidden, false);
+  assert.equal(ids['radar-investisseurs'].children.length, 5);
+  assert.equal(ids['radar-investisseurs-suite'].hidden, false);
+  assert.equal(ids['radar-investisseurs-plus'].textContent, 'Voir les 1 autres achats');
+  assert.equal(ids['radar-investisseurs-autres'].children.length, 1);
+  const premier = ids['radar-investisseurs'].children[0];
+  assert.equal(premier.children[0].textContent, 'Societe 1 (T1)');
+  assert.match(premier.children[1].textContent, /Au moins 2 personnes ont acheté pour 1[\s\u202f]250[\s\u202f]000 dollars\. Dernier achat le 20 décembre 2026, rendu public le 22 décembre 2026\./);
+  assert.equal(premier.children[2].textContent, 'Alice 1 (CEO)');
+  assert.equal(premier.children[3].children[1].children[0].textContent, 'sec.gov');
+});
+
+test('Radar affiche les corrections globales et dans les événements et pistes', async contexte => {
+  const rapport = {
+    ...rapportRadar,
+    faits: [{ titre: 'Hausse', texte: 'En cours.', correction: 'Chiffre révisé.', sources: ['https://a.fr/1'] }],
+    pistes: [{ entreprise: 'Sanofi', ticker: 'SAN.PA', pourquoi: 'Solide', risque: 'Brevet', correction: 'Date reportée.', date: '', evenement: '', sources: ['https://a.fr/1'] }],
+    corrections: [{ sujet: 'Sanofi', texte: 'Date reportée.', sources: ['https://www.reuters.com/c'] }]
+  };
+  const { ids } = await ouvrir(contexte, { [etat()]: lot([debut, rapport, fin]) }, id);
+  assert.equal(ids['radar-titre-corrections'].hidden, false);
+  const corr = ids['radar-corrections'].children[0];
+  assert.equal(corr.children[0].textContent, 'Sanofi');
+  assert.equal(corr.children[1].textContent, 'Date reportée.');
+  assert.equal(corr.children[2].children[1].children[0].textContent, 'reuters.com');
+  assert.ok(ids['radar-evenements'].children[0].children.some(e => e.textContent === 'Correction : Chiffre révisé.'));
+  assert.ok(ids['radar-pistes'].children[0].children.some(e => e.textContent === 'Correction : Date reportée.'));
+});
+
+test('après suppression, le focus suit la position de la ligne puis le titre', async contexte => {
+  let liste = [
+    { id: '20260101-000001', question: 'Q1', modele: 'opus', echanges: 0 },
+    { id: '20260102-000001', question: 'Q2', modele: 'opus', echanges: 0 },
+    { id: '20260103-000001', question: 'Q3', modele: 'opus', echanges: 0 },
+  ];
+  const { ids } = await ouvrir(contexte, {
+    get '/discussions'() { return liste; },
+    'POST /supprimer': { ok: true }
+  });
+  // Supprime Q2 (position 1) -> focus sur le bouton Supprimer de Q3 qui prend la position 1
+  liste = [liste[0], liste[2]];
+  ids['liste-discussions'].children[1].children[2].children[0].cliquer();
+  await ids['liste-discussions'].children[1].children[2].children[1].cliquer();
+  assert.equal(document.activeElement, ids['liste-discussions'].children[1].children[2].children[0]);
+  // Supprime la dernière ligne (position 1) -> focus sur la nouvelle dernière (position 0)
+  liste = [liste[0]];
+  ids['liste-discussions'].children[1].children[2].children[0].cliquer();
+  await ids['liste-discussions'].children[1].children[2].children[1].cliquer();
+  assert.equal(document.activeElement, ids['liste-discussions'].children[0].children[2].children[0]);
+  // Supprime la dernière restante -> focus sur le titre
+  liste = [];
+  ids['liste-discussions'].children[0].children[2].children[0].cliquer();
+  await ids['liste-discussions'].children[0].children[2].children[1].cliquer();
+  assert.equal(document.activeElement, ids['titre-discussions']);
 });

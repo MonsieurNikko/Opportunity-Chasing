@@ -68,6 +68,8 @@ def passees() -> list[dict]:
     r = []
     fichiers = [*REUNIONS.glob("*/verdict.json"), *REUNIONS.glob("*/reponse.json")]
     for d in sorted(fichiers, key=lambda f: f.parent.name, reverse=True):
+        if d.parent.name.startswith("."):
+            continue
         v = lire(d.read_text(encoding="utf-8", errors="replace"))
         cle = "verdict" if d.stem == "verdict" else "genre"
         if v and "nom" in v and cle in v:

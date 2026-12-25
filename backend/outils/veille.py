@@ -545,7 +545,7 @@ def ticker_contrat(nom, resultats):
     return choisir_ticker(nom, resultats, None, PLACES_US) if len(normaliser(nom).split()) > 1 else None
 
 
-def contrats(jours=14):
+def contrats(jours=14, avec_tickers=True):
     fin = datetime.now(timezone.utc).date()
     debut = str(fin - timedelta(days=jours))
     corps = {"filters": {"award_type_codes": ["A", "B", "C", "D"], "time_period": [
@@ -563,7 +563,7 @@ def contrats(jours=14):
               "ticker": None}
              for x in lignes if (x["Base Obligation Date"] or "") >= debut]
     tickers, erreurs = chercher_tickers({c["entreprise"] for c in liste if c["entreprise"]},
-                                        lambda q, n: ticker_contrat(n, q))
+                                        lambda q, n: ticker_contrat(n, q)) if avec_tickers else ({}, [])
     for c in liste:
         c["ticker"] = tickers.get(c["entreprise"])
     # une seule page, triée par montant : « autres_non_lus » signale que les plus petits manquent

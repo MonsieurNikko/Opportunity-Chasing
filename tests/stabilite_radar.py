@@ -28,16 +28,26 @@ def main() -> None:
     p.add_argument("--essais", type=int, default=3)
     p.add_argument("--dossier", type=Path, required=True)
     p.add_argument("--collecte", type=Path, help="collecte.json d'une mesure passée : indispensable pour comparer avant et après")
+    p.add_argument("--large", action="store_true", help="collecte large en Python, puis tri, vérifications et stratège")
     a = p.parse_args()
     a.dossier.mkdir(parents=True, exist_ok=True)
     brute = json.loads(a.collecte.read_text(encoding="utf-8")) if a.collecte else radar.collecter()
     (a.dossier / "collecte.json").write_text(json.dumps(brute, ensure_ascii=False), encoding="utf-8")
     dossier = radar.preparer(a.question, brute)  # le même pour tous : seul le modèle varie
 
+    if a.large:
+        from backend.outils import collecte, investisseurs as inv_mod
+        lue = a.dossier / "large.json"
+        large = json.loads(lue.read_text(encoding="utf-8")) if lue.exists() else collecte.choisir(collecte.collecter_large()["elements"])
+        lue.write_text(json.dumps(large, ensure_ascii=False), encoding="utf-8")
+        lu_inv = a.dossier / "investisseurs.json"
+        inv = json.loads(lu_inv.read_text(encoding="utf-8")) if lu_inv.exists() else inv_mod.collecter()["lignes"]
+        lu_inv.write_text(json.dumps(inv, ensure_ascii=False), encoding="utf-8")
+
     def essai(n: int):
         debut = time.monotonic()
         try:
-            r = radar.rechercher(a.question, dossier, synthese_web=True)
+            r = radar.rechercher(a.question, dossier, **({"large": large, "investisseurs": inv, "complements": 0} if a.large else {"synthese_web": True}))
         except Exception as e:
             print(f"essai {n} : {e}", file=sys.stderr)
             return None

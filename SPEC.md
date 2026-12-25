@@ -86,3 +86,31 @@ Règles communes
 - `uv run -m backend.serveur` (lancé aussi par `Ouvrir la salle.cmd`) écoute par défaut uniquement sur `127.0.0.1:8765` (avec `--telephone`, aussi sur l'adresse du réseau local, voir docs/ARCHITECTURE.md) (`allow_reuse_address = False`) et sert le dossier `frontend/`. Si le port est déjà occupé par cette application, ouvre simplement le navigateur.
 - Une seule réunion à la fois. Routes : `GET /` et fichiers statiques de `frontend/`, `GET /etat?id=...&depuis=N`, `GET /passees`, `POST /lancer`, `POST /arreter`, et `POST /code` avec `--telephone`.
 - Sécurité : vérifie l'en-tête `Host` (`127.0.0.1:8765` ou `localhost:8765`, plus l'adresse réseau exacte avec `--telephone`) sur chaque requête. Sur chaque `POST` (sauf `X-Jeton` pour `/code`), vérifie aussi `Origin` (`http://<Host>`) et le jeton secret `X-Jeton` (injecté dans `index.html` au démarrage, comparé à temps constant), avec une taille maximale de 10 000 octets. Envoie `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` (`same-origin` sur la page du code) et une `Content-Security-Policy` stricte.
+
+# Version 4 : ces points priment sur ce qui précède
+
+Le déroulé complet et ses raisons sont dans [docs/RADAR.md](docs/RADAR.md). Ici, seulement ce que chaque module garantit.
+
+## backend/outils/collecte.py
+- `collecter_large(duree=30)` -> `elements`, `sources_en_erreur`, `sources_lues`. Aucune IA. Élément : titre, theme, source, url (HTTPS), date ISO, nature (`nouvelle` | `a_venir` | `pari` | `contrat`). Nouvelles de 14 jours au plus, dates à venir de 400 jours au plus.
+- `choisir(elements, maximum=250)` : au plus 36 `a_venir`, 10 `pari`, 4 `contrat`, puis 60 places en priorité pour les thèmes de `TERRAIN` (presse de métier et règles officielles). Le reste va aux autres thèmes, chacun à son tour. Une place vide est redonnée.
+- `archiver` : un fichier par jour dans `data/signaux`, chaque nouvelle une seule fois. Après 60 jours, le fichier est effacé et ses totaux par thème passent dans `totaux.json`. Aucun autre fichier n'est touché.
+
+## backend/outils/investisseurs.py
+- `collecter(maximum=15, duree=30)` -> `lignes`, `sources_en_erreur`, `date_liste`. Ligne : ticker, entreprise, industrie, personnes, montant_usd, date_operation, date_publique, noms (cinq au plus), url.
+- Une ligne exige au moins deux acheteurs différents confirmés par Yahoo Finance sur 45 jours. Seuls comptent les achats payés sur le marché. `personnes` est donc un minimum.
+- Source en panne : dernière liste enregistrée si elle a 7 jours au plus, avec sa date. Sinon, liste vide et erreur signalée. Une panne totale n'est jamais présentée comme une absence d'achat. Une panne partielle de Yahoo reste dans `sources_en_erreur` sans être affichée.
+
+## backend/radar.py, question large
+- `rechercher(question, collecte, large=..., investisseurs=..., investisseurs_note=...)` -> date, faits, avis, pistes, relations, monde, investisseurs, signaux, corrections, limites, collecte, appels.
+- Avec `complements=0`, la valeur utilisée par la réunion, cinq appels au plus : un tri, deux recherches web en parallèle, une synthèse, un contrôle. La synthèse reste le dernier élément de `appels`.
+- Un lien donné par une IA est refusé s'il ne vient ni de la collecte ni de sa recherche.
+- `preuve` vaut `officiel`, `deux_sources` ou `non_confirme`. `deux_sources` exige deux sites différents. La réponse ne peut pas avoir une meilleure marque que le fait le plus faible dont elle partage une source.
+- Contrôle : un élément contredit est retiré, sauf la réponse principale. Une correction est toujours affichée. Si l'IA cite le passage exact, il est remplacé partout où il apparaît, avec 20 remplacements au plus. La marque d'un fait corrigé ne monte que si son propre texte a été réécrit.
+- Aucun ordre d'achat. Les fonds sont filtrés par leur nom, puis par leur type quand Yahoo répond. Zéro piste est un résultat valable.
+
+## backend/outils/reperes.py
+- `completer(pistes)` ajoute prix, devise, multiple, variation sur un an, prochains résultats et, à partir de trois analystes, `objectif_analystes`, `nb_analystes` et `ecart_objectif_pct`. Il retire une piste dont le symbole est celui d'une autre entreprise ou d'un fonds.
+
+## backend/serveur.py
+- `POST /supprimer` efface le dossier d'une seule discussion. Refusé pendant sa réunion ou une réponse en cours. Un fichier resté bloqué est effacé au prochain démarrage.
