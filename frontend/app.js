@@ -219,8 +219,10 @@ async function chargerSuiteRadar(l) {
     $('radar-echanges').replaceChildren();
     for (const echange of d.echanges) ajouterEchangeRadar(echange);
     if (l.depuisDiscussion && active(l)) {
-      $('radar-suite').scrollIntoView({ block: 'start', behavior: 'instant' });
-      $('radar-suite').focus();
+      const cible = $(d.echanges.length ? 'radar-suite' : 'radar');
+      cible.scrollIntoView({ block: 'start', behavior: 'instant' });
+      cible.focus({ preventScroll: true });
+      if (innerWidth > 820) scrollTo({ top: 0, behavior: 'instant' });   // sur PC, seul le panneau défile
     }
   } catch (x) {
     if (active(l)) $('radar-statut').textContent = x instanceof TypeError ? t('programme_ferme') : x.message;
