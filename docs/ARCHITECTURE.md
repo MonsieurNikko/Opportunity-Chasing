@@ -4,7 +4,7 @@ Le front-end affiche la salle en 3D et rejoue un fichier d'événements. Le back
 
 ```mermaid
 flowchart LR
-    F["frontend/<br/>index.html, app.js, salle.js"] <-->|"GET /etat, POST /lancer, /reglages"| S["backend/serveur.py"]
+    F["frontend/<br/>index.html, app.js, salle.js"] <-->|"GET /etat, POST /lancer, /suite, /reglages"| S["backend/serveur.py"]
     S -->|"python -m backend.reunion"| R["backend/reunion.py"]
     R --> G["backend/regles.py"]
     R --> E["backend/explication.py"]
@@ -105,6 +105,22 @@ Sans entreprise nommée, `backend/chasse.py` prépare le choix avant les avis :
 4. Les équipes étudient cette seule entreprise et votent. Un « non » ne fait jamais essayer la suivante : chercher jusqu'à obtenir un « oui » fausserait le résultat.
 
 `verdict` et `reponse` portent alors `etudiees` : liste de `{ticker, nom, raison}`. Une raison d'IA dont un chiffre n'est pas dans les données lues est remplacée par une phrase fixe. `comparaison.json` garde les fiches et les recherches. Le travail de Radar est donné aux équipes hors du dossier, car il ne prouve aucun chiffre. Si le Boss tombe en panne, le titre retenu est celui qui a le moins d'alertes, puis le meilleur passé. Le tri automatique (`marche scan`) tourne en parallèle uniquement pour le carnet, qui compare plus tard son premier titre au choix de la réunion.
+
+### Continuer avec Radar
+
+Sous le rapport, un champ permet de poser des questions de suite. `backend/suite.py` ouvre une petite session Claude avec le rapport fini, puis la rouvre à chaque question (`claude --resume`). La session de recherche n'est pas rouverte, car elle contient plus de 300 000 tokens de pages web. Les échanges restent dans `suite.json`, à côté de `radar.json`. Si la session a été effacée, la discussion repart du rapport et de ces échanges.
+
+Radar utilise ici son IA de relais et ne cherche sur le web que si le rapport ne suffit pas. Mesuré le 25 décembre 2026 : environ 4 secondes et 11 000 tokens lus sans web, 15 secondes et 27 000 tokens avec web. Un lien s'affiche seulement s'il vient du rapport, d'un échange précédent ou d'une recherche faite pour la réponse.
+
+L'accueil liste les réunions où Radar a rendu un rapport (`GET /discussions`, 30 au plus). Ouvrir une ligne affiche tout de suite le rapport et les échanges, sans rejouer la réunion. La page nomme le modèle de la recherche et celui de chaque réponse.
+
+### Mesurer la stabilité
+
+`tests/stabilite_radar.py` pose plusieurs fois la même question avec les mêmes nouvelles et compte les entreprises communes. Chaque essai est une recherche complète.
+
+```powershell
+python tests/stabilite_radar.py "J'investis dans quoi ?" --essais 3 --dossier data/evaluation_radar/essai
+```
 
 ## Débat avant le vote
 

@@ -128,7 +128,7 @@ async function jouer(l, ev, instantane) {
     noter(acteur, type === 'vote' ? `${t(ev.vote).toUpperCase()}. ${texte}` : texte);
     if (!await parler(l, acteur, texte, instantane, ev.cible)) return;
   } else if (type === 'radar') {
-    montrerRadar(ev, texte);
+    montrerRadar(l, ev, texte);
     noter(acteur, texte);
     if (!await parler(l, acteur, texte, instantane)) return;
   } else if (type === 'verdict') await montrerVerdict(l, ev, texte, instantane);
@@ -161,7 +161,7 @@ function sourcesRadar(urls, yahoo) {
     vus.add(nom); return true;
   });
 }
-function montrerRadar(ev, reponse) {
+function montrerRadar(l, ev, reponse) {
   $('radar-reponse').textContent = reponse;
   ecrireSources(sourcesRadar(ev.sources), $('radar-sources'));
   $('radar-pistes').replaceChildren(); $('radar-faits').replaceChildren(); $('radar-limites').replaceChildren();
@@ -194,10 +194,51 @@ function montrerRadar(ev, reponse) {
   $('radar-titre-limites').hidden = !ev.limites.length;
   $('radar-tout').hidden = !(ev.faits.length || ev.limites.length);
   $('radar').hidden = false;
+  chargerSuiteRadar(l);
 }
+const nomModele = m => `Claude ${m[0].toUpperCase()}${m.slice(1)}`;
+function ajouterEchangeRadar(echange) {
+  const li = element('li', '', $('radar-echanges'));
+  element('b', echange.question, li);
+  element('p', echange.texte, li);
+  if (echange.modele) element('div', t('modele_reponse', { modele: nomModele(echange.modele) }), li).className = 'modele';
+  const sources = element('div', '', li); sources.className = 'sources';
+  ecrireSources(sourcesRadar(echange.sources), sources);
+}
+async function chargerSuiteRadar(l) {
+  $('radar-suite').hidden = l.source === 'demo';
+  if ($('radar-suite').hidden) return;
+  $('radar-demander').disabled = true;
+  $('radar-question').readOnly = false;
+  $('radar-statut').textContent = '';
+  try {
+    const d = await demander(l, `/suite?id=${encodeURIComponent(l.source)}`);
+    if (!active(l)) return;
+    if (!Array.isArray(d.echanges)) throw new Error(t('programme_ferme'));
+    $('radar-modele').textContent = d.modele ? t('modele_recherche', { modele: nomModele(d.modele) }) : '';
+    $('radar-echanges').replaceChildren();
+    for (const echange of d.echanges) ajouterEchangeRadar(echange);
+    if (l.depuisDiscussion && active(l)) {
+      const cible = $(d.echanges.length ? 'radar-suite' : 'radar');
+      cible.scrollIntoView({ block: 'start', behavior: 'instant' });
+      cible.focus({ preventScroll: true });
+      if (innerWidth > 820) scrollTo({ top: 0, behavior: 'instant' });   // sur PC, seul le panneau défile
+    }
+  } catch (x) {
+    if (active(l)) $('radar-statut').textContent = x instanceof TypeError ? t('programme_ferme') : x.message;
+  } finally {
+    if (active(l)) $('radar-demander').disabled = false;
+  }
+}
+let questionRadar = null;   // la question en attente ; « Arrêter » coupe la réunion, pas elle
 function viderRadar() {
+  questionRadar = null;
   $('radar').hidden = true; $('radar-portee').textContent = ''; $('radar-reponse').textContent = '';
+  $('radar-reponse').hidden = false;
   for (const id of ['radar-sources', 'radar-pistes', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
+  $('radar-suite').hidden = true; $('radar-modele').textContent = '';
+  $('radar-echanges').replaceChildren(); $('radar-question').value = ''; $('radar-statut').textContent = '';
+  $('radar-demander').disabled = $('radar-question').readOnly = false;
   pisteParTicker = new Map();
 }
 
@@ -383,6 +424,7 @@ async function montrerReponse(l, ev, raison, instantane) {
   dire(null);
   const titre = t(ev.genre === 'hors_sujet' ? 'hors_sujet' : 'reponse_boss');
   const lues = ev.explication.filter(e => ['reponse', 'a_savoir'].includes(e?.cle) && typeof e.texte === 'string' && e.texte);
+  $('radar-reponse').hidden = ev.genre === 'marche' && lues.some(e => e.cle === 'reponse' && e.texte === $('radar-reponse').textContent);
   const note = lues.at(-1)?.cle === 'a_savoir' ? lues.pop().texte : '';
   if (!lues.length) lues.push({ cle: 'reponse', texte: raison });
   $('phase').textContent = '';
@@ -519,9 +561,11 @@ async function suivre(id, { premierLot, reprise = false, message } = {}) {
     await attendre(l, 700);
   }
 }
-async function rejouer(source) {
+async function rejouer(source, instantane = false, depuisDiscussion = false) {
   if (!source || $('lancer').disabled || (lecture.mode === 'replay' && lecture.source === source && $('revoir').hidden)) return;
   const l = remplacer('replay', source);
+  l.rapide = instantane;
+  l.depuisDiscussion = depuisDiscussion;
   preparer(l);
   const demo = source === 'demo';
   try {
@@ -534,7 +578,7 @@ async function rejouer(source) {
     }) : d.evenements;
     if (!Array.isArray(evs)) throw new Error();
     $('phase').textContent = '';
-    const fini = await derouler(l, evs);
+    const fini = await derouler(l, evs, instantane);
     if (!active(l) || fini) return;
     terminer(t('replay_incomplet'));
   } catch {
@@ -551,6 +595,25 @@ async function chargerPassees(l) {
     if (passees.some(r => r.id === choix)) s.value = choix;
     $('ouvrir').disabled = !s.value;
     $('bloc-passees').hidden = !passees.length;
+  } catch { /* la liste est un plus : la page marche sans elle */ }
+}
+async function chargerDiscussions(l) {
+  try {
+    const liste = await demander(l, '/discussions');
+    if (!active(l)) return;
+    $('liste-discussions').replaceChildren();
+    const ul = $('liste-discussions'), boutonAutres = $('autres-discussions');
+    boutonAutres.hidden = liste.length <= 5;
+    boutonAutres.textContent = t('voir_autres');
+    for (const [index, d] of liste.entries()) {
+      const li = element('li', '', ul); li.hidden = index >= 5;
+      const b = element('button', d.question, li);
+      b.type = 'button'; b.className = 'lien';
+      const jour = new Date(d.id.slice(0, 8).replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3')).toLocaleDateString(langue, { timeZone: 'UTC', day: 'numeric', month: 'long' });
+      element('span', [jour, d.modele && nomModele(d.modele), d.echanges > 0 && t(d.echanges === 1 ? 'nb_question' : 'nb_questions', { n: d.echanges })].filter(Boolean).join(', '), li);
+      b.addEventListener('click', () => rejouer(d.id, true, true));
+    }
+    $('discussions').hidden = !liste.length;
   } catch { /* la liste est un plus : la page marche sans elle */ }
 }
 $('demande').addEventListener('submit', async e => {
@@ -572,10 +635,35 @@ $('demande').addEventListener('submit', async e => {
     $('erreur').hidden = false;
     b.disabled = $('demo').disabled = false;
     $('ouvrir').disabled = !$('passees').value;
-    chargerPassees(l);
+    chargerPassees(l); chargerDiscussions(l);
   }
 });
 $('question').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('demande').requestSubmit(); } });
+$('radar-formulaire').addEventListener('submit', async e => {
+  e.preventDefault();
+  const champ = $('radar-question'), b = $('radar-demander'), statut = $('radar-statut');
+  if (b.disabled || $('radar-suite').hidden || !champ.value.trim()) return;
+  const moi = questionRadar = {};
+  b.disabled = champ.readOnly = true;
+  statut.textContent = t('radar_suite_attente');
+  try {
+    // Hors de la lecture : son signal annulerait la réponse à l'arrêt de la réunion.
+    const r = await fetch('/suite', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jeton': jeton }, body: JSON.stringify({ id: lecture.source, question: champ.value })
+    });
+    const d = await r.json();
+    if (questionRadar !== moi) return;
+    if (!r.ok || d.erreur) throw new Error(d.erreur || t('programme_ferme'));
+    ajouterEchangeRadar(d);
+    champ.value = ''; statut.textContent = '';
+  } catch (x) {
+    if (questionRadar === moi) statut.textContent = x instanceof TypeError || x instanceof SyntaxError ? t('programme_ferme') : x.message;
+  } finally {
+    if (questionRadar === moi) { questionRadar = null; b.disabled = champ.readOnly = false; }
+  }
+});
+$('autres-discussions').addEventListener('click', () => { for (const li of $('liste-discussions').children) li.hidden = false; $('autres-discussions').hidden = true; });
+$('radar-question').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('radar-formulaire').requestSubmit(); } });
 $('demo').addEventListener('click', () => rejouer('demo'));
 $('passees').addEventListener('change', e => { $('ouvrir').disabled = $('lancer').disabled || !e.target.value; });
 $('ouvrir').addEventListener('click', () => rejouer($('passees').value));
@@ -588,6 +676,7 @@ $('passer').addEventListener('click', () => { lecture.rapide = true; lecture.cou
 $('arreter').addEventListener('click', async () => {
   if ($('arreter').disabled) return;
   const l = remplacer('direct', lecture.source, lecture.appels);
+  if (!$('radar').hidden && !questionRadar) chargerSuiteRadar(l);
   $('arreter').disabled = true;
   $('phase').textContent = t('reunion_arretee');
   ($('resultat').hidden ? $('sujet') : $('verdict')).focus();
@@ -681,13 +770,13 @@ function revenirAccueil() {
   $('annonce').textContent = '';
   ranger(); $('etiquettes').classList.remove('la');
   accueil(); $('titre').focus();
-  chargerPassees(l);
+  chargerPassees(l); chargerDiscussions(l);
 }
 $('nouvelle').addEventListener('click', revenirAccueil);
 $('quitter').addEventListener('click', revenirAccueil);
 
 const initiale = remplacer('accueil');
-chargerPassees(initiale);
+chargerPassees(initiale); chargerDiscussions(initiale);
 document.fonts.ready.then(() => { if (active(initiale)) accueil(); });
 async function reprendre() {
   const memoire = sessionStorage.getItem('reunion');

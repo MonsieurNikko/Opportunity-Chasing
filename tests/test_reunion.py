@@ -595,6 +595,32 @@ def test_telephone_sans_session_rien(salle_reseau):
     assert demander("/style.css")[0] == 200 and not lancees
 
 
+def test_routes_suite_et_discussions_protegees_et_sans_ia(salle_reseau, monkeypatch):
+    demander, acces, _, _ = salle_reseau
+    assert demander("/suite?id=20260101-000001")[0] == 401
+    assert demander("/discussions")[0] == 401
+    assert demander("/suite", b'{"id":"20260101-000001","question":"x"}', **{"X-Jeton": serveur.Page.jeton})[0] == 403
+    statut, _, entetes = demander("/code", f"code={acces.code}".encode())
+    assert statut == 303
+    cookie = entetes["Set-Cookie"].split(";")[0]
+    bon = {"Cookie": cookie, "X-Jeton": serveur.Page.jeton}
+    corps = b'{"id":"20260101-000001","question":"x"}'
+    assert demander("/suite", corps, Cookie=cookie)[0] == 403
+    assert demander("/suite", corps, **{**bon, "X-Jeton": "faux"})[0] == 403
+    assert demander("/suite", corps, **{**bon, "Origin": "https://mechant.example"})[0] == 403
+    assert demander("/suite?id=../../x", **bon)[0] == 400
+    assert demander("/suite", b'{"id":"../../x","question":"x"}', **bon)[0] == 400
+    monkeypatch.setattr(serveur.suite, "ouvrir", lambda _: {"modele": "sonnet", "echanges": []})
+    monkeypatch.setattr(serveur.suite, "discussions", lambda _: [])
+    monkeypatch.setattr(serveur.suite, "demander", lambda *_: {"texte": "Réponse."})
+    statut, corps, _ = demander("/suite?id=20260101-000001", **bon)
+    assert statut == 200 and set(json.loads(corps)) == {"modele", "echanges"}
+    statut, corps, _ = demander("/discussions", **bon)
+    assert statut == 200 and isinstance(json.loads(corps), list)
+    statut, corps, _ = demander("/suite", b'{"id":"20260101-000001","question":"x"}', **bon)
+    assert statut == 200 and json.loads(corps) == {"texte": "Réponse."}
+
+
 def test_telephone_code_une_fois_puis_session(salle_reseau):
     demander, acces, port, lancees = salle_reseau
     bon = f"code={acces.code}".encode()

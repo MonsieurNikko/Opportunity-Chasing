@@ -232,6 +232,42 @@ def test_snapshot_et_scan_sans_exception_hors_ligne(monkeypatch: pytest.MonkeyPa
     assert res_scan["couverture"]["recus"] == 0
 
 
+def test_snapshot_variation_annuelle_yahoo_sans_dividendes(monkeypatch):
+    df = _faire_df(300)
+
+    class Ticker:
+        info = {"currency": "EUR", "quoteType": "EQUITY", "52WeekChange": 0.42114723}
+
+        def history(self, **options):
+            assert options["auto_adjust"] is True
+            return df
+
+    monkeypatch.setattr(marche.yf, "Ticker", lambda _: Ticker())
+    snapshot = marche.snapshot("TTE.PA")
+    assert snapshot["ok"]
+    assert snapshot["rendement_12m_pct"] == 42.11
+    metriques = marche.calculer_metriques_historique(df, taux_eur=1.0, devise="EUR")
+    assert snapshot["volatilite_annuelle_pct"] == metriques["volatilite_annuelle_pct"]
+    assert snapshot["drawdown_max_1a_pct"] == metriques["drawdown_max_1a_pct"]
+    Ticker.info["52WeekChange"] = float("nan")
+    assert marche.snapshot("TTE.PA")["rendement_12m_pct"] is None
+
+
+def test_snapshot_crypto_sans_variation_yahoo_reprend_historique(monkeypatch):
+    df = _faire_df(400)
+
+    class Ticker:
+        info = {"currency": "USD", "quoteType": "CRYPTOCURRENCY"}
+
+        def history(self, **options):
+            return df
+
+    monkeypatch.setattr(marche.yf, "Ticker", lambda _: Ticker())
+    resultat = marche.snapshot("BTC-USD")
+    attendu = marche.calculer_metriques_historique(df, est_crypto=True)["rendement_12m_pct"]
+    assert resultat["rendement_12m_pct"] == attendu
+
+
 def test_metriques_derniere_barre_conservee_avant_ouverture() -> None:
     df = _faire_df(40, debut="2025-01-01", volume=1000.0)
     df.iloc[-1, df.columns.get_loc("Volume")] = 2500.0

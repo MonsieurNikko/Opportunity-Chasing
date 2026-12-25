@@ -663,6 +663,8 @@ def snapshot(ticker: str, montant: float | None = None) -> dict[str, Any]:
                 pass
 
         prevue = calculer_mise(montant, metriques["prix"], metriques["atr14_pct"]) if montant is not None else {}
+        # Même variation du prix sur 52 semaines que Radar, hors dividendes.
+        variation_1an = info.get("52WeekChange")
         return {
             "ok": True,
             "ticker": sym,
@@ -679,7 +681,7 @@ def snapshot(ticker: str, montant: float | None = None) -> dict[str, Any]:
             "capitalisation": info.get("marketCap"),
             "rendement_1m_pct": metriques["rendement_1m_pct"],
             "rendement_3m_pct": metriques["rendement_3m_pct"],
-            "rendement_12m_pct": metriques["rendement_12m_pct"],
+            "rendement_12m_pct": _arrondir(variation_1an * 100) if _est_fini(variation_1an) else metriques["rendement_12m_pct"] if est_crypto else None,
             "volatilite_annuelle_pct": metriques["volatilite_annuelle_pct"],
             "drawdown_max_1a_pct": metriques["drawdown_max_1a_pct"],
             "atr14_pct": metriques["atr14_pct"],

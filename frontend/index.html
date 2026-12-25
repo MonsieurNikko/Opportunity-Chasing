@@ -34,6 +34,11 @@
           <button type="button" class="second" id="ouvrir" disabled data-t="ouvrir_replay"></button>
         </div>
       </div>
+      <section id="discussions" aria-labelledby="titre-discussions" hidden>
+        <h3 id="titre-discussions" data-t="discussions"></h3>
+        <ul id="liste-discussions"></ul>
+        <button id="autres-discussions" class="lien" type="button" hidden data-t="voir_autres"></button>
+      </section>
     </form>
 
     <div id="suivi" hidden>
@@ -54,7 +59,7 @@
           <ol id="explication"></ol>
         </div>
       </div>
-      <section id="radar" hidden>
+      <section id="radar" tabindex="-1" hidden>
         <h3 data-t="radar_titre"></h3>
         <p id="radar-portee"></p>
         <p id="radar-reponse"></p>
@@ -65,6 +70,16 @@
           <h4 id="radar-titre-limites" data-t="radar_limites"></h4>
           <ul id="radar-limites"></ul>
         </details>
+        <div id="radar-suite" tabindex="-1" hidden>
+          <p id="radar-modele"></p>
+          <ul id="radar-echanges" aria-live="polite"></ul>
+          <form id="radar-formulaire">
+            <label for="radar-question" data-t="radar_suite_label"></label>
+            <textarea id="radar-question" rows="2" maxlength="500" required data-t-placeholder="radar_suite_exemple"></textarea>
+            <button id="radar-demander" class="principal" type="submit" data-t="radar_suite_demander"></button>
+            <p id="radar-statut" role="status"></p>
+          </form>
+        </div>
       </section>
       <details id="details" hidden><summary data-t="voir_detail"></summary><div id="detail"></div></details>
       <ol id="journal" data-t-aria-label="journal"></ol>
