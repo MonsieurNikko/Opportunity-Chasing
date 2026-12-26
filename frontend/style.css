@@ -8,7 +8,8 @@ body { margin: 0; color: var(--clair); background: var(--fond); font: 500 1.0625
 h1, h2, p, dl, dd, ol { margin: 0; }
 main { display: grid; grid-template-columns: minmax(330px, 25vw) minmax(0, 1fr); height: 100dvh; min-height: 560px; }
 
-.panneau { grid-area: 1 / 1; padding: clamp(1.75rem, 3.2vw, 3.25rem) 0 1.75rem clamp(1.5rem, 2.6vw, 2.75rem); overflow-y: auto; scroll-padding: .5rem .5rem 6rem; scrollbar-color: #4f7568 transparent; scrollbar-width: thin; z-index: 2; }
+/* relative : sans elle, le texte caché des lecteurs d'écran allonge toute la page. */
+.panneau { position: relative; grid-area: 1 / 1; padding: clamp(1.75rem, 3.2vw, 3.25rem) 0 1.75rem clamp(1.5rem, 2.6vw, 2.75rem); overflow-y: auto; scroll-padding: .5rem .5rem 6rem; scrollbar-color: #4f7568 transparent; scrollbar-width: thin; z-index: 2; }
 /* Quand la caméra s'approche, le décor passe sous le texte : le fond reste plein derrière lui. */
 body:is([data-etat="boss"], [data-etat="verdict"]) .panneau { background: var(--fond); padding-right: 1.5rem; }
 form { display: grid; }
