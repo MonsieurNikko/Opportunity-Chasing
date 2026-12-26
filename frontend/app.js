@@ -37,7 +37,7 @@ const prixLocal = (prix, devise) => { if (devise === 'GBp') { prix /= 100; devis
 const etiquettes = {};
 for (const [cle, nom] of Object.entries(NOMS)) {
   const e = element('div', '', $('etiquettes'));
-  e.className = 'etiquette'; e.style.setProperty('--c', COULEURS[cle]);
+  e.className = 'etiquette'; e.dataset.acteur = cle; e.style.setProperty('--c', COULEURS[cle]);
   element('span', nom, e); etiquettes[cle] = { e, note: element('small', '', e) };
 }
 const petit = matchMedia('(max-width: 820px)');

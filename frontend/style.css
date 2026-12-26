@@ -117,7 +117,7 @@ summary::-webkit-details-marker { display: none; }
 #journal b { font-weight: 700; }
 #journal span { color: var(--doux); line-height: 1.35; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; margin-top: auto; padding-top: .5rem; }
-body[data-etat="boss"] :is(#journal, #etiquettes), body[data-etat="verdict"]:has(#sans3d[hidden]) #journal, body[data-etat="verdict"] .etiquette:last-child, body[data-etat="verdict"] .etiquette small { display: none; }
+body[data-etat="boss"] :is(#journal, #etiquettes), body[data-etat="verdict"]:has(#sans3d[hidden]) #journal, body[data-etat="verdict"] .etiquette[data-acteur="decideur"], body[data-etat="verdict"] .etiquette small { display: none; }
 
 .scene { position: relative; grid-area: 1 / 1 / 2 / -1; min-width: 0; overflow: hidden; }
 canvas { width: 100%; height: 100%; display: block; }
@@ -164,7 +164,7 @@ body[data-etat="boss"] #bulle::after { left: -21px; top: 42%; bottom: auto; bord
   h1 { font-size: 2.5rem; margin-bottom: 1.25rem; }
   #verdict { margin-top: 1rem; }
   .etiquette { font-size: .8125rem; padding: .22rem .5rem; border-radius: 8px; }
-  .etiquette small, .etiquette:last-child { display: none; }
+  .etiquette small, .etiquette[data-acteur="decideur"] { display: none; }
   .etiquette.pense { padding: .22rem .6rem; }
   .etiquette.pense::before, .etiquette.pense::after, #bulle::after { display: none; }
   #bulle { left: .75rem; right: .75rem; top: auto; bottom: .6rem; width: auto; max-width: none; transform: none !important; }
