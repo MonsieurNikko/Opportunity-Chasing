@@ -215,6 +215,8 @@
     "journal": "Meeting log",
     "arreter": "Stop the meeting",
     "aller_verdict": "Skip to the verdict",
+    "depuis_peu": "Started less than a minute ago",
+    "depuis": "Started {n} min ago",
     "nouvelle": "New question",
     "revoir_reunion": "Watch the meeting again",
     "salle": "Meeting room",

@@ -215,6 +215,8 @@
     "journal": "Journal de la réunion",
     "arreter": "Arrêter la réunion",
     "aller_verdict": "Aller au verdict",
+    "depuis_peu": "Commencée il y a moins d'une minute",
+    "depuis": "Commencée il y a {n} min",
     "nouvelle": "Nouvelle question",
     "revoir_reunion": "Revoir la réunion",
     "salle": "Salle de réunion",

@@ -1,6 +1,6 @@
 // Rejoue le journal de la réunion : en direct, en différé ou en démo. Tout texte reçu passe par textContent.
 import { creerSalle, EQUIPES } from './salle.js';
-import { lireLot, euros, montantsVerdict, perteHaute, ecarter, insecable, DEVISES } from './lecture.js';
+import { lireLot, euros, montantsVerdict, perteHaute, ecarter, insecable, minutesDepuis, DEVISES } from './lecture.js';
 
 const $ = id => document.getElementById(id);
 // Windows peut demander moins de mouvement : la page obéit, sauf si le lecteur choisit ici le contraire.
@@ -448,7 +448,7 @@ function montrerAppels(appels) {
 }
 
 async function montrerVerdict(l, ev, raison, instantane) {
-  document.body.dataset.etat = 'verdict';
+  document.body.dataset.etat = 'verdict'; $('depuis').hidden = true;
   dire(null);
   const achat = ev.verdict === 'acheter';
   $('sujet').textContent = ev.nom;
@@ -497,7 +497,7 @@ function montrerNote(texte) {
 }
 // Une question sans achat : pas de vote, pas de décision, pas de mise.
 async function montrerReponse(l, ev, raison, instantane) {
-  document.body.dataset.etat = 'verdict';
+  document.body.dataset.etat = 'verdict'; $('depuis').hidden = true;
   dire(null);
   const titre = t(ev.genre === 'hors_sujet' ? 'hors_sujet' : 'reponse_boss');
   const lues = ev.explication.filter(e => ['reponse', 'a_savoir'].includes(e?.cle) && typeof e.texte === 'string' && e.texte);
@@ -523,6 +523,7 @@ async function montrerReponse(l, ev, raison, instantane) {
 }
 
 function terminer(texte) {
+  $('depuis').hidden = true;
   if ($('resultat').hidden) montrerAppels(lecture.appels);
   if (!lecture.explique) dire(null);
   if (texte) { $('phase').textContent = texte; noter(null, texte); }
@@ -578,7 +579,7 @@ function preparer(l) {
   for (const { e, note } of Object.values(etiquettes)) { e.className = 'etiquette'; note.textContent = ''; }
   $('journal').replaceChildren(); $('resultat').hidden = true; $('drapeau').hidden = true;
   $('detail').replaceChildren(); $('details').hidden = true;
-  $('sujet').textContent = t('reunion');
+  $('sujet').textContent = t('reunion'); $('depuis').hidden = true;
   $('phase').textContent = l.mode === 'replay' ? t('replay_charge') : '';
   $('demande').hidden = true; $('suivi').hidden = false;
   $('arreter').hidden = l.mode !== 'direct';
@@ -607,6 +608,12 @@ async function derouler(l, evenements, instantane = false) {
     if (ev.type === 'fin') return true;
   }
 }
+// La boucle du direct la rafraîchit : pas de minuterie de plus.
+function montrerDepuis(id) {
+  const n = minutesDepuis(id), visible = n !== null && document.body.dataset.etat === 'reunion';
+  $('depuis').hidden = !visible;
+  if (visible) $('depuis').textContent = n ? t('depuis', { n }) : t('depuis_peu');
+}
 async function suivre(id, { premierLot, reprise = false, message } = {}) {
   const l = remplacer('direct', id);
   sessionStorage.setItem('reunion', id);
@@ -627,6 +634,7 @@ async function suivre(id, { premierLot, reprise = false, message } = {}) {
       continue;
     }
     vus += d.evenements.length;
+    if (d.en_cours === id) montrerDepuis(id);
     const fini = await derouler(l, d.evenements, reprise);
     if (!active(l) || fini) return;
     reprise = false;

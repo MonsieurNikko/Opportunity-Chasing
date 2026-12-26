@@ -54,6 +54,7 @@ fieldset select, fieldset input { margin-top: .3rem; padding: .65rem .8rem; }
 .drapeau { align-self: flex-start; background: var(--clair); color: var(--encre); font-weight: 700; padding: .35rem .8rem; border-radius: 4px; margin-bottom: 1.25rem; }
 h2 { font-size: clamp(1.9rem, 2.7vw, 2.75rem); line-height: 1.04; letter-spacing: -.025em; font-weight: 800; text-wrap: balance; overflow-wrap: anywhere; }
 #phase { color: var(--doux); font-size: 1.2rem; margin-top: .6rem; }
+#depuis { color: var(--doux); font-variant-numeric: tabular-nums; }
 #verdict { font-size: clamp(2rem, 21cqi, 5.2rem); overflow-wrap: anywhere; line-height: 1; font-weight: 600; letter-spacing: -.025em; color: var(--soleil); margin-top: 1.75rem; transform-origin: 0 100%; animation: arrive .7s var(--doux-sortie) both; }
 @keyframes arrive { from { transform: scale(.72); opacity: 0; clip-path: inset(100% 0 0 0); } to { clip-path: inset(-20% -20% -20% 0); } }
 #chiffres { display: grid; grid-template-columns: auto 1fr; gap: .15rem 1rem; align-items: baseline; margin-top: 1.25rem; font-size: 1.15rem; }
