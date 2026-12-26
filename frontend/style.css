@@ -87,13 +87,19 @@ h2 { font-size: clamp(1.9rem, 2.7vw, 2.75rem); line-height: 1.04; letter-spacing
 #radar-suite form { margin-top: 1rem; grid-template-columns: minmax(0, 1fr); }
 #radar-question { min-height: 0; }
 #radar-modele:empty { display: none; }
-#radar-modele, .modele, #discussions span { color: var(--doux); font-size: .9375rem; }
+#radar-modele, .modele, #discussions li > span, .discussion-actions { color: var(--doux); font-size: .9375rem; }
 #discussions { margin-top: 1.5rem; }
 #discussions h3 { font-size: 1rem; font-weight: 700; }
 #discussions ul { list-style: none; margin: .25rem 0 0; padding: 0; }
-#discussions .lien { width: 100%; padding: .5rem 0 0; text-align: left; overflow-wrap: anywhere; }
+#discussions li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; }
+#discussions .lien { padding: .35rem 0 0; text-align: left; overflow-wrap: anywhere; }
+#discussions li > .lien { width: 100%; }
+/* Coupée à l'œil seulement : un lecteur d'écran lit toute la question. */
+.question { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding-bottom: .15em; }
+#discussions li > .erreur { width: 100%; margin-top: 0; }
 #discussions .discussion-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; }
-#discussions .discussion-actions .lien { width: auto; min-height: 44px; padding: .5rem 0; }
+#discussions .discussion-actions .lien { min-height: 44px; padding: .5rem 0; color: inherit; font-size: inherit; text-decoration-color: currentColor; text-decoration-thickness: 1px; }
+#discussions .discussion-actions .lien:hover { color: var(--clair); }
 #radar-echanges li > p { margin-top: .4rem; white-space: pre-wrap; }
 #radar-statut:not(:empty) { margin-top: .75rem; color: var(--doux); }
 #mise-en-garde { margin-top: .7rem; font-size: .85em; font-weight: 700; }

@@ -684,7 +684,8 @@ async function chargerDiscussions(l, focusIndex = null) {
     boutonAutres.textContent = t('voir_autres');
     for (const [index, d] of liste.entries()) {
       const li = element('li', '', ul); li.hidden = index >= 5;
-      const b = element('button', d.question, li);
+      const b = element('button', '', li);
+      element('span', d.question, b).className = 'question';
       b.type = 'button'; b.className = 'lien';
       const jour = new Date(d.id.slice(0, 8).replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3')).toLocaleDateString(langue, { timeZone: 'UTC', day: 'numeric', month: 'long' });
       element('span', [jour, d.modele && nomModele(d.modele), d.echanges > 0 && t(d.echanges === 1 ? 'nb_question' : 'nb_questions', { n: d.echanges })].filter(Boolean).join(', '), li);
