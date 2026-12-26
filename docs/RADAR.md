@@ -143,6 +143,8 @@ La page affiche, dans cet ordre :
 5. Les entreprises touchées, cinq au plus. Zéro est une réponse valable.
 6. Les limites et la liste des informations lues.
 
+Le monde, les événements, les liens et les achats de dirigeants sont fermés au départ : leur titre donne leur nombre et les ouvre. La réponse, la conclusion, les corrections et les entreprises touchées se lisent sans clic.
+
 Un lien porte la mention « prouvé » ou « hypothèse ». Le rapport ne donne aucun ordre d'achat.
 
 ## Ce qui se passe après
