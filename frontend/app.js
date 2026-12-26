@@ -1,6 +1,6 @@
 // Rejoue le journal de la réunion : en direct, en différé ou en démo. Tout texte reçu passe par textContent.
 import { creerSalle, EQUIPES } from './salle.js';
-import { lireLot, euros, montantsVerdict, perteHaute, ecarter, DEVISES } from './lecture.js';
+import { lireLot, euros, montantsVerdict, perteHaute, ecarter, insecable, minutesDepuis, DEVISES } from './lecture.js';
 
 const $ = id => document.getElementById(id);
 // Windows peut demander moins de mouvement : la page obéit, sauf si le lecteur choisit ici le contraire.
@@ -14,11 +14,12 @@ const lireLangue = async code => (await fetch(`langues/${code}.json`)).json();
 let TEXTES;
 try { TEXTES = await lireLangue(langue); if (!TEXTES?.page || !TEXTES.journal || !TEXTES.equipes) throw new Error(); }
 catch { abimee = langue; langue = racine.lang = 'fr'; TEXTES = await lireLangue(langue); }
+const propre = texte => langue === 'fr' && typeof texte === 'string' ? insecable(texte) : texte;
 const devise = DEVISES.includes(racine.dataset?.devise) ? racine.dataset.devise : 'EUR';
 let deviseReunion = devise;   // une réunion passée garde la sienne
 const argent = valeur => euros(valeur, langue, deviseReunion);
 const remplir = (modele, params = {}) => modele.replace(/\{(\w+)\}/g, (m, k) => params[k] ?? m);
-const t = (cle, params) => remplir(TEXTES.page[cle], params);
+const t = (cle, params) => propre(remplir(TEXTES.page[cle], params));
 for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
 for (const a of ['aria-label', 'placeholder']) for (const e of document.querySelectorAll(`[data-t-${a}]`)) e.setAttribute(a, t(e.getAttribute(`data-t-${a}`)));
 if (abimee) { $('avis-langue').textContent = remplir(TEXTES.journal.langue_abimee, { langue: abimee }); $('avis-langue').hidden = false; }
@@ -26,10 +27,10 @@ $('unite').textContent = new Intl.NumberFormat(langue, { style: 'currency', curr
 const NOMS = Object.fromEntries(Object.entries(TEXTES.equipes).map(([k, e]) => [k, e.nom]));
 const ACTEURS = Object.keys(NOMS);
 // Une phrase fixe porte un code, traduit ici. Les phrases des IA et les anciennes réunions n'ont que `texte`.
-const phrase = ({ code, params, texte = '' }) => Object.hasOwn(TEXTES.journal, code)
-  ? remplir(TEXTES.journal[code], { ...params, ...Object.fromEntries(['mise', 'perte'].filter(k => params?.[k] != null).map(k => [k, argent(k === 'perte' ? perteHaute(Number(params[k])) : Number(params[k]))])), equipes: Array.isArray(params?.equipes) ? params.equipes.map(k => NOMS[k] ?? k).join(', ') : undefined }) : texte;
+const phrase = ({ code, params, texte = '' }) => propre(Object.hasOwn(TEXTES.journal, code)
+  ? remplir(TEXTES.journal[code], { ...params, ...Object.fromEntries(['mise', 'perte'].filter(k => params?.[k] != null).map(k => [k, argent(k === 'perte' ? perteHaute(Number(params[k])) : Number(params[k]))])), equipes: Array.isArray(params?.equipes) ? params.equipes.map(k => NOMS[k] ?? k).join(', ') : undefined }) : texte);
 const COULEURS = { ...Object.fromEntries(Object.entries(EQUIPES).map(([k, e]) => [k, e.couleur])), decideur: '#d8b15c' };
-const element = (nom, texte, parent) => { const e = document.createElement(nom); if (texte) e.textContent = texte; parent?.append(e); return e; };
+const element = (nom, texte, parent) => { const e = document.createElement(nom); if (texte) e.textContent = propre(texte); parent?.append(e); return e; };
 // GBp : des pence, pas des livres. Intl les lirait comme des livres.
 const prixLocal = (prix, devise) => { if (devise === 'GBp') { prix /= 100; devise = 'GBP'; } try { return new Intl.NumberFormat(langue, { style: 'currency', currency: devise, currencyDisplay: 'narrowSymbol' }).format(prix); } catch { return `${prix.toLocaleString(langue)} ${devise ?? ''}`.trim(); } };
 
@@ -37,7 +38,7 @@ const prixLocal = (prix, devise) => { if (devise === 'GBp') { prix /= 100; devis
 const etiquettes = {};
 for (const [cle, nom] of Object.entries(NOMS)) {
   const e = element('div', '', $('etiquettes'));
-  e.className = 'etiquette'; e.style.setProperty('--c', COULEURS[cle]);
+  e.className = 'etiquette'; e.dataset.acteur = cle; e.style.setProperty('--c', COULEURS[cle]);
   element('span', nom, e); etiquettes[cle] = { e, note: element('small', '', e) };
 }
 const petit = matchMedia('(max-width: 820px)');
@@ -163,13 +164,19 @@ function sourcesRadar(urls, yahoo) {
     vus.add(nom); return true;
   });
 }
+// Une partie longue du rapport : fermée, avec son nombre dans le titre, cachée si elle est vide.
+function ouvrirVolet(cle, nombre) {
+  const volet = $(`radar-volet-${cle}`);
+  volet.hidden = !nombre; volet.open = false;
+  $(`radar-nombre-${cle}`).textContent = nombre ? `(${nombre})` : '';
+}
 function montrerRadar(l, ev, reponse) {
   $('radar-reponse').textContent = reponse;
   const preuve = ['officiel', 'deux_sources', 'non_confirme'].includes(ev.preuve) ? t(`radar_preuve_${ev.preuve}`) : '';
   $('radar-preuve').textContent = preuve; $('radar-preuve').hidden = !preuve;
   ecrireSources(sourcesRadar(ev.sources), $('radar-sources'));
   for (const id of ['radar-pistes', 'radar-corrections', 'radar-monde', 'radar-evenements', 'radar-relations', 'radar-investisseurs', 'radar-investisseurs-autres', 'radar-signaux', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
-  const avis = $('radar-avis'); $('radar-avis-texte').textContent = typeof ev.avis === 'string' ? ev.avis : ''; avis.hidden = !$('radar-avis-texte').textContent;
+  const avis = $('radar-avis'); $('radar-avis-texte').textContent = typeof ev.avis === 'string' ? propre(ev.avis) : ''; avis.hidden = !$('radar-avis-texte').textContent;
   for (const c of ev.corrections ?? []) {
     const li = element('li', '', $('radar-corrections'));
     element('b', c.sujet, li);
@@ -185,7 +192,7 @@ function montrerRadar(l, ev, reponse) {
     const sources = element('div', '', li); sources.className = 'sources';
     ecrireSources(sourcesRadar(m.sources), sources);
   }
-  $('radar-titre-monde').hidden = !ev.monde?.length;
+  ouvrirVolet('monde', ev.monde?.length);
   const achats = ev.investisseurs ?? [];
   for (const [i, a] of achats.entries()) {
     const li = element('li', '', $(i < 5 ? 'radar-investisseurs' : 'radar-investisseurs-autres'));
@@ -197,7 +204,8 @@ function montrerRadar(l, ev, reponse) {
     const sources = element('div', '', li); sources.className = 'sources';
     ecrireSources(sourcesRadar(a.url ? [a.url] : []), sources);
   }
-  $('radar-titre-investisseurs').hidden = $('radar-investisseurs-note').hidden = !achats.length;
+  ouvrirVolet('investisseurs', achats.length);
+  $('radar-investisseurs-note').hidden = !achats.length;
   $('radar-investisseurs-suite').hidden = achats.length <= 5;
   if (achats.length > 5) $('radar-investisseurs-plus').textContent = t('radar_investisseurs_plus', { n: achats.length - 5 });
   pisteParTicker = new Map();
@@ -224,7 +232,7 @@ function montrerRadar(l, ev, reponse) {
     pisteParTicker.set(p.ticker, raison);
   }
   const titres = ev.faits.some(f => typeof f.titre === 'string' && f.titre);
-  $('radar-titre-evenements').hidden = !titres; $('radar-titre-pistes').hidden = !titres;
+  ouvrirVolet('evenements', ev.faits.filter(f => typeof f.titre === 'string' && f.titre).length); $('radar-titre-pistes').hidden = !titres;
   for (const f of ev.faits) {
     const titre = typeof f.titre === 'string' && f.titre;
     const li = element('li', '', titre ? $('radar-evenements') : $('radar-faits'));
@@ -248,7 +256,7 @@ function montrerRadar(l, ev, reponse) {
     const sources = element('div', '', li); sources.className = 'sources';
     ecrireSources(sourcesRadar(r.sources), sources);
   }
-  $('radar-titre-relations').hidden = !ev.relations?.length;
+  ouvrirVolet('relations', ev.relations?.length);
   for (const s of ev.signaux ?? []) {
     const li = element('li', '', $('radar-signaux'));
     element('p', s.titre, li);
@@ -303,7 +311,8 @@ function viderRadar() {
   $('radar').hidden = true; $('radar-portee').textContent = ''; $('radar-reponse').textContent = '';
   $('radar-reponse').hidden = false; $('radar-preuve').textContent = ''; $('radar-preuve').hidden = true;
   for (const id of ['radar-sources', 'radar-pistes', 'radar-corrections', 'radar-monde', 'radar-evenements', 'radar-relations', 'radar-investisseurs', 'radar-investisseurs-autres', 'radar-signaux', 'radar-faits', 'radar-limites']) $(id).replaceChildren();
-  $('radar-avis').hidden = $('radar-titre-corrections').hidden = $('radar-lus').hidden = $('radar-titre-monde').hidden = $('radar-titre-relations').hidden = $('radar-titre-evenements').hidden = $('radar-titre-investisseurs').hidden = $('radar-investisseurs-note').hidden = $('radar-investisseurs-suite').hidden = $('radar-titre-pistes').hidden = true; $('radar-avis-texte').textContent = ''; $('radar-titre-limites').hidden = true; $('radar-tout').hidden = true;
+  $('radar-avis').hidden = $('radar-titre-corrections').hidden = $('radar-lus').hidden = $('radar-investisseurs-note').hidden = $('radar-investisseurs-suite').hidden = $('radar-titre-pistes').hidden = true; $('radar-avis-texte').textContent = ''; $('radar-titre-limites').hidden = true; $('radar-tout').hidden = true;
+  for (const cle of ['monde', 'evenements', 'relations', 'investisseurs']) ouvrirVolet(cle, 0);
   $('radar-suite').hidden = true; $('radar-modele').textContent = '';
   $('radar-echanges').replaceChildren(); $('radar-question').value = ''; $('radar-statut').textContent = '';
   $('radar-demander').disabled = $('radar-question').readOnly = false;
@@ -360,7 +369,7 @@ function parlerDevant(titre, texte, bouton) {
   $('suite').focus({ preventScroll: true });
 }
 async function expliquer(l, ev, lues, instantane, ecranVerdict) {
-  const toutes = lues.map(e => ({ ...e, texte: e.texte.replace(/ (?=[€$£]|CHF)/g, '\u00a0') })), liste = $('explication');
+  const toutes = lues.map(e => ({ ...e, texte: propre(e.texte) })), liste = $('explication');
   const toutEcrire = () => {
     liste.replaceChildren();
     for (const e of toutes) { const li = element('li', '', liste); element('h3', t(`etape_${e.cle}`), li); element('p', e.texte, li); const d = element('div', '', li); d.className = 'sources'; ecrireSources(e.sources, d); }
@@ -414,7 +423,7 @@ function montrerEtudiees(etudiees) {
   liste.replaceChildren();
   // Une entreprise que Radar a déjà montrée garde sa raison sous sa piste, sans deuxième liste.
   const restantes = [];
-  for (const e of lues) { const piste = pisteParTicker.get(e.ticker); if (piste) piste.textContent = e.raison; else restantes.push(e); }
+  for (const e of lues) { const piste = pisteParTicker.get(e.ticker); if (piste) piste.textContent = propre(e.raison); else restantes.push(e); }
   for (const e of restantes) { const li = element('li', '', liste); element('b', e.nom, li); element('p', e.raison, li); }
   $('etudiees').hidden = !restantes.length;
 }
@@ -439,7 +448,7 @@ function montrerAppels(appels) {
 }
 
 async function montrerVerdict(l, ev, raison, instantane) {
-  document.body.dataset.etat = 'verdict';
+  document.body.dataset.etat = 'verdict'; $('depuis').hidden = true;
   dire(null);
   const achat = ev.verdict === 'acheter';
   $('sujet').textContent = ev.nom;
@@ -484,15 +493,15 @@ async function montrerVerdict(l, ev, raison, instantane) {
 
 // « Pas un conseil d'achat » se lit sans cliquer : dans le panneau et dans chaque bulle du Boss.
 function montrerNote(texte) {
-  for (const e of [$('note'), $('mise-en-garde')]) { e.textContent = texte; e.hidden = !texte; }
+  for (const e of [$('note'), $('mise-en-garde')]) { e.textContent = propre(texte); e.hidden = !texte; }
 }
 // Une question sans achat : pas de vote, pas de décision, pas de mise.
 async function montrerReponse(l, ev, raison, instantane) {
-  document.body.dataset.etat = 'verdict';
+  document.body.dataset.etat = 'verdict'; $('depuis').hidden = true;
   dire(null);
   const titre = t(ev.genre === 'hors_sujet' ? 'hors_sujet' : 'reponse_boss');
   const lues = ev.explication.filter(e => ['reponse', 'a_savoir'].includes(e?.cle) && typeof e.texte === 'string' && e.texte);
-  $('radar-reponse').hidden = ev.genre === 'marche' && lues.some(e => e.cle === 'reponse' && e.texte === $('radar-reponse').textContent);
+  $('radar-reponse').hidden = ev.genre === 'marche' && lues.some(e => e.cle === 'reponse' && propre(e.texte) === $('radar-reponse').textContent);
   const note = lues.at(-1)?.cle === 'a_savoir' ? lues.pop().texte : '';
   if (!lues.length) lues.push({ cle: 'reponse', texte: raison });
   $('phase').textContent = '';
@@ -514,6 +523,7 @@ async function montrerReponse(l, ev, raison, instantane) {
 }
 
 function terminer(texte) {
+  $('depuis').hidden = true;
   if ($('resultat').hidden) montrerAppels(lecture.appels);
   if (!lecture.explique) dire(null);
   if (texte) { $('phase').textContent = texte; noter(null, texte); }
@@ -569,7 +579,7 @@ function preparer(l) {
   for (const { e, note } of Object.values(etiquettes)) { e.className = 'etiquette'; note.textContent = ''; }
   $('journal').replaceChildren(); $('resultat').hidden = true; $('drapeau').hidden = true;
   $('detail').replaceChildren(); $('details').hidden = true;
-  $('sujet').textContent = t('reunion');
+  $('sujet').textContent = t('reunion'); $('depuis').hidden = true;
   $('phase').textContent = l.mode === 'replay' ? t('replay_charge') : '';
   $('demande').hidden = true; $('suivi').hidden = false;
   $('arreter').hidden = l.mode !== 'direct';
@@ -598,6 +608,12 @@ async function derouler(l, evenements, instantane = false) {
     if (ev.type === 'fin') return true;
   }
 }
+// La boucle du direct la rafraîchit : pas de minuterie de plus.
+function montrerDepuis(id) {
+  const n = minutesDepuis(id), visible = n !== null && document.body.dataset.etat === 'reunion';
+  $('depuis').hidden = !visible;
+  if (visible) $('depuis').textContent = n ? t('depuis', { n }) : t('depuis_peu');
+}
 async function suivre(id, { premierLot, reprise = false, message } = {}) {
   const l = remplacer('direct', id);
   sessionStorage.setItem('reunion', id);
@@ -618,6 +634,7 @@ async function suivre(id, { premierLot, reprise = false, message } = {}) {
       continue;
     }
     vus += d.evenements.length;
+    if (d.en_cours === id) montrerDepuis(id);
     const fini = await derouler(l, d.evenements, reprise);
     if (!active(l) || fini) return;
     reprise = false;
@@ -675,7 +692,8 @@ async function chargerDiscussions(l, focusIndex = null) {
     boutonAutres.textContent = t('voir_autres');
     for (const [index, d] of liste.entries()) {
       const li = element('li', '', ul); li.hidden = index >= 5;
-      const b = element('button', d.question, li);
+      const b = element('button', '', li);
+      element('span', d.question, b).className = 'question';
       b.type = 'button'; b.className = 'lien';
       const jour = new Date(d.id.slice(0, 8).replace(/(\d{4})(\d\d)(\d\d)/, '$1-$2-$3')).toLocaleDateString(langue, { timeZone: 'UTC', day: 'numeric', month: 'long' });
       element('span', [jour, d.modele && nomModele(d.modele), d.echanges > 0 && t(d.echanges === 1 ? 'nb_question' : 'nb_questions', { n: d.echanges })].filter(Boolean).join(', '), li);

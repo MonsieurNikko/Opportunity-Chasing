@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { lireLot, euros, montantsVerdict, perteHaute, ecarter } from '../frontend/lecture.js';
+import { lireLot, euros, montantsVerdict, perteHaute, ecarter, insecable, minutesDepuis } from '../frontend/lecture.js';
 
 const acteurs = ['quant', 'decideur', 'veille', 'controle', 'prevision', 'trading'];
 const parole = (n, acteur = 'quant') => ({ n, t: 1, type: 'parole', acteur, texte: 'Un avis.' });
@@ -69,4 +69,17 @@ test('valide les champs facultatifs Radar seulement quand ce sont des textes', (
   assert.equal(lireLot([base], 0, acteurs).valides.length, 1);
   for (const change of [{ avis: 2 }, { preuve: false }, { corrections: 'x' }, { corrections: [{ sujet: 'A' }] }, { faits: [{ texte: 'x', futur: [] }] }, { faits: [{ texte: 'x', correction: 3 }] }, { pistes: [{ entreprise: 'A', ticker: 'A', cause: {} }] }, { pistes: [{ entreprise: 'A', ticker: 'A', correction: false }] }])
     assert.equal(lireLot([{ ...base, ...change }], 0, acteurs).valides.length, 0);
+});
+
+test('la ponctuation française reste avec son mot, les adresses ne changent pas', () => {
+  assert.equal(insecable('Tout petit : 110 €. « Oui » ? +5 % !'), 'Tout petit\u00a0: 110\u00a0€. «\u00a0Oui\u00a0»\u00a0? +5\u00a0%\u00a0!');
+  assert.equal(insecable('https://exemple.fr/a?b=1:2'), 'https://exemple.fr/a?b=1:2');
+});
+
+test('la durée vient de l’heure de départ de la réunion', () => {
+  const depart = new Date(2026, 11, 26, 12, 0, 0).getTime();
+  assert.equal(minutesDepuis('20261226-120000', depart + 59_000), 0);
+  assert.equal(minutesDepuis('20261226-120000', depart + 6.5 * 60_000), 6);
+  assert.equal(minutesDepuis('20261226-120000', depart - 5_000), 0);
+  assert.equal(minutesDepuis('demo'), null);
 });

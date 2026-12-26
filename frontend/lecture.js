@@ -72,6 +72,17 @@ export function euros(valeur, langue, devise = 'EUR') {
 // Une perte affichée sans centimes s'arrondit vers le haut : 102,25 € donne 103 €.
 export const perteHaute = perte => perte < 10 ? Math.ceil(Math.round(perte * 1e4) / 100) / 100 : Math.ceil(perte);
 
+// En français, la ponctuation double, « % » et les guillemets ne se séparent jamais de leur mot.
+export const insecable = texte => texte.replace(/ (?=[:;?!%»€$£]|CHF)/g, '\u00a0').replace(/« /g, '«\u00a0');
+
+// L'identifiant d'une réunion est son heure de départ : AAAAMMJJ-HHMMSS, à l'heure du PC.
+export function minutesDepuis(id, maintenant = Date.now()) {
+  const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)$/.exec(id);
+  if (!m) return null;
+  const [a, mois, j, h, min, s] = m.slice(1).map(Number);
+  return Math.max(0, Math.floor((maintenant - new Date(a, mois - 1, j, h, min, s)) / 60000));
+}
+
 export const DEVISES = ['EUR', 'USD', 'GBP', 'CHF'];
 
 export function montantsVerdict(ev) {

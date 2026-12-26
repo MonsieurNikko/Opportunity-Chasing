@@ -45,6 +45,7 @@
       <p class="drapeau" id="drapeau" hidden data-t="drapeau"></p>
       <h2 id="sujet" tabindex="-1"></h2>
       <p id="phase" aria-live="polite"></p>
+      <p id="depuis" hidden></p>
       <div id="resultat" hidden>
         <p id="verdict" tabindex="-1"></p>
         <dl id="chiffres"></dl>
@@ -68,16 +69,20 @@
         <div id="radar-avis" hidden><h4 data-t="radar_avis_titre"></h4><p id="radar-avis-texte"></p></div>
         <h4 id="radar-titre-corrections" data-t="radar_corrections" hidden></h4>
         <ul id="radar-corrections"></ul>
-        <h4 id="radar-titre-monde" data-t="radar_monde" hidden></h4>
-        <ul id="radar-monde"></ul>
-        <h4 id="radar-titre-evenements" data-t="radar_evenements" hidden></h4>
-        <ul id="radar-evenements"></ul>
-        <h4 id="radar-titre-relations" data-t="radar_relations" hidden></h4>
-        <ul id="radar-relations"></ul>
-        <h4 id="radar-titre-investisseurs" data-t="radar_investisseurs" hidden></h4>
-        <p id="radar-investisseurs-note" data-t="radar_investisseurs_note" hidden></p>
-        <ul id="radar-investisseurs"></ul>
-        <details id="radar-investisseurs-suite" hidden><summary id="radar-investisseurs-plus"></summary><ul id="radar-investisseurs-autres"></ul></details>
+        <details id="radar-volet-monde" hidden><summary><h4 data-t="radar_monde"></h4><span id="radar-nombre-monde"></span></summary>
+          <ul id="radar-monde"></ul>
+        </details>
+        <details id="radar-volet-evenements" hidden><summary><h4 data-t="radar_evenements"></h4><span id="radar-nombre-evenements"></span></summary>
+          <ul id="radar-evenements"></ul>
+        </details>
+        <details id="radar-volet-relations" hidden><summary><h4 data-t="radar_relations"></h4><span id="radar-nombre-relations"></span></summary>
+          <ul id="radar-relations"></ul>
+        </details>
+        <details id="radar-volet-investisseurs" hidden><summary><h4 data-t="radar_investisseurs"></h4><span id="radar-nombre-investisseurs"></span></summary>
+          <p id="radar-investisseurs-note" data-t="radar_investisseurs_note" hidden></p>
+          <ul id="radar-investisseurs"></ul>
+          <details id="radar-investisseurs-suite" hidden><summary id="radar-investisseurs-plus"></summary><ul id="radar-investisseurs-autres"></ul></details>
+        </details>
         <h4 id="radar-titre-pistes" data-t="radar_pistes_titre" hidden></h4>
         <ul id="radar-pistes"></ul>
         <details id="radar-tout"><summary data-t="radar_tout"></summary>
